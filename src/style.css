@@ -2,6 +2,8 @@
   box-sizing: border-box;
 }
 :root {
+  --accent: #ffeb55;
+  --accent-hover: #f5dd35;
   font-family:
     Inter,
     -apple-system,
@@ -90,6 +92,9 @@ header {
   font-weight: 750;
   font-size: 1.8rem;
   letter-spacing: -1.5px;
+}
+.brand-accent {
+  color: var(--accent);
 }
 .privacy {
   justify-self: end;
@@ -220,8 +225,8 @@ footer {
 }
 .dock:focus-within {
   box-shadow:
-    0 8px 32px #5576ad40,
-    0 0 0 2px #b7cff9;
+    0 8px 32px #5576ad20,
+    0 0 0 2px var(--accent);
 }
 .pill {
   padding: 11px 18px;
@@ -229,8 +234,8 @@ footer {
 }
 .send,
 .primary {
-  background: #17181b;
-  color: white;
+  background: var(--accent);
+  color: #15161b;
 }
 .send {
   width: 46px;
@@ -243,10 +248,16 @@ footer {
 }
 .send:hover,
 .primary:hover {
-  background: #343844;
+  background: var(--accent-hover);
 }
 .active {
-  color: #7740ce;
+  background: var(--accent);
+  color: #15161b;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #9c8200;
+  outline-offset: 3px;
 }
 footer > .pill {
   margin-bottom: 8px;
@@ -702,7 +713,7 @@ h1 .highlight::before {
   inset: 52% -0.08em 3%;
   border-radius: 0.13em 0.2em 0.15em 0.18em;
   transform: rotate(-1.5deg);
-  background: #ffeb55;
+  background: var(--accent);
 }
 .directory {
   width: 100%;
@@ -755,6 +766,237 @@ h1 .highlight::before {
 .directory .tile span {
   max-width: 100%;
 }
+.home-page {
+  height: 100dvh;
+  min-height: 0;
+  max-width: none;
+  overflow: hidden;
+  padding: 0;
+  position: relative;
+  isolation: isolate;
+}
+.app-header {
+  flex: none;
+}
+.home-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  padding: 20px 4% 24px;
+  pointer-events: none;
+  background: linear-gradient(#f8faffeb 0%, #f8faffd9 72%, #f8faff00 100%);
+}
+.home-overlay header {
+  pointer-events: none;
+}
+.home-overlay header button,
+.home-overlay header nav,
+.home-overlay .home-filters,
+.home-overlay .dock {
+  pointer-events: auto;
+}
+.home-overlay h1 {
+  text-align: center;
+  margin: clamp(14px, 2.5vh, 30px) 0 10px;
+  font-size: clamp(1.9rem, 3vw, 3.15rem);
+}
+.home-description {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  white-space: nowrap;
+  margin: 0;
+  color: #586175;
+  font-size: clamp(0.63rem, 1.2vw, 0.97rem);
+}
+.description-divider {
+  height: 1em;
+  width: 1px;
+  background: #9ca5b6;
+  flex: none;
+}
+.home-controls {
+  display: grid;
+  gap: 9px;
+  margin: 14px auto 0;
+  width: min(100%, 1400px);
+}
+.home-filters,
+.all-filters {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.home-filters button,
+.all-filters button {
+  background: #fff;
+  border: 1px solid #dfe4ed;
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 0.91rem;
+}
+.home-filters button.selected,
+.all-filters button.selected,
+.home-filters button[aria-pressed="true"],
+.all-filters button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #15161b;
+}
+.home-tools {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 12px 12px calc(330px + 10vh);
+}
+.home-tools::-webkit-scrollbar {
+  display: none;
+}
+.home-tools .category {
+  margin: 0 0 18px;
+}
+.home-tools .category h2 {
+  margin: 12px 0;
+  font-size: 1.2rem;
+}
+.home-tools .grid {
+  max-width: none;
+  width: 100%;
+  align-content: start;
+  gap: 10px;
+}
+.home-tools .tile {
+  min-height: 126px;
+  border-radius: 18px;
+}
+.home-page > footer {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  flex: none;
+  width: min(82%, 1050px);
+  margin: 7px auto 0;
+  z-index: 4;
+}
+.home-page > footer:empty {
+  display: none;
+}
+.all-tools-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.all-tools-header {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: clamp(14px, 2.5vh, 30px) 2% 20px;
+}
+.all-tools-header h1 {
+  text-align: center;
+  margin: 0 0 2px;
+  font-size: clamp(1.9rem, 3vw, 3.15rem);
+}
+.search-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 1050px);
+  padding: 16px 22px;
+  background-color: #e3ecff77;
+}
+.search-tools input {
+  flex: 1;
+  width: 100%;
+  padding: 11px 0;
+  font-size: 1.17rem;
+  outline: 0;
+}
+.search-tools:focus-within {
+  box-shadow:
+    0 8px 32px #5576ad20,
+    0 0 0 2px var(--accent);
+}
+.all-filters {
+  justify-content: center;
+}
+.all-tools-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 2% 40px;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) #e9eaf0;
+}
+.all-tools-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.all-tools-scroll::-webkit-scrollbar-track {
+  background: #e9eaf0;
+  border-radius: 8px;
+}
+.all-tools-scroll::-webkit-scrollbar-thumb {
+  background: var(--accent);
+  border-radius: 8px;
+}
+.all-tools-directory {
+  max-width: 1700px;
+}
+.outlined-category {
+  border: 1px solid #d7dce5;
+  border-radius: 18px;
+  padding: 0 18px 18px;
+  margin: 20px 0 30px;
+}
+.outlined-category legend {
+  background: transparent;
+  padding: 0 10px;
+  margin-left: -4px;
+  margin-bottom: 14px;
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.outlined-category legend small {
+  margin-left: 9px;
+  font-size: 0.85rem;
+  color: #6d7584;
+  font-weight: 400;
+}
+.all-tools-directory .grid {
+  max-width: none;
+}
+.tools-page {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 12px;
+}
+.tools-page > header {
+  flex: none;
+}
+.empty-tools {
+  padding: 18px;
+  text-align: center;
+  color: #606978;
+}
 @media (max-width: 800px) {
   .directory .grid {
     gap: 8px;
@@ -771,5 +1013,34 @@ h1 .highlight::before {
   .categories a {
     font-size: 0.82rem;
     padding: 6px 10px;
+  }
+}
+
+@media (max-width: 800px) {
+  .home-overlay {
+    padding: 12px 3% 20px;
+  }
+  .home-overlay h1 {
+    margin: 16px 0 8px;
+  }
+  .home-description {
+    gap: 6px;
+    letter-spacing: -0.02em;
+  }
+  .home-controls {
+    margin-top: 10px;
+  }
+  .home-tools {
+    padding: 8px 8px calc(370px + 10vh);
+  }
+  .home-tools .tile {
+    min-height: 112px;
+  }
+  .home-filters {
+    gap: 5px;
+  }
+  .home-filters button {
+    padding: 6px 9px;
+    font-size: 0.8rem;
   }
 }

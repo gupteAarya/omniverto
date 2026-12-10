@@ -99,6 +99,9 @@ function App() {
     [history, H] = useState<File[]>([]);
   const [panel, setPanel] = useState(""),
     [modal, setModal] = useState("");
+  const [toolSearch, setToolSearch] = useState("");
+  const [allSearch, setAllSearch] = useState("");
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const view = modal || panel;
   function V(next: string) {
     if (["work", "results", "planning"].includes(next)) {
@@ -115,7 +118,6 @@ function App() {
         return "";
       }
     }),
-    [search, filter] = useState(""),
     [message, M] = useState(""),
     [busy, B] = useState(""),
     [source, A] = useState(""),
@@ -166,8 +168,55 @@ function App() {
   function show(v: string) {
     V(v);
     M("");
-    filter("");
   }
+  function selectCategory(category: string) {
+    setSelectedCategories((current) =>
+      current.includes(category)
+        ? current.filter((item) => item !== category)
+        : [...current, category],
+    );
+  }
+  const homeGroups = Object.entries(groups)
+    .filter(
+      ([category]) =>
+        selectedCategories.length === 0 ||
+        selectedCategories.includes(category),
+    )
+    .map(
+      ([category, ids]) =>
+        [
+          category,
+          ids
+            .map(spec)
+            .filter((tool) =>
+              tool.label.toLowerCase().includes(toolSearch.toLowerCase()),
+            ),
+        ] as const,
+    )
+    .filter(([, tools]) => tools.length > 0);
+  const allGroups = Object.entries(groups)
+    .map(
+      ([category, ids]) =>
+        [
+          category,
+          ids
+            .map(spec)
+            .filter((tool) =>
+              tool.label.toLowerCase().includes(allSearch.toLowerCase()),
+            ),
+        ] as const,
+    )
+    .filter(([, tools]) => tools.length > 0);
+  const toolsForHome = selectedCategories.length
+    ? homeGroups
+    : [
+        [
+          "",
+          catalog.filter((tool) =>
+            tool.label.toLowerCase().includes(toolSearch.toLowerCase()),
+          ),
+        ] as const,
+      ];
   function add(list: FileList | null) {
     if (!list?.length || busy) return;
     F([...files, ...Array.from(list)]);
@@ -328,30 +377,6 @@ function App() {
       </div>
       <fieldset disabled={!!busy}>
         {view === "original" && preview && <Result f={preview} />}
-        {view === "tools" && (
-          <>
-            <label className="line">
-              <Search size={18} />
-              <input
-                placeholder="Find a tool"
-                value={search}
-                onChange={(e) => filter(e.target.value)}
-              />
-            </label>
-            <div className="chooser">
-              {catalog
-                .filter((t) =>
-                  t.label.toLowerCase().includes(search.toLowerCase()),
-                )
-                .map((t) => (
-                  <button key={t.id} onClick={() => choose(t.id)}>
-                    <t.Icon size={18} />
-                    {t.label}
-                  </button>
-                ))}
-            </div>
-          </>
-        )}
         {view === "privacy" && (
           <>
             <p>
@@ -545,7 +570,9 @@ function App() {
   );
   return (
     <main
-      className={panel ? "workspace" : files.length ? "attached" : ""}
+      className={
+        panel ? (panel === "tools" ? "tools-page" : "workspace") : "home-page"
+      }
       onDragOver={(e) => {
         e.preventDefault();
         D(true);
@@ -572,118 +599,278 @@ function App() {
           e.target.value = "";
         }}
       />
-      <header inert={!!busy}>
-        <div className="brand">
-          <svg viewBox="0 0 42 42" width="36" aria-hidden>
-            <path
-              fillRule="evenodd"
-              d="M17 2H40V24Q40 40 24 40H17Q2 40 2 24V17Q2 2 17 2M18 14Q14 14 14 19V24Q14 28 19 28H23Q28 28 28 23V19L27 17L33 11V16H36V6H26V9H31L24 15L22 14Z"
-            />
-          </svg>
-          omniverto
-        </div>
-        <nav className="glass">
-          <button onClick={() => show("tools")}>
-            All tools <ChevronDown size={16} />
-          </button>
-          <button onClick={() => show("recent")}>Recent</button>
-          <button onClick={() => show("extension")}>Chrome extension</button>
-        </nav>
-        <button className="privacy" onClick={() => show("privacy")}>
-          <LockKeyhole size={16} /> On device
-        </button>
-      </header>
-      {!panel && (
-        <>
-          {" "}
-          <h1>
-            All your file tools <span className="highlight">in one place</span>.
-          </h1>
-          <div className="directory">
-            <nav className="categories" aria-label="Tool categories">
-              {Object.keys(groups).map((g, i) => (
-                <a
-                  key={g}
-                  href={"#group-" + i}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    document.getElementById("group-" + i)?.scrollIntoView();
-                  }}
-                >
-                  {g}
-                </a>
-              ))}
-            </nav>
-            {Object.entries(groups).map(([g, ids], index) => (
-              <section className="category" id={"group-" + index} key={g}>
-                <h2>
-                  {g} <small>{ids.length}</small>
-                </h2>
-                <div className="grid">
-                  {ids.map(spec).map(({ id, label, Icon, color }) => (
-                    <button
-                      key={id}
-                      data-tool={id}
-                      className={"tile " + color}
-                      onClick={() => choose(id)}
-                    >
-                      <div className="symbol">
-                        <Icon />
-                        <Icon />
-                      </div>
-                      <span>{label}</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ))}
+      <div className={!panel ? "home-overlay" : "app-header"}>
+        <header inert={!!busy}>
+          <div className="brand">
+            <svg viewBox="0 0 42 42" width="36" aria-hidden>
+              <path
+                fillRule="evenodd"
+                d="M17 2H40V24Q40 40 24 40H17Q2 40 2 24V17Q2 2 17 2M18 14Q14 14 14 19V24Q14 28 19 28H23Q28 28 28 23V19L27 17L33 11V16H36V6H26V9H31L24 15L22 14Z"
+              />
+            </svg>
+            <span>
+              omni<span className="brand-accent">verto</span>
+            </span>
           </div>
-        </>
+          <nav className="glass">
+            <button
+              className={!panel ? "active" : ""}
+              onClick={() => {
+                setPanel("");
+                setModal("");
+              }}
+            >
+              Home
+            </button>
+            <button
+              className={panel === "tools" ? "active" : ""}
+              onClick={() => {
+                M("");
+                setPanel("tools");
+                setModal("");
+              }}
+            >
+              All tools
+            </button>
+            <button onClick={() => show("recent")}>Recent</button>
+            <button onClick={() => show("extension")}>Chrome extension</button>
+          </nav>
+          <button className="privacy" onClick={() => show("privacy")}>
+            <LockKeyhole size={16} /> On device
+          </button>
+        </header>
+        {!panel && (
+          <>
+            <h1>
+              All your file tools{" "}
+              <span className="highlight">in one place</span>.
+            </h1>
+            <p className="home-description">
+              <span>Convert, compress and transform anything.</span>
+              <span className="description-divider" aria-hidden="true" />
+              <span>
+                {catalog.length} tools · {Object.keys(groups).length} categories
+              </span>
+            </p>
+            <div className="home-controls">
+              <div
+                className="home-filters"
+                aria-label="Filter tools by category"
+              >
+                <button
+                  type="button"
+                  aria-pressed={!selectedCategories.length}
+                  className={!selectedCategories.length ? "selected" : ""}
+                  onClick={() => setSelectedCategories([])}
+                >
+                  All
+                </button>
+                {Object.keys(groups).map((category) => (
+                  <button
+                    type="button"
+                    key={category}
+                    aria-pressed={selectedCategories.includes(category)}
+                    className={
+                      selectedCategories.includes(category) ? "selected" : ""
+                    }
+                    onClick={() => selectCategory(category)}
+                  >
+                    {category}
+                  </button>
+                ))}
+              </div>
+              <form
+                className="glass dock"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  ask();
+                }}
+              >
+                {!!files.length && list}
+                <div className="entry">
+                  {upload}
+                  <input
+                    disabled={!!busy}
+                    aria-label="File instructions"
+                    placeholder="What would you like to do?"
+                    value={query}
+                    onChange={(e) => Q(e.target.value)}
+                  />
+                  <button
+                    className="send"
+                    disabled={!!busy}
+                    aria-label="Plan request"
+                  >
+                    {busy ? "…" : <ArrowUp />}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </>
+        )}
+      </div>
+      {!panel && (
+        <div
+          className="directory home-tools"
+          aria-label="Tools grid"
+          tabIndex={0}
+        >
+          {toolsForHome.map(([category, tools]) => (
+            <section className="category" key={category}>
+              {selectedCategories.length > 0 && (
+                <h2>
+                  {category} <small>{tools.length}</small>
+                </h2>
+              )}
+              <div className="grid">
+                {tools.map(({ id, label, Icon, color }) => (
+                  <button
+                    key={id}
+                    data-tool={id}
+                    className={"tile " + color}
+                    onClick={() => choose(id)}
+                  >
+                    <div className="symbol">
+                      <Icon />
+                      <Icon />
+                    </div>
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
+          {homeGroups.length === 0 && (
+            <p className="empty-tools">No tools match “{toolSearch}”.</p>
+          )}
+        </div>
       )}
-      {panel && !modal && (
+      {panel === "tools" && !modal && (
+        <section className="all-tools-view" aria-label="All tools">
+          <div className="all-tools-header">
+            <h1>All tools</h1>
+            <label className="glass search-tools">
+              <Search size={19} />
+              <input
+                aria-label="Search all tools"
+                placeholder="Search all tools"
+                value={allSearch}
+                onChange={(e) => setAllSearch(e.target.value)}
+              />
+            </label>
+            <div
+              className="all-filters"
+              aria-label="Filter all tools by category"
+            >
+              <button
+                className={!selectedCategories.length ? "selected" : ""}
+                onClick={() => setSelectedCategories([])}
+              >
+                All
+              </button>
+              {Object.keys(groups).map((category) => (
+                <button
+                  aria-pressed={selectedCategories.includes(category)}
+                  className={
+                    selectedCategories.includes(category) ? "selected" : ""
+                  }
+                  onClick={() => selectCategory(category)}
+                  key={category}
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="all-tools-scroll">
+            <div className="directory all-tools-directory">
+              {allGroups
+                .filter(
+                  ([category]) =>
+                    !selectedCategories.length ||
+                    selectedCategories.includes(category),
+                )
+                .map(([category, tools], index) => (
+                  <fieldset
+                    className="category outlined-category"
+                    id={"all-group-" + index}
+                    key={category}
+                  >
+                    <legend>
+                      <span>{category}</span>
+                      <small>{tools.length}</small>
+                    </legend>
+                    <div className="grid">
+                      {tools.map(({ id, label, Icon, color }) => (
+                        <button
+                          key={id}
+                          data-tool={id}
+                          className={"tile " + color}
+                          onClick={() => choose(id)}
+                        >
+                          <div className="symbol">
+                            <Icon />
+                            <Icon />
+                          </div>
+                          <span>{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                ))}
+              {!allGroups.length && (
+                <p className="empty-tools">No tools match “{allSearch}”.</p>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+      {panel && panel !== "tools" && !modal && (
         <section className="workflow glass" aria-label="Workflow">
           {content}
         </section>
       )}
-      <footer>
-        {!view && message && <p role="alert">{message}</p>}
-        <form
-          className={"glass dock" + (files.length ? " has-files" : "")}
-          onSubmit={(e) => {
-            e.preventDefault();
-            ask();
-          }}
-        >
-          {!!files.length && list}
-          <div className="entry">
-            {upload}
-            <input
-              disabled={!!busy}
-              aria-label="File instructions"
-              placeholder="What would you like to do?"
-              value={query}
-              onChange={(e) => Q(e.target.value)}
-            />
-            <button
-              type="button"
-              disabled={!!busy}
-              title="Command settings"
-              aria-label="Command settings"
-              onClick={() => show("privacy")}
-              className={model ? "active" : ""}
-            >
-              <Sparkles size={20} />
-            </button>
-            <button
-              className="send"
-              disabled={!!busy}
-              aria-label="Plan request"
-            >
-              {busy ? "…" : <ArrowUp />}
-            </button>
-          </div>
-        </form>
-      </footer>
+      {panel !== "tools" && panel !== "" && (
+        <footer inert={!panel}>
+          {!view && message && <p role="alert">{message}</p>}
+          <form
+            className={"glass dock" + (files.length ? " has-files" : "")}
+            onSubmit={(e) => {
+              e.preventDefault();
+              ask();
+            }}
+          >
+            {!!files.length && list}
+            <div className="entry">
+              {upload}
+              <input
+                disabled={!!busy}
+                aria-label="File instructions"
+                placeholder="What would you like to do?"
+                value={query}
+                onChange={(e) => Q(e.target.value)}
+              />
+              <button
+                type="button"
+                disabled={!!busy}
+                title="Command settings"
+                aria-label="Command settings"
+                onClick={() => show("privacy")}
+                className={model ? "active" : ""}
+              >
+                <Sparkles size={20} />
+              </button>
+              <button
+                className="send"
+                disabled={!!busy}
+                aria-label="Plan request"
+              >
+                {busy ? "…" : <ArrowUp />}
+              </button>
+            </div>
+          </form>
+        </footer>
+      )}
       {drag && <div className="drop">Drop your files here</div>}
       <dialog
         ref={dialog}
