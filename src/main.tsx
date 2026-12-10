@@ -1,16 +1,19 @@
 import { createRoot } from "react-dom/client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import {
+  House,
+  LayoutGrid,
+  Clock3,
+  Puzzle,
   Plus,
   ArrowUp,
+  ArrowRight,
   X,
   ChevronDown,
-  ChevronLeft,
   Download,
   Check,
   LockKeyhole,
-  File as FileIcon,
   Sparkles,
   Search,
   Trash2,
@@ -20,6 +23,8 @@ import { plan } from "./agent";
 import { run } from "./engine";
 import "./style.css";
 import { groups } from "./directory";
+import { Composer } from "./composer";
+import { reduceMotion, useGridMotion, useMenuIndicator } from "./motion";
 const size = (b: number) =>
   b >= 1e6 ? (b / 1e6).toFixed(2) + " MB" : (b / 1000).toFixed(1) + " KB";
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -92,6 +97,31 @@ function describe({ id, p }: Step) {
       return spec(id).hint;
   }
 }
+function ToolCard({
+  tool,
+  choose,
+}: {
+  tool: (typeof catalog)[number];
+  choose: (id: string) => void;
+}) {
+  const { id, label, Icon, color, description } = tool;
+  return (
+    <button
+      data-tool={id}
+      data-grid-motion={id}
+      className={"tile " + color}
+      aria-label={label}
+      aria-describedby={"description-" + id}
+      onClick={() => choose(id)}
+    >
+      <span className="card-icon">
+        <Icon aria-hidden="true" size={19} />
+      </span>
+      <strong>{label}</strong>
+      <small id={"description-" + id}>{description}</small>
+    </button>
+  );
+}
 function App() {
   const [files, F] = useState<File[]>([]),
     [steps, S] = useState<Step[]>([]),
@@ -125,18 +155,18 @@ function App() {
     [status, U] = useState("unavailable"),
     [drag, D] = useState(false);
   const [preview, setPreview] = useState<File | null>(null);
+  const { menuRef, indicatorRef } = useMenuIndicator(view);
+  const { gridRef, captureGrid } = useGridMotion(
+    selectedCategories,
+    allSearch,
+    panel === "tools" && !modal,
+  );
+  const appRef = useRef<HTMLElement>(null);
+  const previousPanel = useRef(panel);
   const picker = useRef<HTMLInputElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (location.hash) window.history.replaceState(null, "", location.pathname);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-      gsap.from(".tile", {
-        opacity: 0,
-        y: 10,
-        duration: 0.38,
-        stagger: { each: 0.004, from: "start" },
-        clearProps: "all",
-      });
     (window as any).LanguageModel?.availability()
       .then((s: string) => {
         U(s);
@@ -144,12 +174,44 @@ function App() {
       })
       .catch(() => {});
   }, []);
-  useEffect(() => {
-    if (modal) {
-      dialog.current?.showModal();
-      dialog.current?.scrollTo(0, 0);
-    } else dialog.current?.close();
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (!modal) {
+      element.close();
+      return;
+    }
+    if (!element.open) element.showModal();
+    element.scrollTo(0, 0);
+    if (reduceMotion()) return;
+    const tween = gsap.from(element, {
+      opacity: 0,
+      y: 10,
+      duration: 0.24,
+      ease: "power2.out",
+      clearProps: "opacity,transform",
+    });
+    return () => {
+      tween.revert();
+    };
   }, [modal]);
+  useLayoutEffect(() => {
+    const app = appRef.current;
+    const changed = previousPanel.current !== panel;
+    previousPanel.current = panel;
+    if (!changed || !app || reduceMotion()) return;
+    const context = gsap.context(() => {
+      gsap.from("[data-view-entrance]", {
+        opacity: 0.55,
+        y: 8,
+        duration: 0.28,
+        ease: "power2.out",
+        stagger: 0.035,
+        clearProps: "opacity,transform",
+      });
+    }, app);
+    return () => context.revert();
+  }, [panel]);
   const activeStep = Number(busy.match(/^(\d+) \//)?.[1] || 0);
   useEffect(() => {
     if (!panel || modal) return;
@@ -169,7 +231,18 @@ function App() {
     V(v);
     M("");
   }
+  function openAllTools() {
+    M("");
+    setPanel("tools");
+    setModal("");
+  }
+  function clearCategories() {
+    if (!selectedCategories.length) return;
+    captureGrid();
+    setSelectedCategories([]);
+  }
   function selectCategory(category: string) {
+    captureGrid();
     setSelectedCategories((current) =>
       current.includes(category)
         ? current.filter((item) => item !== category)
@@ -195,6 +268,10 @@ function App() {
     )
     .filter(([, tools]) => tools.length > 0);
   const allGroups = Object.entries(groups)
+    .filter(
+      ([category]) =>
+        !selectedCategories.length || selectedCategories.includes(category),
+    )
     .map(
       ([category, ids]) =>
         [
@@ -219,10 +296,61 @@ function App() {
       ];
   function add(list: FileList | null) {
     if (!list?.length || busy) return;
-    F([...files, ...Array.from(list)]);
+    const incoming = Array.from(list);
+    F((current) => [...current, ...incoming]);
     R([]);
     M("");
   }
+  useEffect(() => {
+    let depth = 0;
+    const isFileDrag = (event: DragEvent) =>
+      event.dataTransfer?.types.includes("Files");
+    const reset = () => {
+      depth = 0;
+      D(false);
+    };
+    const enter = (event: DragEvent) => {
+      if (!isFileDrag(event)) return;
+      event.preventDefault();
+      depth++;
+      if (!busy) D(true);
+    };
+    const over = (event: DragEvent) => {
+      if (!isFileDrag(event)) return;
+      event.preventDefault();
+      event.dataTransfer!.dropEffect = busy ? "none" : "copy";
+      if (!busy) D(true);
+    };
+    const leave = () => {
+      depth = Math.max(0, depth - 1);
+      if (!depth) D(false);
+    };
+    const drop = (event: DragEvent) => {
+      reset();
+      if (!isFileDrag(event)) return;
+      event.preventDefault();
+      const incoming = event.dataTransfer?.files;
+      if (busy || !incoming?.length) return;
+      add(incoming);
+      setModal("");
+      if (panel === "tools") setPanel("");
+      if (panel === "results") setPanel("work");
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    window.addEventListener("dragend", reset);
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+      window.removeEventListener("dragend", reset);
+      window.removeEventListener("blur", reset);
+    };
+  }, [busy, panel]);
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
       if (!busy && e.clipboardData?.files.length) {
@@ -307,51 +435,29 @@ function App() {
       <Plus size={19} /> Add files
     </button>
   );
-  const list = (
-    <div className="filelist" aria-label="Selected files">
-      {files.map((f, i) => (
-        <div key={i} className="line">
-          <FileIcon size={16} />
-          <button
-            type="button"
-            disabled={!!busy}
-            title={"Preview " + f.name}
-            onClick={() => {
-              setPreview(f);
-              show("original");
-            }}
-          >
-            <span>{f.name}</span>
-          </button>
-          <small>{size(f.size)}</small>
-          {i > 0 && (
-            <button
-              type="button"
-              disabled={!!busy}
-              aria-label="Move file earlier"
-              onClick={() => {
-                const a = files.slice();
-                a.splice(i - 1, 0, ...a.splice(i, 1));
-                F(a);
-                if (panel === "results") V("work");
-              }}
-            >
-              <ChevronLeft size={17} />
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={!!busy}
-            aria-label="Remove file"
-            onClick={() => {
-              F(files.filter((_, j) => j !== i));
-              if (panel === "results") V("work");
-            }}
-          >
-            <X size={17} />
-          </button>
-        </div>
-      ))}
+  const composerProps = {
+    files,
+    busy: !!busy,
+    onSubmit: ask,
+    onPreview: (file: File) => {
+      setPreview(file);
+      show("original");
+    },
+    onFilesChange: (next: File[]) => {
+      F(next);
+      if (panel === "results") V("work");
+    },
+  };
+  const dropTarget = (
+    <div
+      className="drop"
+      data-active={drag && !busy}
+      aria-hidden={!drag || !!busy}
+    >
+      <div className="drop-prompt">
+        <img src="./omniverto.svg" alt="" width="52" height="52" />
+        <strong>Drop to add files</strong>
+      </div>
     </div>
   );
   const content = (
@@ -570,23 +676,10 @@ function App() {
   );
   return (
     <main
+      ref={appRef}
       className={
         panel ? (panel === "tools" ? "tools-page" : "workspace") : "home-page"
       }
-      onDragOver={(e) => {
-        e.preventDefault();
-        D(true);
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) D(false);
-      }}
-      onDrop={(e) => {
-        e.preventDefault();
-        D(false);
-        add(e.dataTransfer.files);
-        if (!busy && view === "results" && e.dataTransfer.files.length)
-          show("work");
-      }}
     >
       <input
         hidden
@@ -599,41 +692,72 @@ function App() {
           e.target.value = "";
         }}
       />
-      <div className={!panel ? "home-overlay" : "app-header"}>
+      <div
+        className={!panel ? "home-overlay" : "app-header"}
+        onWheel={(event) => {
+          if (!panel) {
+            const grid =
+              event.currentTarget.parentElement?.querySelector(".home-tools");
+            grid?.scrollBy({ top: event.deltaY, left: event.deltaX });
+          }
+        }}
+      >
         <header inert={!!busy}>
           <div className="brand">
-            <svg viewBox="0 0 42 42" width="36" aria-hidden>
-              <path
-                fillRule="evenodd"
-                d="M17 2H40V24Q40 40 24 40H17Q2 40 2 24V17Q2 2 17 2M18 14Q14 14 14 19V24Q14 28 19 28H23Q28 28 28 23V19L27 17L33 11V16H36V6H26V9H31L24 15L22 14Z"
-              />
-            </svg>
+            <img
+              className="brand-mark"
+              src="./omniverto.svg"
+              width="36"
+              height="36"
+              alt=""
+            />
             <span>
-              omni<span className="brand-accent">verto</span>
+              omni
+              <span className="brand-accent">verto</span>
             </span>
           </div>
-          <nav className="glass">
+          <nav
+            ref={menuRef}
+            className="glass main-menu"
+            aria-label="Main navigation"
+          >
+            <span
+              ref={indicatorRef}
+              className="menu-indicator"
+              aria-hidden="true"
+            />
             <button
-              className={!panel ? "active" : ""}
+              aria-label="Home"
+              title="Home"
+              aria-current={!view ? "page" : undefined}
               onClick={() => {
                 setPanel("");
                 setModal("");
               }}
             >
-              Home
+              <House aria-hidden="true" />
             </button>
             <button
-              className={panel === "tools" ? "active" : ""}
-              onClick={() => {
-                M("");
-                setPanel("tools");
-                setModal("");
-              }}
+              aria-current={view === "tools" ? "page" : undefined}
+              onClick={openAllTools}
             >
+              <LayoutGrid aria-hidden="true" />
               All tools
             </button>
-            <button onClick={() => show("recent")}>Recent</button>
-            <button onClick={() => show("extension")}>Chrome extension</button>
+            <button
+              aria-current={view === "recent" ? "page" : undefined}
+              onClick={() => show("recent")}
+            >
+              <Clock3 aria-hidden="true" />
+              Recent
+            </button>
+            <button
+              aria-current={view === "extension" ? "page" : undefined}
+              onClick={() => show("extension")}
+            >
+              <Puzzle aria-hidden="true" />
+              Chrome extension
+            </button>
           </nav>
           <button className="privacy" onClick={() => show("privacy")}>
             <LockKeyhole size={16} /> On device
@@ -641,18 +765,18 @@ function App() {
         </header>
         {!panel && (
           <>
-            <h1>
+            <h1 data-view-entrance>
               All your file tools{" "}
               <span className="highlight">in one place</span>.
             </h1>
-            <p className="home-description">
+            <p className="home-description" data-view-entrance>
               <span>Convert, compress and transform anything.</span>
               <span className="description-divider" aria-hidden="true" />
               <span>
                 {catalog.length} tools · {Object.keys(groups).length} categories
               </span>
             </p>
-            <div className="home-controls">
+            <div className="home-controls" data-view-entrance>
               <div
                 className="home-filters"
                 aria-label="Filter tools by category"
@@ -661,7 +785,7 @@ function App() {
                   type="button"
                   aria-pressed={!selectedCategories.length}
                   className={!selectedCategories.length ? "selected" : ""}
-                  onClick={() => setSelectedCategories([])}
+                  onClick={clearCategories}
                 >
                   All
                 </button>
@@ -679,38 +803,43 @@ function App() {
                   </button>
                 ))}
               </div>
-              <form
-                className="glass dock"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  ask();
+              <Composer {...composerProps}>
+                {upload}
+                <input
+                  disabled={!!busy}
+                  aria-label="File instructions"
+                  placeholder="What would you like to do?"
+                  value={query}
+                  onChange={(e) => Q(e.target.value)}
+                />
+                <button
+                  className="send"
+                  disabled={!!busy}
+                  aria-label="Plan request"
+                >
+                  {busy ? "…" : <ArrowUp />}
+                </button>
+              </Composer>
+              <button
+                type="button"
+                className="glass browse-tools"
+                onClick={() => {
+                  setSelectedCategories([]);
+                  setAllSearch("");
+                  openAllTools();
                 }}
+                disabled={!!busy}
               >
-                {!!files.length && list}
-                <div className="entry">
-                  {upload}
-                  <input
-                    disabled={!!busy}
-                    aria-label="File instructions"
-                    placeholder="What would you like to do?"
-                    value={query}
-                    onChange={(e) => Q(e.target.value)}
-                  />
-                  <button
-                    className="send"
-                    disabled={!!busy}
-                    aria-label="Plan request"
-                  >
-                    {busy ? "…" : <ArrowUp />}
-                  </button>
-                </div>
-              </form>
+                View all tools <ArrowRight size={16} aria-hidden="true" />
+              </button>
             </div>
           </>
         )}
       </div>
       {!panel && (
         <div
+          ref={gridRef}
+          data-view-entrance
           className="directory home-tools"
           aria-label="Tools grid"
           tabIndex={0}
@@ -718,24 +847,13 @@ function App() {
           {toolsForHome.map(([category, tools]) => (
             <section className="category" key={category}>
               {selectedCategories.length > 0 && (
-                <h2>
+                <h2 data-grid-motion={category}>
                   {category} <small>{tools.length}</small>
                 </h2>
               )}
               <div className="grid">
-                {tools.map(({ id, label, Icon, color }) => (
-                  <button
-                    key={id}
-                    data-tool={id}
-                    className={"tile " + color}
-                    onClick={() => choose(id)}
-                  >
-                    <div className="symbol">
-                      <Icon />
-                      <Icon />
-                    </div>
-                    <span>{label}</span>
-                  </button>
+                {tools.map((tool) => (
+                  <ToolCard key={tool.id} tool={tool} choose={choose} />
                 ))}
               </div>
             </section>
@@ -747,15 +865,20 @@ function App() {
       )}
       {panel === "tools" && !modal && (
         <section className="all-tools-view" aria-label="All tools">
-          <div className="all-tools-header">
-            <h1>All tools</h1>
+          <div className="all-tools-header" data-view-entrance>
+            <h1>
+              All <span className="highlight">tools</span>
+            </h1>
             <label className="glass search-tools">
               <Search size={19} />
               <input
                 aria-label="Search all tools"
                 placeholder="Search all tools"
                 value={allSearch}
-                onChange={(e) => setAllSearch(e.target.value)}
+                onChange={(e) => {
+                  captureGrid();
+                  setAllSearch(e.target.value);
+                }}
               />
             </label>
             <div
@@ -764,7 +887,7 @@ function App() {
             >
               <button
                 className={!selectedCategories.length ? "selected" : ""}
-                onClick={() => setSelectedCategories([])}
+                onClick={clearCategories}
               >
                 All
               </button>
@@ -782,96 +905,78 @@ function App() {
               ))}
             </div>
           </div>
-          <div className="all-tools-scroll">
-            <div className="directory all-tools-directory">
-              {allGroups
-                .filter(
-                  ([category]) =>
-                    !selectedCategories.length ||
-                    selectedCategories.includes(category),
-                )
-                .map(([category, tools], index) => (
+          <div className="all-tools-scroll-frame" data-view-entrance>
+            <div className="all-tools-scroll" ref={gridRef}>
+              <div className="directory all-tools-directory">
+                {allGroups.map(([category, tools], index) => (
                   <fieldset
                     className="category outlined-category"
                     id={"all-group-" + index}
                     key={category}
                   >
-                    <legend>
+                    <legend data-grid-motion={category}>
                       <span>{category}</span>
                       <small>{tools.length}</small>
                     </legend>
                     <div className="grid">
-                      {tools.map(({ id, label, Icon, color }) => (
-                        <button
-                          key={id}
-                          data-tool={id}
-                          className={"tile " + color}
-                          onClick={() => choose(id)}
-                        >
-                          <div className="symbol">
-                            <Icon />
-                            <Icon />
-                          </div>
-                          <span>{label}</span>
-                        </button>
+                      {tools.map((tool) => (
+                        <ToolCard key={tool.id} tool={tool} choose={choose} />
                       ))}
                     </div>
                   </fieldset>
                 ))}
-              {!allGroups.length && (
-                <p className="empty-tools">No tools match “{allSearch}”.</p>
-              )}
+                {!allGroups.length && (
+                  <p className="empty-tools" data-grid-motion="no-results">
+                    No tools match “{allSearch}”.
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </section>
       )}
       {panel && panel !== "tools" && !modal && (
-        <section className="workflow glass" aria-label="Workflow">
+        <section
+          className="workflow glass"
+          aria-label="Workflow"
+          data-view-entrance
+        >
           {content}
         </section>
       )}
       {panel !== "tools" && panel !== "" && (
         <footer inert={!panel}>
           {!view && message && <p role="alert">{message}</p>}
-          <form
-            className={"glass dock" + (files.length ? " has-files" : "")}
-            onSubmit={(e) => {
-              e.preventDefault();
-              ask();
-            }}
-          >
-            {!!files.length && list}
-            <div className="entry">
-              {upload}
-              <input
-                disabled={!!busy}
-                aria-label="File instructions"
-                placeholder="What would you like to do?"
-                value={query}
-                onChange={(e) => Q(e.target.value)}
-              />
-              <button
-                type="button"
-                disabled={!!busy}
-                title="Command settings"
-                aria-label="Command settings"
-                onClick={() => show("privacy")}
-                className={model ? "active" : ""}
-              >
-                <Sparkles size={20} />
-              </button>
-              <button
-                className="send"
-                disabled={!!busy}
-                aria-label="Plan request"
-              >
-                {busy ? "…" : <ArrowUp />}
-              </button>
-            </div>
-          </form>
+          <Composer {...composerProps}>
+            {upload}
+            <input
+              disabled={!!busy}
+              aria-label="File instructions"
+              placeholder="What would you like to do?"
+              value={query}
+              onChange={(e) => Q(e.target.value)}
+            />
+            <button
+              type="button"
+              disabled={!!busy}
+              title="Command settings"
+              aria-label="Command settings"
+              onClick={() => show("privacy")}
+              className={model ? "active" : ""}
+            >
+              <Sparkles size={20} />
+            </button>
+            <button
+              className="send"
+              disabled={!!busy}
+              aria-label="Plan request"
+            >
+              {busy ? "…" : <ArrowUp />}
+            </button>
+          </Composer>
         </footer>
       )}
-      {drag && <div className="drop">Drop your files here</div>}
+      {!modal && dropTarget}
       <dialog
         ref={dialog}
         onCancel={(e) => {
@@ -883,6 +988,7 @@ function App() {
         }}
       >
         {modal && content}
+        {modal && dropTarget}
       </dialog>
     </main>
   );

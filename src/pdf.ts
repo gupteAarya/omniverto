@@ -3,17 +3,35 @@ import { read, encode, num, check, point, canvas } from "./image";
 import type { Params } from "./tools";
 const save = async (d: PDFDocument) =>
   new Blob([new Uint8Array(await d.save())], { type: "application/pdf" });
-export async function render(f: File, scale: number, text = false) {
+async function openPdf(f: File) {
   const pdf = await import("pdfjs-dist");
   pdf.GlobalWorkerOptions.workerSrc = (
     await import("pdfjs-dist/build/pdf.worker.min.mjs?url")
   ).default;
-  const task = pdf.getDocument({
+  return pdf.getDocument({
     data: await f.arrayBuffer(),
     isEvalSupported: false,
   } as any);
-  const doc = await task.promise;
+}
+export async function thumbnail(f: File) {
+  const task = await openPdf(f);
   try {
+    const page = await (await task.promise).getPage(1);
+    const original = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({
+      scale: Math.min(1, 360 / Math.max(original.width, original.height)),
+    });
+    const ctx = canvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+    await page.render({ canvas: ctx.canvas, viewport }).promise;
+    return encode(ctx);
+  } finally {
+    await task.destroy();
+  }
+}
+export async function render(f: File, scale: number, text = false) {
+  const task = await openPdf(f);
+  try {
+    const doc = await task.promise;
     check(doc.numPages <= 60, "Limit rendering to 60 pages.");
     const out: {
       ctx?: CanvasRenderingContext2D;

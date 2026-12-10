@@ -1,0 +1,119 @@
+import { expect, test } from "@playwright/test";
+
+test("header shields tools while scrolling stays available", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const overlay = page.locator(".home-overlay");
+  const box = await overlay.boundingBox();
+  if (!box) throw new Error("Home overlay is missing");
+  await page.mouse.move(box.x + 10, box.y + box.height - 10);
+  await page.mouse.wheel(0, 350);
+  await expect
+    .poll(() => page.locator(".home-tools").evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  await page.mouse.click(box.x + 10, box.y + box.height - 10);
+  await expect(overlay).toBeVisible();
+  await page.getByRole("button", { name: "All tools", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Search all tools" })
+    .fill("compress");
+  await expect(
+    page.locator(".all-tools-directory .tile").first(),
+  ).toContainText(/compress/i);
+  await expect(page.locator(".all-tools-scroll-frame")).toBeVisible();
+});
+
+for (const width of [375, 1280]) {
+  test(`menu and tool descriptions at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const home = page.getByRole("button", { name: "Home", exact: true });
+    await expect(home).toHaveText("");
+    await page.getByRole("button", { name: "All tools", exact: true }).click();
+    const cards = page.locator(".all-tools-directory .tile");
+    await expect(cards).toHaveCount(62);
+    expect(await cards.locator("small").allTextContents()).toEqual(
+      Array(62).fill(expect.stringMatching(/\S/)),
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await cards.first().click();
+    await expect(page.getByRole("region", { name: "Workflow" })).toBeVisible();
+    await home.click();
+    await expect(page.locator(".home-tools .tile small")).toHaveCount(62);
+  });
+}
+
+test("View all tools opens the complete catalog from a filtered Home", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Images", exact: true }).click();
+  await page
+    .getByRole("button", { name: "View all tools", exact: true })
+    .click();
+  await expect(page.locator(".all-tools-directory .tile")).toHaveCount(62);
+  await expect(
+    page.getByRole("button", { name: "All tools", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+});
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`menu selection and filtering work with motion set to ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/");
+    const home = page.getByRole("button", { name: "Home", exact: true });
+    const allTools = page.getByRole("button", {
+      name: "All tools",
+      exact: true,
+    });
+    const indicator = page.locator(".menu-indicator");
+    await allTools.click();
+    await home.evaluate((button: HTMLButtonElement) => button.click());
+    await allTools.evaluate((button: HTMLButtonElement) => button.click());
+    await expect
+      .poll(async () => {
+        const target = await allTools.boundingBox();
+        const selection = await indicator.boundingBox();
+        return (
+          Math.abs(target!.x - selection!.x) +
+          Math.abs(target!.width - selection!.width)
+        );
+      })
+      .toBeLessThan(2);
+    await page.getByRole("button", { name: "PDFs", exact: true }).click();
+    await expect(page.locator(".all-tools-directory fieldset")).toHaveCount(1);
+    await expect(page.locator(".all-tools-directory legend")).toContainText(
+      "PDFs",
+    );
+    await expect(page.locator(".grid-exits")).toHaveCount(0);
+    await page
+      .getByRole("textbox", { name: "Search all tools" })
+      .fill("resize");
+    await expect(page.getByText("No tools match “resize”.")).toBeVisible();
+  });
+}
+
+test("header controls stay aligned when switching to the directory", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const width of [375, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const positions = () =>
+      page.locator("header .brand, header .privacy").evaluateAll((elements) =>
+        elements.map((el) => {
+          const { x, y } = el.getBoundingClientRect();
+          return [Math.round(x), Math.round(y)];
+        }),
+      );
+    const before = await positions();
+    await page.getByRole("button", { name: "All tools", exact: true }).click();
+    expect(await positions()).toEqual(before);
+    await page.getByRole("button", { name: "Home", exact: true }).click();
+  }
+});

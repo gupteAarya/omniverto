@@ -245,6 +245,28 @@ tools[0][4].push(["quality", "Output quality (%)", "92"]);
 tools.find((t) => t[0] === "trim")![5] =
   "Export a selected clip as MP4, retaining audio when present.";
 import { additions } from "./directory";
+const summaries: Record<string, string> = {
+  convert: "Save an image as JPG, PNG or WebP.",
+  compress: "Shrink a photo to fit a size limit.",
+  resize: "Set the width and height in pixels.",
+  remove: "Make a plain background transparent.",
+  text: "Read text from images and scanned pages.",
+  watermark: "Place a text mark over your image.",
+  rotate: "Turn an image in quarter turns.",
+  sign: "Place a typed signature on a page.",
+  rename: "Name a batch of files with one pattern.",
+  qr: "Turn text or a link into a scannable image.",
+  organise: "Reorder, insert or remove pages.",
+  obscure: "Soften or pixelate the whole image.",
+  pdfCompress: "Flatten pages to reduce file size.",
+  protect: "Encrypt a PDF with passwords.",
+  wordPDF: "Save Word document text as PDF pages.",
+  excelPDF: "Print worksheet values to a PDF.",
+  slidesPDF: "Save slide text as one PDF page per slide.",
+  inspect: "Check file size, type and dimensions.",
+  vCompress: "Shrink a video to a target size.",
+  archive: "Switch between ZIP and TAR archives.",
+};
 export const catalog = [...tools, ...additions].map(
   ([id, label, Icon, color, fields, hint]) => ({
     id,
@@ -253,6 +275,7 @@ export const catalog = [...tools, ...additions].map(
     color,
     fields,
     hint,
+    description: summaries[id] ?? hint.split(". ")[0].replace(/\.?$/, "."),
   }),
 );
 export function spec(id: string) {
