@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "omniverto",
+  "version": "0.1.0",
+  "description": "Open local file tools with selected requirements.",
+  "action": { "default_title": "Prepare with omniverto" },
+  "permissions": ["activeTab", "scripting"],
+  "background": { "service_worker": "extension.js" },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}

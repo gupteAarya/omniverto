@@ -1,0 +1,272 @@
+import {
+  ArrowRightLeft,
+  ChevronsDownUp,
+  Copy,
+  Scaling,
+  ImageMinus,
+  ScanText,
+  Split,
+  Crop,
+  RefreshCw,
+  Stamp,
+  FileImage,
+  Signature,
+  Scissors,
+  Film,
+  FolderOpen,
+  ScanLine,
+  Tag,
+  QrCode,
+  FolderArchive,
+  FileSearch,
+  Files,
+} from "lucide-react";
+export type Params = Record<string, string>;
+export type Step = { id: string; p: Params };
+export type Field = [string, string, string, string[]?];
+const format: Field = [
+  "format",
+  "Output format",
+  "jpg",
+  ["jpg", "png", "webp"],
+];
+const size: Field = ["maxKB", "Maximum KB", "200"];
+const position: Field = [
+  "position",
+  "Position",
+  "Bottom right",
+  ["Bottom right", "Bottom left", "Center", "Top left", "Top right"],
+];
+const tools: [string, string, typeof Crop, string, Field[], string][] = [
+  [
+    "convert",
+    "Convert",
+    ArrowRightLeft,
+    "blue",
+    [format],
+    "Images to JPG, PNG or WebP. Transparent areas become white in JPG.",
+  ],
+  [
+    "compress",
+    "Compress",
+    ChevronsDownUp,
+    "purple",
+    [
+      size,
+      ["minKB", "Minimum KB", "0"],
+      ["format", "Image format", "jpg", ["jpg", "webp"]],
+    ],
+    "Images or PDFs. May reduce dimensions. PDFs become flattened image pages and lose links, forms and selectable text.",
+  ],
+  ["merge", "Merge PDF", Copy, "red", [], "Combines PDFs in file order."],
+  [
+    "resize",
+    "Resize",
+    Scaling,
+    "green",
+    [
+      ["width", "Width (px)", "800"],
+      ["height", "Height (px, 0 = auto)", "0"],
+      ["fit", "Fit", "Contain", ["Contain", "Cover", "Stretch"]],
+    ],
+    "Use zero on one axis to preserve proportions. Contain adds white margins.",
+  ],
+  [
+    "remove",
+    "Remove background",
+    ImageMinus,
+    "teal",
+    [["tolerance", "Color tolerance (0–255)", "40"]],
+    "For plain backgrounds. Clears matching pixels connected to the edges using the top-left color.",
+  ],
+  [
+    "text",
+    "Extract text",
+    ScanText,
+    "orange",
+    [],
+    "English OCR on images or scanned PDF pages. Reads embedded PDF text first.",
+  ],
+  [
+    "split",
+    "Split PDF",
+    Split,
+    "purple",
+    [["pages", "Pages (all or 1,3-5)", "all"]],
+    "Exports selected pages as separate PDFs.",
+  ],
+  [
+    "crop",
+    "Crop",
+    Crop,
+    "blue",
+    [
+      ["x", "Left (px)", "0"],
+      ["y", "Top (px)", "0"],
+      ["width", "Width (px)", "200"],
+      ["height", "Height (px)", "200"],
+    ],
+    "Crop a rectangle from the original image.",
+  ],
+  [
+    "rotate",
+    "Rotate",
+    RefreshCw,
+    "orange",
+    [["degrees", "Clockwise", "90", ["90", "180", "270"]]],
+    "Rotate images or all pages of a PDF.",
+  ],
+  [
+    "watermark",
+    "Watermark",
+    Stamp,
+    "purple",
+    [
+      ["text", "Watermark text", "Draft"],
+      position,
+      ["opacity", "Opacity %", "45"],
+    ],
+    "Adds a text watermark to images or every PDF page.",
+  ],
+  [
+    "pdf",
+    "Images to PDF",
+    FileImage,
+    "red",
+    [],
+    "One image per page, in file order.",
+  ],
+  [
+    "sign",
+    "Sign PDF",
+    Signature,
+    "blue",
+    [["text", "Typed signature", ""], ["page", "Page", "1"], position],
+    "Adds a visual signature only. No digital certification.",
+  ],
+  [
+    "trim",
+    "Trim video",
+    Scissors,
+    "green",
+    [
+      ["start", "Start (seconds)", "0"],
+      ["end", "End (seconds)", "5"],
+    ],
+    "Silent clips only. Exports MP4. Maximum 60 seconds.",
+  ],
+  [
+    "gif",
+    "Create GIF",
+    Film,
+    "pink",
+    [
+      ["fps", "Frames per second", "4"],
+      ["width", "Width (px)", "480"],
+    ],
+    "Combine still images in order into a looping GIF.",
+  ],
+  [
+    "unzip",
+    "Unzip",
+    FolderOpen,
+    "blue",
+    [],
+    "Extracts ZIP contents as individual files. Folder paths are flattened.",
+  ],
+  [
+    "scan",
+    "Scan",
+    ScanLine,
+    "purple",
+    [["threshold", "Black & white threshold (0–255)", "165"]],
+    "Clean up a document photo into a black and white PNG.",
+  ],
+  [
+    "rename",
+    "Rename",
+    Tag,
+    "teal",
+    [["pattern", "Name pattern", "file-{index}"]],
+    "Keeps original extensions. Use {index} and {name} for batches.",
+  ],
+  [
+    "qr",
+    "QR code",
+    QrCode,
+    "purple",
+    [
+      ["text", "Text or URL", ""],
+      ["width", "Width (px)", "512"],
+    ],
+    "Generate a PNG without uploading files.",
+  ],
+  [
+    "zip",
+    "Create ZIP",
+    FolderArchive,
+    "blue",
+    [["name", "Archive name", "files"]],
+    "Bundle all files in one ZIP.",
+  ],
+  [
+    "inspect",
+    "Inspect",
+    FileSearch,
+    "green",
+    [],
+    "Report file sizes, detected signatures and image dimensions as JSON.",
+  ],
+  [
+    "render",
+    "PDF to images",
+    Files,
+    "orange",
+    [format, ["scale", "Render scale", "2"]],
+    "Render each page as an image.",
+  ],
+];
+const names: Record<string, string> = {
+  convert: "Convert image formats",
+  compress: "Compress image",
+  resize: "Resize image",
+  crop: "Crop image",
+  rotate: "Rotate image",
+  watermark: "Add watermark",
+  text: "Extract text (OCR)",
+  scan: "Scan document",
+  rename: "Bulk rename files",
+  qr: "Generate QR code",
+};
+tools.forEach((t) => {
+  t[1] = names[t[0]] || t[1];
+});
+tools[0][4].push(["quality", "Output quality (%)", "92"]);
+tools.find((t) => t[0] === "trim")![5] =
+  "Export a selected clip as MP4, retaining audio when present.";
+import { additions } from "./directory";
+export const catalog = [...tools, ...additions].map(
+  ([id, label, Icon, color, fields, hint]) => ({
+    id,
+    label,
+    Icon,
+    color,
+    fields,
+    hint,
+  }),
+);
+export function spec(id: string) {
+  const t = catalog.find((t) => t.id === id);
+  if (!t) throw Error("Unknown tool");
+  return t;
+}
+export function step(id: string, p: Params = {}): Step {
+  const params: Params = {};
+  for (const [key, , value, options] of spec(id).fields) {
+    const v = Object.hasOwn(p, key) ? String(p[key]) : value;
+    if (v.length > 2000 || (options && !options.includes(v)))
+      throw Error("Check " + key);
+    params[key] = v;
+  }
+  return { id, p: params };
+}

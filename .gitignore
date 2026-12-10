@@ -1,0 +1,10 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+public/ocr/
+*.zip
+.DS_Store
+release/
+
+release-omniverto/
