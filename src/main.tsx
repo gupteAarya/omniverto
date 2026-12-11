@@ -17,6 +17,7 @@ import {
   Settings,
   Plus,
   ArrowUp,
+  Upload,
   ArrowRight,
   X,
   ChevronDown,
@@ -26,6 +27,7 @@ import {
   Sparkles,
   Search,
   Trash2,
+  Bookmark,
 } from "lucide-react";
 import { catalog, spec, step, type Step } from "./tools";
 import { plan } from "./agent";
@@ -149,6 +151,42 @@ function ToolCard({
   );
 }
 function App() {
+  const [bookmarks, setBookmarks] = useState<{ name: string; steps: Step[] }[]>(
+    () => {
+      try {
+        const saved = JSON.parse(
+          localStorage.getItem("omniverto.bookmarks") || "[]",
+        );
+        return Array.isArray(saved)
+          ? saved.filter(
+              (item) =>
+                typeof item.name === "string" &&
+                Array.isArray(item.steps) &&
+                item.steps.length &&
+                item.steps.every(
+                  (s: Step) =>
+                    catalog.some((t) => t.id === s.id) &&
+                    s.p &&
+                    typeof s.p === "object",
+                ),
+            )
+          : [];
+      } catch {
+        return [];
+      }
+    },
+  );
+  function saveBookmark(name: string, savedSteps: Step[]) {
+    const copy = savedSteps.map((s) => ({ id: s.id, p: { ...s.p } }));
+    setBookmarks((current) => [...current, { name, steps: copy }]);
+  }
+  useEffect(() => {
+    try {
+      localStorage.setItem("omniverto.bookmarks", JSON.stringify(bookmarks));
+    } catch {
+      /* Storage may be unavailable. */
+    }
+  }, [bookmarks]);
   const [files, F] = useState<File[]>([]),
     [steps, S] = useState<Step[]>([]),
     [results, R] = useState<File[]>([]),
@@ -188,7 +226,9 @@ function App() {
   const model = ai[0] && status !== "unavailable";
   const drift = usePreference("moving-grid", true);
   const glow = usePreference("input-glow", true);
-  const libraryPage = ["tools", "recent", "settings"].includes(panel);
+  const libraryPage = ["tools", "recent", "settings", "bookmarks"].includes(
+    panel,
+  );
   const [preview, setPreview] = useState<File | null>(null);
   const { menuRef, indicatorRef } = useMenuIndicator(panel);
   const { gridRef, captureGrid } = useGridMotion(
@@ -668,6 +708,18 @@ function App() {
             {view === "work" && (
               <>
                 <div className="actions">
+                  <button
+                    disabled={!steps.length || !!busy}
+                    onClick={() =>
+                      saveBookmark(
+                        steps.map((s) => spec(s.id).label).join(" → "),
+                        steps,
+                      )
+                    }
+                  >
+                    <Bookmark size={16} /> Bookmark{" "}
+                    {steps.length === 1 ? "tool" : "workflow"}
+                  </button>
                   <select
                     aria-label="Add step"
                     value=""
@@ -1043,6 +1095,80 @@ function App() {
           status={status}
         />
       )}
+      {panel === "bookmarks" && (
+        <section className="library-page bookmarks-page" data-view-entrance>
+          <div className="library-title">
+            <h1>Bookmarks</h1>
+          </div>
+          <p>Keep your favorite tools and workflows close at hand.</p>
+          <label className="bookmark-add">
+            Add a tool
+            <select
+              aria-label="Add a bookmarked tool"
+              value=""
+              onChange={(e) => {
+                const id = e.target.value;
+                if (id) saveBookmark(spec(id).label, [step(id)]);
+              }}
+            >
+              <option value="">Choose a tool</option>
+              {catalog.map((tool) => (
+                <option value={tool.id} key={tool.id}>
+                  {tool.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {bookmarks.length ? (
+            <ul className="library-list bookmark-list">
+              {bookmarks.map((item, index) => (
+                <li className="bookmark-row" key={index}>
+                  <button
+                    className="bookmark-open"
+                    onClick={() => {
+                      S(item.steps.map((s) => ({ id: s.id, p: { ...s.p } })));
+                      R([]);
+                      A("Saved workflow");
+                      show("work");
+                    }}
+                  >
+                    <span className="bookmark-icon">
+                      <Bookmark size={19} />
+                    </span>
+                    <span>
+                      <strong>{item.name}</strong>
+                      <small>
+                        {item.steps.length === 1
+                          ? "Tool"
+                          : `${item.steps.length} steps`}{" "}
+                        · Open and edit
+                      </small>
+                    </span>
+                  </button>
+                  <button
+                    aria-label={`Remove ${item.name}`}
+                    onClick={() =>
+                      setBookmarks((current) =>
+                        current.filter((_, i) => i !== index),
+                      )
+                    }
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="recent-empty">
+              <div className="history-mark">
+                <Bookmark size={32} />
+              </div>
+              <h2>Your bookmarks live here</h2>
+              <p>Save a tool or workflow to find it again quickly.</p>
+            </div>
+          )}
+        </section>
+      )}
       {panel && !libraryPage && !modal && (
         <section
           className="workflow glass"
@@ -1083,6 +1209,23 @@ function App() {
             </button>
           </Composer>
         </footer>
+      )}
+      {(panel === "" || panel === "tools" || panel === "bookmarks") && (
+        <button
+          className="bookmarks-shortcut glass"
+          onClick={() => navigate("bookmarks")}
+          aria-label="Bookmarks"
+        >
+          <Bookmark size={17} />
+          <span>Bookmarks</span>
+          {bookmarks.length > 0 && <small>{bookmarks.length}</small>}
+        </button>
+      )}
+      {(panel === "" || panel === "tools") && (
+        <div className="drop-hint" aria-hidden="true">
+          <Upload size={18} />
+          <span>Drag & drop files anywhere</span>
+        </div>
       )}
       <button
         className="extension-shortcut glass"

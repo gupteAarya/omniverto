@@ -27,7 +27,7 @@ export function useMenuIndicator(view: string) {
         ? {
             x: selected.offsetLeft,
             y: selected.offsetTop,
-            scaleX: selected.offsetWidth / indicator.offsetWidth,
+            width: selected.offsetWidth,
             opacity: 1,
           }
         : { opacity: 0 };
@@ -208,6 +208,7 @@ export function useHomeDrift(
         const observed = grid!.scrollTop;
         if (observed !== last) {
           position = observed;
+          gsap.set(grid!.children, { clearProps: "transform" });
           manualUntil = performance.now() + 900;
         }
         const active =
@@ -241,7 +242,9 @@ export function useHomeDrift(
           );
           if (position >= limit) direction = -1;
           if (position <= 0) direction = 1;
-          grid!.scrollTop = Math.round(position);
+          grid!.scrollTop = position;
+          const fraction = position - grid!.scrollTop;
+          gsap.set(grid!.children, { y: -fraction, force3D: true });
         }
         last = grid!.scrollTop;
       }
@@ -267,6 +270,7 @@ export function useHomeDrift(
       return () => {
         gsap.ticker.remove(tick);
         gsap.killTweensOf(speed);
+        gsap.set(grid.children, { clearProps: "transform" });
         grid.removeEventListener("pointerover", hover);
         grid.removeEventListener("pointerout", hover);
         grid.removeEventListener("focusin", focus);
