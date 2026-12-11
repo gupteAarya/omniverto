@@ -7,6 +7,9 @@ test.beforeEach(async ({ page }) => {
   page.on("pageerror", (e) => console.log("page error", e.message));
   await page.goto("/");
 });
+async function openDirectory(page) {
+  await page.getByRole("button", { name: "All tools", exact: true }).click();
+}
 async function fixture(page) {
   return {
     name: "sample.png",
@@ -137,6 +140,7 @@ for (const [i, label] of [
         },
       ];
     }
+    await openDirectory(page);
     if (i !== 17) await page.locator("[type=file]").setInputFiles(files);
     await page
       .locator(
@@ -169,6 +173,7 @@ test("desktop layout", async ({ page }) => {
 });
 test("rejects invalid crop", async ({ page }) => {
   await page.locator("[type=file]").setInputFiles(await fixture(page));
+  await openDirectory(page);
   await page.locator("[data-tool=crop]").click();
   await page.getByLabel("Width (px)").fill("900");
   await page.getByRole("button", { name: "Run tool" }).click();
@@ -193,9 +198,11 @@ test("extension instruction handoff and local AI contract", async ({
   await expect(page.getByLabel("File instructions")).toHaveValue(
     "Shrink this for me",
   );
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Command settings" }),
-  ).toHaveClass("active");
+    page.getByRole("switch", { name: "On-device AI" }),
+  ).toBeChecked();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
   await page.getByLabel("Plan request").click();
   await expect(page.getByLabel("Width (px)")).toHaveValue("435");
 });
@@ -205,6 +212,7 @@ test("malformed archive rejected", async ({ page }) => {
     mimeType: "application/zip",
     buffer: Buffer.from("bad"),
   });
+  await openDirectory(page);
   await page.locator("[data-tool=unzip]").click();
   await page.getByRole("button", { name: "Run tool" }).click();
   await expect(page.getByRole("alert")).toContainText("Choose a ZIP");
@@ -221,6 +229,7 @@ test("PDF compression under a byte limit", async ({ page }) => {
     mimeType: "application/pdf",
     buffer: Buffer.from(await doc.save()),
   });
+  await openDirectory(page);
   await page.locator("[data-tool=pdfCompress]").click();
   const b = await result(page);
   expect(b.length).toBeLessThanOrEqual(200000);
@@ -304,7 +313,11 @@ test("streams registered steps before completion", async ({ page }) => {
     }),
   );
   await page.reload();
-  await expect(page.getByLabel("Command settings")).toHaveClass("active");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(
+    page.getByRole("switch", { name: "On-device AI" }),
+  ).toBeChecked();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
   await page.getByLabel("File instructions").fill("Rename and zip");
   await page.getByLabel("Plan request").click();
   await expect(page.locator(".workflow summary")).toHaveCount(1);
@@ -398,6 +411,7 @@ for (const id of newIds)
     if (["vMerge", "aMerge", "combine"].includes(id))
       files.push({ ...files[0], name: "second-" + files[0].name });
     await page.locator("input[type=file]").setInputFiles(files);
+    await openDirectory(page);
     await page.locator("[data-tool=" + id + "]").click();
     if (id === "protect")
       await page.getByLabel("Open password").fill("test-reader");
@@ -427,7 +441,7 @@ for (const id of newIds)
   });
 test("complete directory, clipboard and original preview", async ({ page }) => {
   await expect(page.locator(".brand")).toHaveText("omniverto");
-  await expect(page.locator(".category")).toHaveCount(7);
+
   await expect(page.locator(".tile")).toHaveCount(62);
   const png = await fixture(page);
   await page.evaluate((b64) => {
@@ -441,6 +455,8 @@ test("complete directory, clipboard and original preview", async ({ page }) => {
   await page.getByTitle("Preview pasted.png").click();
   await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
+  await openDirectory(page);
+  await expect(page.locator(".outlined-category")).toHaveCount(7);
   await page.locator("[data-tool=qrRead]").scrollIntoViewIfNeeded();
   await expect(page.locator("[data-tool=qrRead]")).toBeInViewport();
 });
@@ -449,13 +465,12 @@ test("unlock rejects incorrect credentials", async ({ page }) => {
     doc = PDF.create();
   doc.addPage();
   doc.setProtection({ userPassword: "reader", ownerPassword: "owner" });
-  await page
-    .locator("[type=file]")
-    .setInputFiles({
-      name: "private.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from(await doc.save()),
-    });
+  await page.locator("[type=file]").setInputFiles({
+    name: "private.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await doc.save()),
+  });
+  await openDirectory(page);
   await page.locator("[data-tool=unlock]").click();
   await page.getByLabel("Owner password").fill("incorrect");
   await page.getByRole("button", { name: "Run tool" }).click();

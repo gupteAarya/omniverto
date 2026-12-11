@@ -117,3 +117,40 @@ test("header controls stay aligned when switching to the directory", async ({
     await page.getByRole("button", { name: "Home", exact: true }).click();
   }
 });
+
+test("catalog search and category selection clear independently", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "View all tools", exact: true })
+    .click();
+  const search = page.getByRole("textbox", { name: "Search all tools" });
+  const filters = page.getByRole("group", {
+    name: "Filter all tools by category",
+  });
+  await search.fill("compress");
+  await filters.getByRole("button", { name: "Images", exact: true }).click();
+  await filters.getByRole("button", { name: "PDFs", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("2 matching tools");
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(search).toBeFocused();
+  await expect(page.getByRole("status")).toHaveText("26 matching tools");
+  await search.fill("compress");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(search).toHaveValue("compress");
+  await expect(page.getByRole("status")).toHaveText("5 matching tools");
+});
+
+test("favicon follows browser appearance", async ({ page }) => {
+  await page.goto("/");
+  const icon = await page.locator('link[rel="icon"]').getAttribute("href");
+  await page.goto(new URL(icon!, page.url()).href);
+  for (const scheme of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expect(page.locator("svg path").first()).toHaveCSS(
+      "fill",
+      scheme === "dark" ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)",
+    );
+  }
+});

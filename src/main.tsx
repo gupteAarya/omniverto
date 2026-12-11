@@ -1,11 +1,20 @@
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import {
+  Image as ImageIcon,
+  FileText,
+  Film,
+  Music,
+  ImagePlay,
+  Files,
+  FolderOpen,
   House,
   LayoutGrid,
   Clock3,
   Puzzle,
+  Settings,
   Plus,
   ArrowUp,
   ArrowRight,
@@ -24,7 +33,24 @@ import { run } from "./engine";
 import "./style.css";
 import { groups } from "./directory";
 import { Composer } from "./composer";
-import { reduceMotion, useGridMotion, useMenuIndicator } from "./motion";
+import { SettingsPage, Recents } from "./library";
+import { usePreference } from "./preferences";
+import {
+  settleEase,
+  useHomeDrift,
+  reduceMotion,
+  useGridMotion,
+  useMenuIndicator,
+} from "./motion";
+const categoryIcons: Record<string, typeof ImageIcon> = {
+  Images: ImageIcon,
+  PDFs: FileText,
+  Videos: Film,
+  Audio: Music,
+  GIFs: ImagePlay,
+  Documents: Files,
+  "Files and utilities": FolderOpen,
+};
 const size = (b: number) =>
   b >= 1e6 ? (b / 1e6).toFixed(2) + " MB" : (b / 1000).toFixed(1) + " KB";
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -131,10 +157,15 @@ function App() {
     [modal, setModal] = useState("");
   const [toolSearch, setToolSearch] = useState("");
   const [allSearch, setAllSearch] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
+  function changeSearch(value: string) {
+    captureGrid();
+    setAllSearch(value);
+  }
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const view = modal || panel;
   function V(next: string) {
-    if (["work", "results", "planning"].includes(next)) {
+    if (["work", "results", "planning", "recent", "settings"].includes(next)) {
       setPanel(next);
       setModal("");
     } else if (next) setModal(next);
@@ -151,18 +182,24 @@ function App() {
     [message, M] = useState(""),
     [busy, B] = useState(""),
     [source, A] = useState(""),
-    [model, T] = useState(false),
     [status, U] = useState("unavailable"),
     [drag, D] = useState(false);
+  const ai = usePreference("ai", status === "available");
+  const model = ai[0] && status !== "unavailable";
+  const drift = usePreference("moving-grid", true);
+  const glow = usePreference("input-glow", true);
+  const libraryPage = ["tools", "recent", "settings"].includes(panel);
   const [preview, setPreview] = useState<File | null>(null);
-  const { menuRef, indicatorRef } = useMenuIndicator(view);
+  const { menuRef, indicatorRef } = useMenuIndicator(panel);
   const { gridRef, captureGrid } = useGridMotion(
     selectedCategories,
     allSearch,
     panel === "tools" && !modal,
   );
+  useHomeDrift(gridRef, !panel && !modal && !drag && drift[0]);
   const appRef = useRef<HTMLElement>(null);
   const previousPanel = useRef(panel);
+  const pageTransition = useRef<ViewTransition | null>(null);
   const picker = useRef<HTMLInputElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -170,7 +207,6 @@ function App() {
     (window as any).LanguageModel?.availability()
       .then((s: string) => {
         U(s);
-        T(s === "available");
       })
       .catch(() => {});
   }, []);
@@ -199,14 +235,13 @@ function App() {
     const app = appRef.current;
     const changed = previousPanel.current !== panel;
     previousPanel.current = panel;
-    if (!changed || !app || reduceMotion()) return;
+    if (!changed || !app || pageTransition.current || reduceMotion()) return;
     const context = gsap.context(() => {
       gsap.from("[data-view-entrance]", {
-        opacity: 0.55,
-        y: 8,
-        duration: 0.28,
-        ease: "power2.out",
-        stagger: 0.035,
+        opacity: 0.68,
+        y: 4,
+        duration: 0.45,
+        ease: settleEase,
         clearProps: "opacity,transform",
       });
     }, app);
@@ -231,10 +266,29 @@ function App() {
     V(v);
     M("");
   }
+  function navigate(next: string) {
+    const previous = pageTransition.current;
+    previous?.skipTransition();
+    pageTransition.current = null;
+    const update = () => {
+      M("");
+      setPanel(next);
+      setModal("");
+    };
+    if (panel === next || reduceMotion() || !document.startViewTransition) {
+      update();
+      return;
+    }
+    const transition = document.startViewTransition(() => {
+      if (pageTransition.current === transition) flushSync(update);
+    });
+    pageTransition.current = transition;
+    transition.finished.finally(() => {
+      if (pageTransition.current === transition) pageTransition.current = null;
+    });
+  }
   function openAllTools() {
-    M("");
-    setPanel("tools");
-    setModal("");
+    navigate("tools");
   }
   function clearCategories() {
     if (!selectedCategories.length) return;
@@ -284,6 +338,10 @@ function App() {
         ] as const,
     )
     .filter(([, tools]) => tools.length > 0);
+  const matchingCount = allGroups.reduce(
+    (sum, [, tools]) => sum + tools.length,
+    0,
+  );
   const toolsForHome = selectedCategories.length
     ? homeGroups
     : [
@@ -333,7 +391,7 @@ function App() {
       if (busy || !incoming?.length) return;
       add(incoming);
       setModal("");
-      if (panel === "tools") setPanel("");
+      if (libraryPage) setPanel("");
       if (panel === "results") setPanel("work");
     };
     window.addEventListener("dragenter", enter);
@@ -499,7 +557,7 @@ function App() {
                 type="checkbox"
                 checked={model}
                 disabled={status === "unavailable"}
-                onChange={(e) => T(e.target.checked)}
+                onChange={(e) => ai[1](e.target.checked)}
               />{" "}
               Use Chrome’s local AI
             </label>
@@ -635,38 +693,27 @@ function App() {
             )}
           </>
         )}
-        {(view === "results" || view === "recent") && (
+        {view === "results" && (
           <>
-            {view === "recent" && (
-              <p>
-                {history.length
-                  ? "Available until you close or reload this tab."
-                  : "Files you create in this tab will appear here."}
-              </p>
-            )}
-            {(view === "recent" ? history : results).map((f, i) => (
+            {results.map((f, i) => (
               <Result key={i + f.name} f={f} />
             ))}
-            {view === "recent" ? (
-              <button onClick={() => H([])}>Clear recent</button>
-            ) : (
-              <div className="actions">
-                <button onClick={() => show("work")}>Edit steps</button>
-                {results.length > 1 && (
-                  <button onClick={() => process(true)}>Bundle ZIP</button>
-                )}
-                <button
-                  className="primary"
-                  onClick={() => {
-                    F(results);
-                    Q("");
-                    show("");
-                  }}
-                >
-                  Use results
-                </button>
-              </div>
-            )}
+            <div className="actions">
+              <button onClick={() => show("work")}>Edit steps</button>
+              {results.length > 1 && (
+                <button onClick={() => process(true)}>Bundle ZIP</button>
+              )}
+              <button
+                className="primary"
+                onClick={() => {
+                  F(results);
+                  Q("");
+                  show("");
+                }}
+              >
+                Use results
+              </button>
+            </div>
           </>
         )}
       </fieldset>
@@ -676,9 +723,10 @@ function App() {
   );
   return (
     <main
+      data-glow={glow[0] ? "on" : "off"}
       ref={appRef}
       className={
-        panel ? (panel === "tools" ? "tools-page" : "workspace") : "home-page"
+        panel ? (libraryPage ? "tools-page" : "workspace") : "home-page"
       }
     >
       <input
@@ -729,34 +777,31 @@ function App() {
             <button
               aria-label="Home"
               title="Home"
-              aria-current={!view ? "page" : undefined}
-              onClick={() => {
-                setPanel("");
-                setModal("");
-              }}
+              aria-current={!panel ? "page" : undefined}
+              onClick={() => navigate("")}
             >
               <House aria-hidden="true" />
             </button>
             <button
-              aria-current={view === "tools" ? "page" : undefined}
+              aria-current={panel === "tools" ? "page" : undefined}
               onClick={openAllTools}
             >
               <LayoutGrid aria-hidden="true" />
               All tools
             </button>
             <button
-              aria-current={view === "recent" ? "page" : undefined}
-              onClick={() => show("recent")}
+              aria-current={panel === "recent" ? "page" : undefined}
+              onClick={() => navigate("recent")}
             >
               <Clock3 aria-hidden="true" />
-              Recent
+              Recents
             </button>
             <button
-              aria-current={view === "extension" ? "page" : undefined}
-              onClick={() => show("extension")}
+              aria-current={panel === "settings" ? "page" : undefined}
+              onClick={() => navigate("settings")}
             >
-              <Puzzle aria-hidden="true" />
-              Chrome extension
+              <Settings aria-hidden="true" />
+              Settings
             </button>
           </nav>
           <button className="privacy" onClick={() => show("privacy")}>
@@ -772,8 +817,10 @@ function App() {
             <p className="home-description" data-view-entrance>
               <span>Convert, compress and transform anything.</span>
               <span className="description-divider" aria-hidden="true" />
-              <span>
-                {catalog.length} tools · {Object.keys(groups).length} categories
+              <span role="status">
+                {allSearch.trim() || selectedCategories.length
+                  ? `${matchingCount} matching ${matchingCount === 1 ? "tool" : "tools"}`
+                  : `${catalog.length} tools · ${Object.keys(groups).length} categories`}
               </span>
             </p>
             <div className="home-controls" data-view-entrance>
@@ -866,65 +913,107 @@ function App() {
       {panel === "tools" && !modal && (
         <section className="all-tools-view" aria-label="All tools">
           <div className="all-tools-header" data-view-entrance>
-            <h1>
-              All <span className="highlight">tools</span>
-            </h1>
-            <label className="glass search-tools">
-              <Search size={19} />
-              <input
-                aria-label="Search all tools"
-                placeholder="Search all tools"
-                value={allSearch}
-                onChange={(e) => {
-                  captureGrid();
-                  setAllSearch(e.target.value);
-                }}
-              />
-            </label>
-            <div
-              className="all-filters"
-              aria-label="Filter all tools by category"
-            >
-              <button
-                className={!selectedCategories.length ? "selected" : ""}
-                onClick={clearCategories}
+            <div className="catalog-heading">
+              <h1>
+                All <span className="highlight">tools</span>
+              </h1>
+              <span role="status">
+                {allSearch.trim() || selectedCategories.length
+                  ? `${matchingCount} matching ${matchingCount === 1 ? "tool" : "tools"}`
+                  : `${catalog.length} tools · ${Object.keys(groups).length} categories`}
+              </span>
+            </div>
+            <div className="catalog-panel">
+              <div className="catalog-search">
+                <Search size={24} aria-hidden="true" />
+                <input
+                  ref={searchInput}
+                  aria-label="Search all tools"
+                  placeholder="Search all tools"
+                  value={allSearch}
+                  onChange={(event) => changeSearch(event.target.value)}
+                />
+                {allSearch && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      changeSearch("");
+                      searchInput.current?.focus();
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
+              <div
+                className="catalog-filters"
+                role="group"
+                aria-label="Filter all tools by category"
               >
-                All
-              </button>
-              {Object.keys(groups).map((category) => (
                 <button
-                  aria-pressed={selectedCategories.includes(category)}
-                  className={
-                    selectedCategories.includes(category) ? "selected" : ""
-                  }
-                  onClick={() => selectCategory(category)}
-                  key={category}
+                  aria-pressed={!selectedCategories.length}
+                  onClick={clearCategories}
                 >
-                  {category}
+                  All
                 </button>
-              ))}
+                {Object.keys(groups).map((category) => {
+                  const selected = selectedCategories.includes(category);
+                  return (
+                    <button
+                      key={category}
+                      aria-pressed={selected}
+                      onClick={() => selectCategory(category)}
+                    >
+                      {selected && <Check size={14} aria-hidden="true" />}
+                      {category}
+                    </button>
+                  );
+                })}
+                {!!selectedCategories.length && (
+                  <button
+                    className="clear-categories"
+                    onClick={clearCategories}
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
             </div>
           </div>
           <div className="all-tools-scroll-frame" data-view-entrance>
-            <div className="all-tools-scroll" ref={gridRef}>
+            <div
+              className="all-tools-scroll"
+              ref={gridRef}
+              onScroll={(event) => {
+                event.currentTarget.toggleAttribute(
+                  "data-scrolled",
+                  event.currentTarget.scrollTop > 1,
+                );
+              }}
+            >
               <div className="directory all-tools-directory">
-                {allGroups.map(([category, tools], index) => (
-                  <fieldset
-                    className="category outlined-category"
-                    id={"all-group-" + index}
-                    key={category}
-                  >
-                    <legend data-grid-motion={category}>
-                      <span>{category}</span>
-                      <small>{tools.length}</small>
-                    </legend>
-                    <div className="grid">
-                      {tools.map((tool) => (
-                        <ToolCard key={tool.id} tool={tool} choose={choose} />
-                      ))}
-                    </div>
-                  </fieldset>
-                ))}
+                {allGroups.map(([category, tools], index) => {
+                  const CategoryIcon = categoryIcons[category] ?? FolderOpen;
+                  return (
+                    <fieldset
+                      className="category outlined-category"
+                      id={"all-group-" + index}
+                      key={category}
+                    >
+                      <legend data-grid-motion={category}>
+                        <CategoryIcon size={17} aria-hidden="true" />
+                        <span>{category}</span>
+                        <small>{tools.length}</small>
+                      </legend>
+                      <div className="grid">
+                        {tools.map((tool) => (
+                          <ToolCard key={tool.id} tool={tool} choose={choose} />
+                        ))}
+                      </div>
+                    </fieldset>
+                  );
+                })}
                 {!allGroups.length && (
                   <p className="empty-tools" data-grid-motion="no-results">
                     No tools match “{allSearch}”.
@@ -935,7 +1024,26 @@ function App() {
           </div>
         </section>
       )}
-      {panel && panel !== "tools" && !modal && (
+      {panel === "recent" && (
+        <Recents
+          files={history}
+          clear={() => H([])}
+          browse={openAllTools}
+          preview={(file) => {
+            setPreview(file);
+            show("original");
+          }}
+        />
+      )}
+      {panel === "settings" && (
+        <SettingsPage
+          ai={[model, ai[1]]}
+          drift={drift}
+          glow={glow}
+          status={status}
+        />
+      )}
+      {panel && !libraryPage && !modal && (
         <section
           className="workflow glass"
           aria-label="Workflow"
@@ -944,7 +1052,7 @@ function App() {
           {content}
         </section>
       )}
-      {panel !== "tools" && panel !== "" && (
+      {!libraryPage && panel !== "" && (
         <footer inert={!panel}>
           {!view && message && <p role="alert">{message}</p>}
           <Composer {...composerProps}>
@@ -976,6 +1084,16 @@ function App() {
           </Composer>
         </footer>
       )}
+      <button
+        className="extension-shortcut glass"
+        aria-label="Chrome extension"
+        title="Chrome extension"
+        disabled={!!busy}
+        onClick={() => show("extension")}
+      >
+        <Puzzle size={17} />
+        <span>Chrome extension</span>
+      </button>
       {!modal && dropTarget}
       <dialog
         ref={dialog}

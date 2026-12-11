@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
 import { gsap } from "gsap";
 
+// Give spatial changes a quick response and a long, gentle settle.
+export const settleEase = (t: number) =>
+  1 - (1 + 7 * t) * Math.exp(-7 * t) + t * 8 * Math.exp(-7);
 export const reduceMotion = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -34,7 +37,7 @@ export function useMenuIndicator(view: string) {
 
       gsap.killTweensOf(indicator);
       if (initialized && !reduceMotion()) {
-        gsap.to(indicator, { ...target, duration: 0.62, ease: "power2.inOut" });
+        gsap.to(indicator, { ...target, duration: 0.62, ease: settleEase });
       } else {
         gsap.set(indicator, target);
       }
@@ -126,7 +129,7 @@ export function useGridMotion(
             x,
             y,
             duration: 0.32,
-            ease: "power3.out",
+            ease: settleEase,
             clearProps: "transform,transition",
           });
         }
@@ -182,4 +185,94 @@ export function useGridMotion(
   }, [filters, query]);
 
   return { gridRef, captureGrid };
+}
+
+export function useHomeDrift(
+  ref: React.RefObject<HTMLDivElement | null>,
+  enabled: boolean,
+) {
+  useLayoutEffect(() => {
+    const grid = ref.current;
+    if (!enabled || !grid) return;
+    const media = gsap.matchMedia();
+    media.add("(prefers-reduced-motion: no-preference)", () => {
+      const speed = { value: 0 };
+      let position = grid.scrollTop;
+      let last = position;
+      let direction = 1;
+      let hovered = !!grid.querySelector(".tile:hover");
+      let focused = grid.contains(document.activeElement);
+      let manualUntil = 0;
+      let running: boolean | undefined;
+      function tick(_time: number, delta: number) {
+        const observed = grid!.scrollTop;
+        if (observed !== last) {
+          position = observed;
+          manualUntil = performance.now() + 900;
+        }
+        const active =
+          !hovered &&
+          !focused &&
+          !document.hidden &&
+          performance.now() >= manualUntil;
+        if (running !== active) {
+          running = active;
+          gsap.to(speed, {
+            value: active ? 1 : 0,
+            duration: active ? 0.85 : 0.32,
+            ease: "sine.inOut",
+            overwrite: true,
+          });
+        }
+        const limit = grid!.scrollHeight - grid!.clientHeight;
+        if (
+          limit > 0 &&
+          speed.value &&
+          observed === last &&
+          performance.now() >= manualUntil
+        ) {
+          const distance = Math.max(0, Math.min(position, limit - position));
+          const pace = Math.min(1, Math.sqrt((distance + 1) / 48));
+          position = gsap.utils.clamp(
+            0,
+            limit,
+            position +
+              direction * pace * speed.value * Math.min(delta, 50) * 0.032,
+          );
+          if (position >= limit) direction = -1;
+          if (position <= 0) direction = 1;
+          grid!.scrollTop = Math.round(position);
+        }
+        last = grid!.scrollTop;
+      }
+      const hover = (event: PointerEvent) => {
+        if (event.pointerType === "touch") return;
+        const node =
+          event.type === "pointerout" ? event.relatedTarget : event.target;
+        hovered =
+          node instanceof Element &&
+          grid.contains(node) &&
+          !!node.closest(".tile");
+      };
+      const focus = (event: FocusEvent) => {
+        const node =
+          event.type === "focusout" ? event.relatedTarget : event.target;
+        focused = node instanceof Node && grid.contains(node);
+      };
+      grid.addEventListener("pointerover", hover);
+      grid.addEventListener("pointerout", hover);
+      grid.addEventListener("focusin", focus);
+      grid.addEventListener("focusout", focus);
+      gsap.ticker.add(tick);
+      return () => {
+        gsap.ticker.remove(tick);
+        gsap.killTweensOf(speed);
+        grid.removeEventListener("pointerover", hover);
+        grid.removeEventListener("pointerout", hover);
+        grid.removeEventListener("focusin", focus);
+        grid.removeEventListener("focusout", focus);
+      };
+    });
+    return () => media.revert();
+  }, [enabled, ref]);
 }

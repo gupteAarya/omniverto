@@ -1,0 +1,158 @@
+import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  Download,
+  File,
+  FolderClock,
+  Sparkles,
+  Waves,
+  Sun,
+} from "lucide-react";
+
+function RecentRow({ file, preview }: { file: File; preview: () => void }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  const format = file.name.split(".").pop()?.toUpperCase();
+  return (
+    <li className="recent-row">
+      <button className="recent-file" onClick={preview}>
+        <span className="file-mark">
+          {/^image\/(png|jpeg|gif|webp)$/.test(file.type) && url ? (
+            <img src={url} alt="" />
+          ) : (
+            <File />
+          )}
+        </span>
+        <span>
+          <strong>{file.name}</strong>
+          <small>
+            {format} ·{" "}
+            {new Intl.NumberFormat(undefined, {
+              maximumFractionDigits: 1,
+            }).format(file.size / 1000)}{" "}
+            KB
+          </small>
+        </span>
+      </button>
+      <a href={url} download={file.name} aria-label={"Download " + file.name}>
+        <Download size={18} />
+      </a>
+    </li>
+  );
+}
+
+export function Recents({
+  files,
+  preview,
+  browse,
+  clear,
+}: {
+  files: File[];
+  preview: (f: File) => void;
+  browse: () => void;
+  clear: () => void;
+}) {
+  return (
+    <section className="library-page" data-view-entrance>
+      <div className="library-title">
+        <h1>Recents</h1>
+        {files.length > 0 && <button onClick={clear}>Clear list</button>}
+      </div>
+      {files.length ? (
+        <>
+          <p>Files created in this tab, newest first.</p>
+          <ul className="library-list">
+            {files.map((f, i) => (
+              <RecentRow key={i + f.name} file={f} preview={() => preview(f)} />
+            ))}
+          </ul>
+        </>
+      ) : (
+        <div className="recent-empty">
+          <div className="history-mark">
+            <FolderClock size={36} />
+          </div>
+          <h2>No recent files yet</h2>
+          <p>
+            Your finished files appear here until you close or reload this tab.
+          </p>
+          <button onClick={browse}>
+            Browse tools <ArrowRight size={16} />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+type Setting = readonly [boolean, (enabled: boolean) => void];
+export function SettingsPage({
+  ai,
+  drift,
+  glow,
+  status,
+}: {
+  ai: Setting;
+  drift: Setting;
+  glow: Setting;
+  status: string;
+}) {
+  const rows = [
+    {
+      title: "On-device AI",
+      description:
+        status === "unavailable"
+          ? "This browser supports quick commands only."
+          : "Use Chrome’s local model to plan workflows. Quick commands also work with AI off.",
+      icon: Sparkles,
+      setting: ai,
+      disabled: status === "unavailable",
+    },
+    {
+      title: "Moving tool grid",
+      description:
+        "Gently scroll the Home background. Hover over a tool to pause.",
+      icon: Waves,
+      setting: drift,
+    },
+    {
+      title: "Input glow",
+      description: "Show a moving yellow highlight around the instruction bar.",
+      icon: Sun,
+      setting: glow,
+    },
+  ];
+  return (
+    <section className="library-page" data-view-entrance>
+      <div className="library-title">
+        <h1>Settings</h1>
+      </div>
+      <p>Preferences for this browser.</p>
+      <div className="library-list">
+        {rows.map(({ title, description, icon: Icon, setting, disabled }) => (
+          <label className="setting-row" key={title}>
+            <span className="setting-icon">
+              <Icon size={20} />
+            </span>
+            <span>
+              <strong>{title}</strong>
+              <small>{description}</small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label={title}
+              checked={setting[0]}
+              disabled={disabled}
+              onChange={(e) => setting[1](e.target.checked)}
+            />
+          </label>
+        ))}
+      </div>
+    </section>
+  );
+}

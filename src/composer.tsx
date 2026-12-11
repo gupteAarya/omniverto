@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, File as FileIcon, X } from "lucide-react";
 import { gsap } from "gsap";
 import { Flip } from "gsap/Flip";
-import { reduceMotion } from "./motion";
+import { reduceMotion, settleEase } from "./motion";
 
 gsap.registerPlugin(Flip);
 
@@ -200,7 +200,7 @@ function Attachment({
       scale: 0.97,
       delay: 0.035,
       duration: 0.23,
-      ease: "power3.out",
+      ease: settleEase,
       clearProps: "opacity,transform",
     });
     return () => {
@@ -323,15 +323,25 @@ export function Composer({
     form.classList.remove("composer-resizing");
     const end = form.offsetHeight;
     height.current = end;
-    if (!start || start === end || reduceMotion()) return;
+    const radius = files.length ? 24 : end / 2;
+    const previousRadius = parseFloat(form.style.borderRadius) || radius;
+    if (
+      !start ||
+      reduceMotion() ||
+      (start === end && previousRadius === radius)
+    ) {
+      gsap.set(form, { borderRadius: radius });
+      return;
+    }
     form.classList.add("composer-resizing");
     resizeTween.current = gsap.fromTo(
       form,
-      { height: start },
+      { height: start, borderRadius: previousRadius },
       {
         height: end,
-        duration: 0.44,
-        ease: "power2.inOut",
+        borderRadius: radius,
+        duration: 0.52,
+        ease: settleEase,
         clearProps: "height",
         onComplete: () => form.classList.remove("composer-resizing"),
       },
@@ -348,7 +358,7 @@ export function Composer({
       prune: true,
       scale: true,
       duration: 0.25,
-      ease: "power3.out",
+      ease: settleEase,
     });
   }, [files]);
 
