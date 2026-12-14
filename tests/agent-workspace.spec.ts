@@ -1,0 +1,118 @@
+import { test, expect } from "@playwright/test";
+test("prompt builds an editable, reorderable and reusable flow", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByLabel("File instructions")
+    .fill("Resize to 800px, convert to JPG and zip");
+  await page.getByLabel("Plan request").click();
+  await page.waitForTimeout(410);
+  await page.screenshot({ path: test.info().outputPath("transition.png") });
+  const nodes = page.locator(".flow-board summary");
+  await expect(nodes).toHaveCount(3);
+  await page.waitForTimeout(650);
+  await page.screenshot({ path: test.info().outputPath("ready.png") });
+  await nodes.first().click();
+  await page.getByLabel("Width (px)").fill("416");
+  await page.getByLabel("Move step down").first().click();
+  await expect(nodes.nth(1)).toContainText("416");
+  await page.getByLabel("Add step").selectOption("rename");
+  await expect(nodes).toHaveCount(4);
+  await page.getByRole("button", { name: "Bookmark workflow" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Bookmarks", exact: true }).click();
+  await page.locator(".bookmark-open").click();
+  await expect(page.locator(".workflow summary").nth(1)).toContainText("416");
+});
+test("compact workflow handles failed replanning without losing edits", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const input = page.getByLabel("File instructions");
+  await input.fill("Resize to 420px");
+  await page.getByLabel("Plan request").click();
+  await page.getByLabel("Width (px)").fill("510");
+  await input.fill("???");
+  await page.getByLabel("Plan request").click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByLabel("Width (px)")).toHaveValue("510");
+  await expect(page.locator(".agent-pointer")).toHaveCSS("opacity", "0");
+  await expect(page.locator(".extension-shortcut")).toBeHidden();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.locator(".extension-shortcut")).toBeVisible();
+});
+
+test("typing coasts to a stop and clearing resumes the tool grid", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const read = () => page.locator(".home-tools").evaluate((el) => el.scrollTop);
+  await expect.poll(read).toBeGreaterThan(5);
+  const field = page.getByLabel("File instructions");
+  await field.fill("resize");
+  await page.waitForTimeout(950);
+  const paused = await read();
+  await page.waitForTimeout(350);
+  expect(await read()).toBe(paused);
+  await field.clear();
+  await expect.poll(read).toBeGreaterThan(paused + 2);
+});
+for (const width of [375, 1280]) {
+  test(
+    "agent offers a correction inside the request panel at " + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 740 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/");
+      await page.addInitScript(() =>
+        Object.defineProperty(window, "LanguageModel", { value: undefined }),
+      );
+      await page.reload();
+      const field = page.getByLabel("File instructions");
+      await field.fill("Resize this");
+      await page.getByLabel("Plan request").click();
+      await expect(page.locator(".request-rail [role=alert]")).toContainText(
+        "width",
+      );
+      await page.screenshot({ path: test.info().outputPath("question.png") });
+      await page.getByText("No, let me clarify").click();
+      await expect(field).toBeFocused();
+      await field.fill("PNG under 120 KB");
+      await page.getByLabel("Plan request").click();
+      await expect(page.locator(".agent-question")).toContainText(
+        "JPG under 120 KB",
+      );
+      await page.getByText("Yes, use this").click();
+      await expect(page.locator(".flow-board summary")).toContainText("120 KB");
+      await expect(page.locator(".agent-question")).toHaveCount(0);
+    },
+  );
+}
+test("an unclear model reply asks before switching to a quick command", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "LanguageModel", {
+      value: {
+        availability: async () => "available",
+        create: async () => ({ prompt: async () => "[]", destroy() {} }),
+      },
+    }),
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(
+    page.getByRole("switch", { name: "On-device AI" }),
+  ).toBeChecked();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByLabel("File instructions").fill("Resize to 675px");
+  await page.getByLabel("Plan request").click();
+  await expect(page.getByRole("alert")).toContainText("possible match");
+  await expect(page.locator(".flow-board summary")).toHaveCount(0);
+  await page.getByText("Yes, use this").click();
+  await expect(page.getByLabel("Width (px)")).toHaveValue("675");
+});

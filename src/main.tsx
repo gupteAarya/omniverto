@@ -17,6 +17,7 @@ import {
   Settings,
   Plus,
   ArrowUp,
+  ArrowDown,
   Upload,
   ArrowRight,
   X,
@@ -30,10 +31,20 @@ import {
   Bookmark,
 } from "lucide-react";
 import { catalog, spec, step, type Step } from "./tools";
-import { plan } from "./agent";
+import {
+  plan,
+  clarify,
+  checkModel,
+  canPlan,
+  modelMessages,
+  type ModelStatus,
+  type Clarification,
+} from "./agent";
 import { run } from "./engine";
 import "./style.css";
 import "./paper.css";
+import "./agent-workspace.css";
+import { AgentWorkspace, type RequestOrigin } from "./AgentWorkspace";
 import { PaperArt } from "./PaperArt";
 import { ArrowUpRight } from "lucide-react";
 import { groups } from "./directory";
@@ -185,6 +196,7 @@ function App() {
   function saveBookmark(name: string, savedSteps: Step[]) {
     const copy = savedSteps.map((s) => ({ id: s.id, p: { ...s.p } }));
     setBookmarks((current) => [...current, { name, steps: copy }]);
+    setSavedPlan(savedSteps);
   }
   useEffect(() => {
     try {
@@ -199,7 +211,11 @@ function App() {
     [history, H] = useState<File[]>([]);
   const [panel, setPanel] = useState(""),
     [modal, setModal] = useState("");
+  const [savedPlan, setSavedPlan] = useState<Step[] | null>(null);
+  const [problem, setProblem] = useState<Clarification | null>(null);
+  const [origin, setOrigin] = useState<RequestOrigin | null>(null);
   const [workflow, setWorkflow] = useState("");
+  const agentOpen = !!origin && !!workflow;
   const [bookmarkPopup, setBookmarkPopup] = useState(false);
   const [bookmarkAdding, setBookmarkAdding] = useState(false);
   const [bookmarkSearch, setBookmarkSearch] = useState("");
@@ -280,7 +296,11 @@ function App() {
       setModal("");
     } else if (next) setModal(next);
     else if (modal) setModal("");
-    else setWorkflow("");
+    else {
+      setWorkflow("");
+      setProblem(null);
+      setOrigin(null);
+    }
   }
   const [query, Q] = useState(() => {
       try {
@@ -292,10 +312,10 @@ function App() {
     [message, M] = useState(""),
     [busy, B] = useState(""),
     [source, A] = useState(""),
-    [status, U] = useState("unavailable"),
+    [status, U] = useState<ModelStatus>("checking"),
     [drag, D] = useState(false);
   const ai = usePreference("ai", status === "available");
-  const model = ai[0] && status !== "unavailable";
+  const model = ai[0] && canPlan(status);
   const drift = usePreference("moving-grid", true);
   const glow = usePreference("input-glow", true);
   const libraryPage = ["tools", "recent", "settings", "bookmarks"].includes(
@@ -319,14 +339,18 @@ function App() {
     observer.observe(overlay);
     return () => observer.disconnect();
   }, [panel, gridRef]);
-  useHomeDrift(gridRef, !panel && !workflow && !modal && !drag && drift[0]);
+  useHomeDrift(
+    gridRef,
+    !panel && !workflow && !modal && !drag && drift[0],
+    !!query.trim(),
+  );
   const appRef = useRef<HTMLElement>(null);
   const previousPanel = useRef(panel);
   const pageTransition = useRef<ViewTransition | null>(null);
   const workflowRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const element = workflowRef.current;
-    if (!element || !workflow || reduceMotion()) return;
+    if (!element || !workflow || agentOpen || reduceMotion()) return;
     const context = gsap.context(() => {
       gsap.from(element, {
         opacity: 0,
@@ -343,11 +367,7 @@ function App() {
     dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (location.hash) window.history.replaceState(null, "", location.pathname);
-    (window as any).LanguageModel?.availability()
-      .then((s: string) => {
-        U(s);
-      })
-      .catch(() => {});
+    void checkModel().then(U);
   }, []);
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -414,6 +434,8 @@ function App() {
     const update = () => {
       M("");
       setWorkflow("");
+      setProblem(null);
+      setOrigin(null);
       setPanel(next);
       setModal("");
     };
@@ -491,6 +513,7 @@ function App() {
     if (!list?.length || busy) return;
     const incoming = Array.from(list);
     F((current) => [...current, ...incoming]);
+    setProblem(null);
     R([]);
     M("");
   }
@@ -526,7 +549,7 @@ function App() {
       if (busy || !incoming?.length) return;
       add(incoming);
       setModal("");
-      if (libraryPage) setPanel("");
+      if (libraryPage && !agentOpen) setPanel("");
       if (workflow === "results") setWorkflow("work");
     };
     window.addEventListener("dragenter", enter);
@@ -543,7 +566,7 @@ function App() {
       window.removeEventListener("dragend", reset);
       window.removeEventListener("blur", reset);
     };
-  }, [busy, panel, workflow]);
+  }, [busy, panel, workflow, agentOpen]);
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
       if (!busy && e.clipboardData?.files.length) {
@@ -556,50 +579,98 @@ function App() {
     return () => window.removeEventListener("paste", paste);
   }, [busy, files, panel, workflow]);
   function choose(id: string) {
+    setProblem(null);
+    setOrigin(null);
     S([step(id)]);
     A("");
     R([]);
     show("work");
   }
   function change(next: Step[]) {
+    setProblem(null);
     S(next);
     R([]);
     M("");
   }
-  async function ask() {
+  function moveStep(index: number, offset: number) {
+    const next = steps.slice();
+    next.splice(index + offset, 0, ...next.splice(index, 1));
+    change(next);
+    requestAnimationFrame(() => {
+      const moved =
+        workflowRef.current?.querySelectorAll("details")[index + offset];
+      if (moved) {
+        moved.open = true;
+        moved.querySelector("summary")?.focus();
+      }
+    });
+  }
+  async function ask(request = query, confirmed = false) {
     if (busy) return;
+    setProblem(null);
+    const useModel = model && !confirmed;
+    const rect = appRef
+      .current!.querySelector(".dock")!
+      .getBoundingClientRect();
+    const entering = !agentOpen && !reduceMotion();
+    const reveal = entering
+      ? new Promise((resolve) => setTimeout(resolve, 950))
+      : Promise.resolve();
+    setOrigin({ rect, prompt: request.trim() });
     V("planning");
     S([]);
     R([]);
-    A(model ? "On-device AI" : "Quick commands");
+    A(useModel ? "On-device AI" : "Quick commands");
     B("Matching your request to available tools…");
     M("");
+    function requestClarification(issue: Clarification) {
+      S(workflow ? steps : []);
+      R(workflow ? results : []);
+      A(workflow && source ? source : "Quick commands");
+      setProblem(issue);
+      V(workflow || "work");
+    }
     try {
-      const result = await plan(query, files, model, (status, partial) => {
+      const result = await plan(request, files, useModel, (status, partial) => {
         B(status);
         S(partial);
       }).catch(async (error) => {
-        if (!model) throw error;
+        if (!useModel) throw error;
+        void checkModel().then(U);
         S([]);
         A("Quick commands");
-        const fallback = await plan(query, files, false);
-        return { ...fallback, source: "AI unavailable · " + fallback.source };
+        const fallback = await plan(request, files, false);
+        requestClarification({
+          reason:
+            "The local model couldn’t plan this request. Quick commands found a possible match.",
+          suggestion: fallback.steps
+            .map((s) => spec(s.id).label + " · " + describe(s))
+            .join(" → "),
+          command: request,
+        });
+        return null;
       });
+      if (!result) return;
+      if (useModel && status !== "available") void checkModel().then(U);
+      if (!reduceMotion()) {
+        await reveal;
+        // Present the validated operations in order, even for instant local commands.
+        A(result.source);
+        B(result.steps.map(({ id }) => spec(id).label).join(" → "));
+        await new Promise((resolve) => setTimeout(resolve, 520));
+      }
       S(result.steps);
       A(result.source);
       R([]);
       show("work");
     } catch (e) {
-      S(steps);
-      R(results);
-      A(source);
-      V(workflow);
-      M(err(e));
+      requestClarification(clarify(request, files, err(e)));
     } finally {
       B("");
     }
   }
   async function process(zip = false) {
+    setProblem(null);
     M("");
     B("Starting…");
     try {
@@ -631,7 +702,7 @@ function App() {
   const composerProps = {
     files,
     busy: !!busy,
-    onSubmit: ask,
+    onSubmit: () => ask(),
     onPreview: (file: File) => {
       setPreview(file);
       show("original");
@@ -665,7 +736,10 @@ function App() {
               original: "Original file",
               tools: "All tools",
               recent: "Recent files",
-              work: "Your workflow",
+              work:
+                agentOpen && !steps.length
+                  ? "Let’s clarify your request"
+                  : "Your workflow",
               extension: "Chrome extension",
               privacy: <span className="highlight">On-device processing</span>,
               planning: "Building workflow",
@@ -697,24 +771,14 @@ function App() {
               </span>
               <span>
                 <strong>Use Chrome’s local AI</strong>
-                <small>
-                  {status === "unavailable" ? (
-                    "Unavailable in this browser. Quick commands still work."
-                  ) : (
-                    <>
-                      Model status · {status}. Only instructions and file types
-                      reach the local planner. Chrome may download the model on
-                      first use.
-                    </>
-                  )}
-                </small>
+                <small>{modelMessages[status]}</small>
               </span>
               <input
                 type="checkbox"
                 role="switch"
                 aria-label="Use Chrome’s local AI"
                 checked={model}
-                disabled={status === "unavailable"}
+                disabled={!canPlan(status)}
                 onChange={(e) => ai[1](e.target.checked)}
               />
             </label>
@@ -737,130 +801,161 @@ function App() {
             </p>
           </>
         )}
-        {(view === "work" || view === "planning") && (
-          <>
-            <div className="caption" role="status">
-              <Sparkles size={16} />
-              {source || "Manual"} ·{" "}
-              {busy ||
-                steps.length +
-                  " step" +
-                  (steps.length === 1 ? "" : "s") +
-                  " ready to review"}
-            </div>
-            <div className="sequence">
-              {steps.map(({ id, p }, i) => (
-                <details
-                  className={"step" + (activeStep === i + 1 ? " running" : "")}
-                  style={{
-                    animationDelay: source.startsWith("Quick")
-                      ? i * 0.105 + "s"
-                      : "0s",
-                  }}
-                  key={i + id}
-                  open={steps.length === 1 && view === "work"}
-                >
-                  <summary>
-                    <span className={"badge " + spec(id).color}>
-                      {activeStep > i + 1 ? <Check size={16} /> : i + 1}
-                    </span>
-                    <strong>{spec(id).label}</strong>
-                    <span className="brief">{describe(steps[i])}</span>
-                    <ChevronDown size={16} />
-                  </summary>
-                  {steps.length > 1 && (
-                    <div className="top">
-                      <button
-                        aria-label="Remove step"
-                        onClick={() => change(steps.filter((_, j) => j !== i))}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  )}
-                  <p>{spec(id).hint}</p>
-                  <div className="fields">
-                    {spec(id).fields.map(([k, label, , options]) => {
-                      const edit = (v: string) =>
-                        change(
-                          steps.map((s, j) =>
-                            i === j ? { id, p: { ...p, [k]: v } } : s,
-                          ),
-                        );
-                      return (
-                        <label key={k}>
-                          {label}
-                          {options ? (
-                            <select
-                              value={p[k]}
-                              onChange={(e) => edit(e.target.value)}
-                            >
-                              {options.map((o) => (
-                                <option key={o}>{o}</option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input
-                              type={
-                                k.toLowerCase().includes("password")
-                                  ? "password"
-                                  : "text"
-                              }
-                              autoComplete={
-                                k.toLowerCase().includes("password")
-                                  ? "new-password"
-                                  : undefined
-                              }
-                              value={p[k]}
-                              onChange={(e) => edit(e.target.value)}
-                            />
-                          )}
-                        </label>
-                      );
-                    })}
-                  </div>
-                </details>
-              ))}
-            </div>
-            {view === "work" && (
-              <>
-                <div className="actions">
-                  <button
-                    disabled={!steps.length || !!busy}
-                    onClick={() =>
-                      saveBookmark(
-                        steps.map((s) => spec(s.id).label).join(" → "),
-                        steps,
-                      )
+        {agentOpen && view === "work" && !steps.length ? (
+          <p className="awaiting-input">
+            Confirm a suggestion or edit your request to build a workflow.
+          </p>
+        ) : (
+          (view === "work" || view === "planning") && (
+            <>
+              <div className="caption" role="status">
+                <Sparkles size={16} />
+                {source || "Manual"} ·{" "}
+                {busy ||
+                  steps.length +
+                    " step" +
+                    (steps.length === 1 ? "" : "s") +
+                    " ready to review"}
+              </div>
+              <div className="sequence">
+                {steps.map(({ id, p }, i) => (
+                  <details
+                    className={
+                      "step" + (activeStep === i + 1 ? " running" : "")
                     }
+                    style={{
+                      animationDelay:
+                        agentOpen || source.startsWith("Quick")
+                          ? i * 0.105 + "s"
+                          : "0s",
+                    }}
+                    key={i + id}
+                    open={steps.length === 1 && view === "work"}
                   >
-                    <Bookmark size={16} /> Bookmark{" "}
-                    {steps.length === 1 ? "tool" : "workflow"}
-                  </button>
-                  <select
-                    aria-label="Add step"
-                    value=""
-                    onChange={(e) => change([...steps, step(e.target.value)])}
-                  >
-                    <option disabled value="">
-                      + Add step
-                    </option>
-                    {catalog
-                      .filter((t) => t.id !== "qr")
-                      .map((t) => (
-                        <option value={t.id} key={t.id}>
-                          {t.label}
-                        </option>
-                      ))}
-                  </select>
-                  <button className="primary" onClick={() => process()}>
-                    <Check size={17} /> Run{" "}
-                    {steps.length > 1 ? "workflow" : "tool"}
-                  </button>
-                </div>
-              </>
-            )}
-          </>
+                    <summary>
+                      <span className={"badge " + spec(id).color}>
+                        {activeStep > i + 1 ? <Check size={16} /> : i + 1}
+                      </span>
+                      <strong>{spec(id).label}</strong>
+                      <span className="brief">{describe(steps[i])}</span>
+                      <ChevronDown size={16} />
+                    </summary>
+                    {steps.length > 1 && (
+                      <div className="top step-tools">
+                        <button
+                          type="button"
+                          disabled={!i}
+                          aria-label="Move step up"
+                          onClick={() => moveStep(i, -1)}
+                        >
+                          <ArrowUp size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={i === steps.length - 1}
+                          aria-label="Move step down"
+                          onClick={() => moveStep(i, 1)}
+                        >
+                          <ArrowDown size={16} />
+                        </button>
+                        <button
+                          aria-label="Remove step"
+                          onClick={() =>
+                            change(steps.filter((_, j) => j !== i))
+                          }
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    )}
+                    <p>{spec(id).hint}</p>
+                    <div className="fields">
+                      {spec(id).fields.map(([k, label, , options]) => {
+                        const edit = (v: string) =>
+                          change(
+                            steps.map((s, j) =>
+                              i === j ? { id, p: { ...p, [k]: v } } : s,
+                            ),
+                          );
+                        return (
+                          <label key={k}>
+                            {label}
+                            {options ? (
+                              <select
+                                value={p[k]}
+                                onChange={(e) => edit(e.target.value)}
+                              >
+                                {options.map((o) => (
+                                  <option key={o}>{o}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                type={
+                                  k.toLowerCase().includes("password")
+                                    ? "password"
+                                    : "text"
+                                }
+                                autoComplete={
+                                  k.toLowerCase().includes("password")
+                                    ? "new-password"
+                                    : undefined
+                                }
+                                value={p[k]}
+                                onChange={(e) => edit(e.target.value)}
+                              />
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </details>
+                ))}
+              </div>
+              {view === "work" && (
+                <>
+                  <div className="actions">
+                    <button
+                      disabled={!steps.length || !!busy || savedPlan === steps}
+                      onClick={() =>
+                        saveBookmark(
+                          steps.map((s) => spec(s.id).label).join(" → "),
+                          steps,
+                        )
+                      }
+                    >
+                      <Bookmark size={16} />{" "}
+                      {savedPlan === steps
+                        ? "Bookmarked"
+                        : steps.length === 1
+                          ? "Bookmark tool"
+                          : "Bookmark workflow"}
+                    </button>
+                    <select
+                      aria-label="Add step"
+                      value=""
+                      onChange={(e) => change([...steps, step(e.target.value)])}
+                    >
+                      <option disabled value="">
+                        + Add step
+                      </option>
+                      {catalog
+                        .filter((t) => t.id !== "qr")
+                        .map((t) => (
+                          <option value={t.id} key={t.id}>
+                            {t.label}
+                          </option>
+                        ))}
+                    </select>
+                    <button className="primary" onClick={() => process()}>
+                      <Check size={17} /> Run{" "}
+                      {steps.length > 1 ? "workflow" : "tool"}
+                    </button>
+                  </div>
+                </>
+              )}
+            </>
+          )
         )}
         {view === "results" && (
           <>
@@ -887,8 +982,23 @@ function App() {
         )}
       </fieldset>
       {busy && view === "results" && <p role="status">{busy}</p>}
-      {message && <p role="alert">{message}</p>}
+      {message && !agentOpen && <p role="alert">{message}</p>}
     </article>
+  );
+  const promptComposer = (
+    <Composer {...composerProps}>
+      {upload}
+      <input
+        disabled={!!busy}
+        aria-label="File instructions"
+        placeholder="What would you like to do?"
+        value={query}
+        onChange={(e) => Q(e.target.value)}
+      />
+      <button className="send" disabled={!!busy} aria-label="Plan request">
+        {busy ? "…" : <ArrowUp />}
+      </button>
+    </Composer>
   );
   const workflowCard =
     workflow && !modal ? (
@@ -991,7 +1101,7 @@ function App() {
             <LockKeyhole size={16} /> On device
           </button>
         </header>
-        {!panel && (
+        {!panel && !agentOpen && (
           <>
             <h1 data-view-entrance>
               All your file tools{" "}
@@ -1034,23 +1144,8 @@ function App() {
                 ))}
               </div>
               {workflowCard}
-              <Composer {...composerProps}>
-                {upload}
-                <input
-                  disabled={!!busy}
-                  aria-label="File instructions"
-                  placeholder="What would you like to do?"
-                  value={query}
-                  onChange={(e) => Q(e.target.value)}
-                />
-                <button
-                  className="send"
-                  disabled={!!busy}
-                  aria-label="Plan request"
-                >
-                  {busy ? "…" : <ArrowUp />}
-                </button>
-              </Composer>
+              {promptComposer}
+              {message && !workflow && <p role="alert">{message}</p>}
               <button
                 type="button"
                 className="glass browse-tools"
@@ -1067,8 +1162,35 @@ function App() {
           </>
         )}
       </div>
+      {agentOpen && origin && (
+        <AgentWorkspace
+          origin={origin}
+          composer={promptComposer}
+          count={steps.length}
+          files={files.length}
+          source={source}
+          progress={busy}
+          issue={problem || (message ? { reason: message } : null)}
+          onConfirm={(suggestion) => {
+            Q(suggestion);
+            void ask(suggestion, true);
+          }}
+          onRevise={() => {
+            setProblem(null);
+            M("");
+            const input = appRef.current?.querySelector<HTMLInputElement>(
+              ".request-rail input",
+            );
+            input?.focus();
+            input?.select();
+          }}
+        >
+          {workflowCard}
+        </AgentWorkspace>
+      )}
       {!panel && (
         <div
+          inert={agentOpen}
           ref={gridRef}
           data-view-entrance
           className="directory home-tools"
@@ -1094,7 +1216,7 @@ function App() {
           )}
         </div>
       )}
-      {panel === "tools" && !modal && (
+      {panel === "tools" && !modal && !agentOpen && (
         <section className="all-tools-view" aria-label="All tools">
           <div className="all-tools-header" data-view-entrance>
             <div className="catalog-heading">
@@ -1324,6 +1446,8 @@ function App() {
                     onClick={() => {
                       S(item.steps.map((s) => ({ id: s.id, p: { ...s.p } })));
                       R([]);
+                      setProblem(null);
+                      setOrigin(null);
                       A("Saved workflow");
                       setBookmarkPopup(false);
                       show("work");
@@ -1364,7 +1488,7 @@ function App() {
           )}
         </section>
       )}
-      {workflow && panel === "tools" && (
+      {workflow && panel === "tools" && !agentOpen && (
         <footer inert={!panel}>
           {!view && message && <p role="alert">{message}</p>}
           <Composer {...composerProps}>
@@ -1396,30 +1520,33 @@ function App() {
           </Composer>
         </footer>
       )}
-      {(panel === "" || panel === "tools" || panel === "bookmarks") && (
-        <button
-          ref={bookmarkTrigger}
-          className="bookmarks-shortcut glass"
-          onClick={() => {
-            if (matchMedia("(max-width: 600px)").matches) navigate("bookmarks");
-            else setBookmarkPopup((open) => !open);
-          }}
-          aria-label="Bookmarks"
-          aria-expanded={panel === "bookmarks" || bookmarkPopup}
-          aria-controls="bookmarks-panel"
-        >
-          <Bookmark size={17} />
-          <span>Bookmarks</span>
-          {bookmarks.length > 0 && <small>{bookmarks.length}</small>}
-        </button>
-      )}
-      {(panel === "" || panel === "tools") && (
+      {!agentOpen &&
+        (panel === "" || panel === "tools" || panel === "bookmarks") && (
+          <button
+            ref={bookmarkTrigger}
+            className="bookmarks-shortcut glass"
+            onClick={() => {
+              if (matchMedia("(max-width: 600px)").matches)
+                navigate("bookmarks");
+              else setBookmarkPopup((open) => !open);
+            }}
+            aria-label="Bookmarks"
+            aria-expanded={panel === "bookmarks" || bookmarkPopup}
+            aria-controls="bookmarks-panel"
+          >
+            <Bookmark size={17} />
+            <span>Bookmarks</span>
+            {bookmarks.length > 0 && <small>{bookmarks.length}</small>}
+          </button>
+        )}
+      {!agentOpen && (panel === "" || panel === "tools") && (
         <div className="drop-hint" aria-hidden="true">
           <Upload size={18} />
           <span>Drag & drop files anywhere</span>
         </div>
       )}
       <button
+        hidden={agentOpen}
         className="extension-shortcut glass"
         aria-label="Chrome extension"
         title="Chrome extension"

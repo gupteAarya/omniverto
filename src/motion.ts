@@ -190,7 +190,12 @@ export function useGridMotion(
 export function useHomeDrift(
   ref: React.RefObject<HTMLDivElement | null>,
   enabled: boolean,
+  paused: boolean,
 ) {
+  const pauseRequested = useRef(paused);
+  useLayoutEffect(() => {
+    pauseRequested.current = paused;
+  }, [paused]);
   useLayoutEffect(() => {
     const grid = ref.current;
     if (!enabled || !grid) return;
@@ -212,6 +217,7 @@ export function useHomeDrift(
           manualUntil = performance.now() + 900;
         }
         const active =
+          !pauseRequested.current &&
           !hovered &&
           !focused &&
           !document.hidden &&
@@ -220,10 +226,14 @@ export function useHomeDrift(
           running = active;
           gsap.to(speed, {
             value: active ? 1 : 0,
-            duration: active ? 0.85 : 0.32,
+            duration: active ? 0.85 : pauseRequested.current ? 0.75 : 0.32,
             ease: "sine.inOut",
             overwrite: true,
           });
+        }
+        if (!speed.value) {
+          last = observed;
+          return;
         }
         const limit = grid!.scrollHeight - grid!.clientHeight;
         if (

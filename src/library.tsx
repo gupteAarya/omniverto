@@ -1,3 +1,4 @@
+import { canPlan, modelMessages, type ModelStatus } from "./agent";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -121,18 +122,15 @@ export function SettingsPage({
   ai: Setting;
   drift: Setting;
   glow: Setting;
-  status: string;
+  status: ModelStatus;
 }) {
   const rows = [
     {
       title: "On-device AI",
-      description:
-        status === "unavailable"
-          ? "This browser supports quick commands only."
-          : "Use Chrome’s local model to plan workflows. Quick commands also work with AI off.",
+      description: modelMessages[status],
       icon: Sparkles,
       setting: ai,
-      disabled: status === "unavailable",
+      disabled: !canPlan(status),
     },
     {
       title: "Moving tool grid",

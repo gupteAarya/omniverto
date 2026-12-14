@@ -221,3 +221,109 @@ function completeSteps(buffer: string) {
   }
   return steps;
 }
+
+export const modelMessages = {
+  checking: "Checking this browser for local AI…",
+  missing:
+    "This browser doesn’t expose Chrome’s built-in AI. Quick commands still work.",
+  insecure: "Open Omniverto over HTTPS or localhost to check for local AI.",
+  unavailable:
+    "Chrome reports that this device or browser configuration can’t run the local model. Quick commands still work.",
+  failed:
+    "Chrome couldn’t check the local model. Reload to retry, or use quick commands.",
+  available:
+    "Chrome’s local model is ready. Only instructions and file types reach the planner.",
+  downloadable:
+    "Chrome needs to download the model. Enable AI and send a request to start the download.",
+  downloading:
+    "Chrome is downloading the model. You can use quick commands with AI off.",
+};
+export type ModelStatus = keyof typeof modelMessages;
+export function canPlan(status: ModelStatus) {
+  return ["available", "downloadable", "downloading"].includes(status);
+}
+export async function checkModel(): Promise<ModelStatus> {
+  if (!window.isSecureContext) return "insecure";
+  const api = (window as any).LanguageModel;
+  if (!api?.availability) return "missing";
+  try {
+    const state = await api.availability();
+    return Object.hasOwn(modelMessages, state) ? state : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+export type Clarification = {
+  reason: string;
+  suggestion?: string;
+  command?: string;
+};
+// Suggestions are previews. Only build the proposed workflow after confirmation.
+export function clarify(
+  query: string,
+  files: File[],
+  error: string,
+): Clarification {
+  const q = query.toLowerCase();
+  const file = files[0];
+  const image =
+    !file || (file.type.startsWith("image/") && !/gif/.test(file.type));
+  if (!q.trim() || q.length > 2000) return { reason: error };
+  if (/png/i.test(q) && /\d\s*(kb|mb)/i.test(q) && image) {
+    return {
+      reason:
+        "Target-size compression supports JPG and WebP. PNG can’t use this size limit.",
+      suggestion: query.replace(/\bpng\b/gi, "JPG"),
+    };
+  }
+  if (/smaller|shrink|compress|reduce|lighter/.test(q)) {
+    const kind = file?.type.split("/")[0];
+    const format =
+      file?.type === "application/pdf" || /\bpdf\b/.test(q)
+        ? "PDF"
+        : file?.type === "image/gif"
+          ? "GIF"
+          : kind === "video" || kind === "audio"
+            ? kind
+            : "image";
+    return {
+      reason:
+        "I need a clearer compression target. You can edit the settings before running.",
+      suggestion:
+        format === "image"
+          ? "Compress image to JPG under 200 KB"
+          : "Compress " + format,
+    };
+  }
+  if (/resize|scale|dimensions|width/.test(q) && image)
+    return {
+      reason: "What width should the image be?",
+      suggestion: "Resize to 800px wide",
+    };
+  if (/rotate|turn/.test(q) && image)
+    return {
+      reason: "How far should the image turn?",
+      suggestion: "Rotate image 90 degrees",
+    };
+  if (/convert|change format/.test(q) && image)
+    return {
+      reason: "Which output format should I use?",
+      suggestion:
+        file?.type === "image/jpeg" ? "Convert to PNG" : "Convert to JPG",
+    };
+  const words = q.match(/[a-z]{4,}/g) ?? [];
+  const matches = catalog.filter((tool) =>
+    words.some((word) => tool.label.toLowerCase().split(" ").includes(word)),
+  );
+  if (matches.length === 1)
+    return {
+      reason: "I found one matching tool. Check that it covers your request.",
+      suggestion: matches[0].label,
+    };
+  return {
+    reason: error.startsWith("Try ")
+      ? "I couldn’t match that request. Tell me the file type and the result you want, for example “Resize to 800px”."
+      : error,
+  };
+}
