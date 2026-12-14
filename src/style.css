@@ -657,6 +657,41 @@ pre {
     0 10px 40px #34517e12,
     inset 0 1px 4px white;
 }
+.workflow-inline {
+  flex: none;
+  width: 100%;
+  max-height: 38dvh;
+  margin: 10px auto;
+  border-radius: 22px;
+  background: #fffffff0;
+}
+.home-overlay:has(.workflow-inline) {
+  max-height: 100dvh;
+  overflow-y: auto;
+}
+.home-controls .workflow-inline {
+  max-height: 32dvh;
+}
+.all-tools-view > .workflow-inline {
+  width: 94%;
+  max-height: 42dvh;
+}
+.tools-page:has(.workflow-inline) .all-tools-scroll-frame {
+  padding-bottom: 110px;
+}
+@media (min-width: 801px) {
+  .home-page .drop-hint,
+  .tools-page .drop-hint {
+    font-size: 1rem;
+    padding: 10px 17px;
+    gap: 10px;
+  }
+  .home-page .drop-hint svg,
+  .tools-page .drop-hint svg {
+    width: 22px;
+    height: 22px;
+  }
+}
 .workspace:has(.caption) .workflow {
   margin-top: auto;
 }
@@ -1767,7 +1802,8 @@ h1 .highlight::before {
 }
 .bookmarks-shortcut,
 .extension-shortcut {
-  min-height: 44px;
+  min-height: 50px;
+  padding: 12px 19px;
   border-radius: 999px;
   background: #ffffffed;
   color: #20232b;
@@ -1775,6 +1811,161 @@ h1 .highlight::before {
   box-shadow:
     0 5px 20px #34435d26,
     inset 0 1px #fff;
+}
+.bookmarks-popover {
+  position: fixed;
+  z-index: 10;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: min(440px, calc(100vw - 36px));
+  max-height: min(650px, calc(100dvh - 32px));
+  overflow: auto;
+  padding: 25px;
+  border: 1px solid #ffffffed;
+  border-radius: 28px;
+  background: linear-gradient(145deg, #fffffff5, #f5f7ffed 75%, #fff9e3ed);
+  backdrop-filter: blur(30px) saturate(140%);
+  box-shadow:
+    0 18px 56px #29364a38,
+    inset 0 1px #fff;
+  transform-origin: bottom left;
+  transition:
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.4s ease;
+  transform: scale(0.38, 0.08);
+  opacity: 0;
+}
+.bookmarks-popover[data-open="true"] {
+  transform: scale(1);
+  opacity: 1;
+}
+@starting-style {
+  .bookmarks-popover[data-open="true"] {
+    transform: scale(0.38, 0.08);
+    opacity: 0;
+  }
+}
+.bookmarks-page .library-title h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  font-size: 1.5rem;
+  letter-spacing: -0.035em;
+}
+.bookmarks-page .library-title > button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #edf0f5;
+}
+.bookmarks-page > p {
+  color: #596477;
+  font-size: 0.86rem;
+  margin: 7px 0 0;
+  line-height: 1.45;
+}
+.bookmark-picker {
+  margin-top: 20px;
+}
+.bookmark-add-toggle {
+  width: 100%;
+  justify-content: flex-start;
+  border: 1px solid #dce1e9;
+  background: #fff9;
+  padding: 11px 13px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+}
+.bookmark-add-toggle > svg:last-child {
+  margin-left: auto;
+}
+.bookmark-tool-picker {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid #dce1e9;
+  border-radius: 14px;
+  background: #fffffff2;
+}
+.bookmark-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid #e9ecf2;
+  color: #596477;
+}
+.bookmark-search input {
+  width: 100%;
+  outline: none;
+  font-size: 0.9rem;
+}
+.bookmark-search:focus-within {
+  box-shadow: inset 0 -2px #b39823;
+}
+.bookmark-tool-options {
+  max-height: 210px;
+  overflow-y: auto;
+  padding-top: 5px;
+}
+.bookmark-tool-options > button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 10px;
+  border-radius: 9px;
+  text-align: left;
+  font-size: 0.88rem;
+}
+.bookmark-tool-options > button svg {
+  flex: none;
+  color: #647086;
+}
+.bookmark-tool-options > button svg:last-child {
+  margin-left: auto;
+}
+.bookmark-tool-options > button:hover,
+.bookmark-tool-options > button:focus-visible {
+  background: #fff5b2;
+}
+.bookmarks-page .bookmark-open strong {
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+.bookmarks-page .bookmark-open small {
+  font-size: 0.8rem;
+}
+.bookmarks-page .bookmark-row {
+  padding-block: 8px;
+}
+.bookmarks-page .bookmark-icon {
+  width: 34px;
+  height: 36px;
+  border-radius: 10px;
+}
+.bookmarks-page .bookmark-add {
+  border: 1px solid #e5e8ef;
+  background: #fff;
+}
+.bookmarks-page .bookmark-list {
+  margin-top: 12px;
+  border: 1px solid #e8eaf0;
+  box-shadow: none;
+}
+.bookmarks-page .recent-empty {
+  margin-top: 12px;
+  background: #ffffff9c;
+  box-shadow: none;
+  padding: 32px 18px;
+}
+.bookmarks-page .history-mark {
+  background: #fff2a1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bookmarks-popover {
+    transition: none;
+  }
 }
 .bookmarks-shortcut svg,
 .extension-shortcut svg {

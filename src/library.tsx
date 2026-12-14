@@ -3,11 +3,33 @@ import {
   ArrowRight,
   Download,
   File,
-  FolderClock,
+  Clock3,
+  Bookmark,
+  LockKeyhole,
   Sparkles,
   Waves,
   Sun,
 } from "lucide-react";
+
+export function PaperFolder({
+  kind,
+}: {
+  kind: "recent" | "saved" | "device" | "upload";
+}) {
+  const Mark = {
+    recent: Clock3,
+    saved: Bookmark,
+    device: LockKeyhole,
+    upload: null,
+  }[kind];
+  return (
+    <div className={"paper-folder " + kind} aria-hidden="true">
+      <i />
+      <i />
+      <div>{Mark ? <Mark /> : <img src="./omniverto.svg" alt="" />}</div>
+    </div>
+  );
+}
 
 function RecentRow({ file, preview }: { file: File; preview: () => void }) {
   const [url, setUrl] = useState("");
@@ -59,12 +81,14 @@ export function Recents({
   return (
     <section className="library-page" data-view-entrance>
       <div className="library-title">
-        <h1>Recents</h1>
+        <h1>
+          <span className="highlight">Recents</span>
+        </h1>
         {files.length > 0 && <button onClick={clear}>Clear list</button>}
       </div>
       {files.length ? (
         <>
-          <p>Files created in this tab, newest first.</p>
+          <p>Newest first. Reloading or closing this tab clears the list.</p>
           <ul className="library-list">
             {files.map((f, i) => (
               <RecentRow key={i + f.name} file={f} preview={() => preview(f)} />
@@ -73,9 +97,7 @@ export function Recents({
         </>
       ) : (
         <div className="recent-empty">
-          <div className="history-mark">
-            <FolderClock size={36} />
-          </div>
+          <PaperFolder kind="recent" />
           <h2>No recent files yet</h2>
           <p>
             Your finished files appear here until you close or reload this tab.
@@ -129,9 +151,11 @@ export function SettingsPage({
   return (
     <section className="library-page" data-view-entrance>
       <div className="library-title">
-        <h1>Settings</h1>
+        <h1>
+          <span className="highlight">Settings</span>
+        </h1>
       </div>
-      <p>Preferences for this browser.</p>
+      <p>Your preferences are saved in this browser.</p>
       <div className="library-list">
         {rows.map(({ title, description, icon: Icon, setting, disabled }) => (
           <label className="setting-row" key={title}>

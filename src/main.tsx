@@ -33,9 +33,12 @@ import { catalog, spec, step, type Step } from "./tools";
 import { plan } from "./agent";
 import { run } from "./engine";
 import "./style.css";
+import "./paper.css";
+import { PaperArt } from "./PaperArt";
+import { ArrowUpRight } from "lucide-react";
 import { groups } from "./directory";
 import { Composer } from "./composer";
-import { SettingsPage, Recents } from "./library";
+import { SettingsPage, Recents, PaperFolder } from "./library";
 import { usePreference } from "./preferences";
 import {
   settleEase,
@@ -125,6 +128,10 @@ function describe({ id, p }: Step) {
       return spec(id).hint;
   }
 }
+function CategoryIcon({ name }: { name: string }) {
+  const Icon = categoryIcons[name];
+  return <Icon aria-hidden="true" size={17} />;
+}
 function ToolCard({
   tool,
   choose,
@@ -132,7 +139,7 @@ function ToolCard({
   tool: (typeof catalog)[number];
   choose: (id: string) => void;
 }) {
-  const { id, label, Icon, color, description } = tool;
+  const { id, label, color, description } = tool;
   return (
     <button
       data-tool={id}
@@ -142,9 +149,8 @@ function ToolCard({
       aria-describedby={"description-" + id}
       onClick={() => choose(id)}
     >
-      <span className="card-icon">
-        <Icon aria-hidden="true" size={19} />
-      </span>
+      <PaperArt tool={tool} />
+      <ArrowUpRight className="open-arrow" aria-hidden="true" />
       <strong>{label}</strong>
       <small id={"description-" + id}>{description}</small>
     </button>
@@ -193,6 +199,68 @@ function App() {
     [history, H] = useState<File[]>([]);
   const [panel, setPanel] = useState(""),
     [modal, setModal] = useState("");
+  const [workflow, setWorkflow] = useState("");
+  const [bookmarkPopup, setBookmarkPopup] = useState(false);
+  const [bookmarkAdding, setBookmarkAdding] = useState(false);
+  const [bookmarkSearch, setBookmarkSearch] = useState("");
+  const [bookmarkVisible, setBookmarkVisible] = useState(false);
+  const bookmarkTrigger = useRef<HTMLButtonElement>(null);
+  const bookmarkPopupRef = useRef<HTMLElement>(null);
+  function closeBookmarks() {
+    setBookmarkPopup(false);
+    bookmarkTrigger.current?.focus();
+  }
+  useEffect(() => {
+    if (bookmarkPopup) {
+      setBookmarkVisible(true);
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setBookmarkVisible(false),
+      reduceMotion() ? 0 : 550,
+    );
+    return () => window.clearTimeout(timer);
+  }, [bookmarkPopup]);
+  useEffect(() => {
+    if (bookmarkPopup && bookmarkVisible) {
+      bookmarkPopupRef.current
+        ?.querySelector<HTMLButtonElement>(
+          'button[aria-label="Close bookmarks"]',
+        )
+        ?.focus();
+    }
+  }, [bookmarkPopup, bookmarkVisible]);
+  useEffect(() => {
+    if (!bookmarkPopup) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeBookmarks();
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (
+        !bookmarkPopupRef.current?.contains(event.target as Node) &&
+        !bookmarkTrigger.current?.contains(event.target as Node)
+      )
+        setBookmarkPopup(false);
+    };
+    const media = matchMedia("(max-width: 600px)");
+    const onResize = () => {
+      if (media.matches) {
+        setBookmarkPopup(false);
+        setPanel("bookmarks");
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    media.addEventListener("change", onResize);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+      media.removeEventListener("change", onResize);
+    };
+  }, [bookmarkPopup]);
+  useEffect(() => {
+    setBookmarkPopup(false);
+  }, [panel, modal]);
   const [toolSearch, setToolSearch] = useState("");
   const [allSearch, setAllSearch] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
@@ -201,14 +269,18 @@ function App() {
     setAllSearch(value);
   }
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const view = modal || panel;
+  const view = modal || workflow || panel;
   function V(next: string) {
-    if (["work", "results", "planning", "recent", "settings"].includes(next)) {
+    if (["work", "results", "planning"].includes(next)) {
+      setWorkflow(next);
+      if (panel !== "tools" && panel !== "") setPanel("");
+      setModal("");
+    } else if (["recent", "settings"].includes(next)) {
       setPanel(next);
       setModal("");
     } else if (next) setModal(next);
     else if (modal) setModal("");
-    else setPanel("");
+    else setWorkflow("");
   }
   const [query, Q] = useState(() => {
       try {
@@ -236,10 +308,37 @@ function App() {
     allSearch,
     panel === "tools" && !modal,
   );
-  useHomeDrift(gridRef, !panel && !modal && !drag && drift[0]);
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    const overlay = grid?.parentElement?.querySelector(".home-overlay");
+    if (panel || !grid || !overlay) return;
+    const sync = () =>
+      grid.style.setProperty("--header-height", overlay.clientHeight + "px");
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(overlay);
+    return () => observer.disconnect();
+  }, [panel, gridRef]);
+  useHomeDrift(gridRef, !panel && !workflow && !modal && !drag && drift[0]);
   const appRef = useRef<HTMLElement>(null);
   const previousPanel = useRef(panel);
   const pageTransition = useRef<ViewTransition | null>(null);
+  const workflowRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const element = workflowRef.current;
+    if (!element || !workflow || reduceMotion()) return;
+    const context = gsap.context(() => {
+      gsap.from(element, {
+        opacity: 0,
+        y: 16,
+        scale: 0.985,
+        duration: 0.55,
+        ease: settleEase,
+        clearProps: "opacity,transform",
+      });
+    }, element);
+    return () => context.revert();
+  }, [!!workflow]);
   const picker = useRef<HTMLInputElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -289,19 +388,21 @@ function App() {
   }, [panel]);
   const activeStep = Number(busy.match(/^(\d+) \//)?.[1] || 0);
   useEffect(() => {
-    if (!panel || modal) return;
+    if (!workflow || modal) return;
     const card = document.querySelector(".workflow");
     if (!card) return;
     if (message)
       card
         .querySelector('[role="alert"]')
         ?.scrollIntoView({ block: "nearest" });
-    else if (panel === "planning" || activeStep)
+    else if (workflow === "planning" || activeStep)
       card
-        .querySelector(panel === "planning" ? ".step:last-child" : ".running")
+        .querySelector(
+          workflow === "planning" ? ".step:last-child" : ".running",
+        )
         ?.scrollIntoView({ block: "nearest" });
-    else if (panel === "results") card.scrollTop = 0;
-  }, [panel, modal, message, steps.length, activeStep]);
+    else if (workflow === "results") card.scrollTop = 0;
+  }, [workflow, modal, message, steps.length, activeStep]);
   function show(v: string) {
     V(v);
     M("");
@@ -312,6 +413,7 @@ function App() {
     pageTransition.current = null;
     const update = () => {
       M("");
+      setWorkflow("");
       setPanel(next);
       setModal("");
     };
@@ -384,14 +486,7 @@ function App() {
   );
   const toolsForHome = selectedCategories.length
     ? homeGroups
-    : [
-        [
-          "",
-          catalog.filter((tool) =>
-            tool.label.toLowerCase().includes(toolSearch.toLowerCase()),
-          ),
-        ] as const,
-      ];
+    : [["", homeGroups.flatMap(([, tools]) => tools)] as const];
   function add(list: FileList | null) {
     if (!list?.length || busy) return;
     const incoming = Array.from(list);
@@ -432,7 +527,7 @@ function App() {
       add(incoming);
       setModal("");
       if (libraryPage) setPanel("");
-      if (panel === "results") setPanel("work");
+      if (workflow === "results") setWorkflow("work");
     };
     window.addEventListener("dragenter", enter);
     window.addEventListener("dragover", over);
@@ -448,18 +543,18 @@ function App() {
       window.removeEventListener("dragend", reset);
       window.removeEventListener("blur", reset);
     };
-  }, [busy, panel]);
+  }, [busy, panel, workflow]);
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
       if (!busy && e.clipboardData?.files.length) {
         e.preventDefault();
         add(e.clipboardData.files);
-        if (panel === "results") V("work");
+        if (workflow === "results") V("work");
       }
     };
     window.addEventListener("paste", paste);
     return () => window.removeEventListener("paste", paste);
-  }, [busy, files, panel]);
+  }, [busy, files, panel, workflow]);
   function choose(id: string) {
     S([step(id)]);
     A("");
@@ -498,7 +593,7 @@ function App() {
       S(steps);
       R(results);
       A(source);
-      V(panel);
+      V(workflow);
       M(err(e));
     } finally {
       B("");
@@ -543,7 +638,7 @@ function App() {
     },
     onFilesChange: (next: File[]) => {
       F(next);
-      if (panel === "results") V("work");
+      if (workflow === "results") V("work");
     },
   };
   const dropTarget = (
@@ -553,8 +648,11 @@ function App() {
       aria-hidden={!drag || !!busy}
     >
       <div className="drop-prompt">
-        <img src="./omniverto.svg" alt="" width="52" height="52" />
+        <PaperFolder kind="upload" />
         <strong>Drop to add files</strong>
+        <small>
+          <LockKeyhole size={15} /> Files stay on this device
+        </small>
       </div>
     </div>
   );
@@ -569,7 +667,7 @@ function App() {
               recent: "Recent files",
               work: "Your workflow",
               extension: "Chrome extension",
-              privacy: "On-device processing",
+              privacy: <span className="highlight">On-device processing</span>,
               planning: "Building workflow",
               results: "Ready to download",
             }[view]
@@ -583,27 +681,46 @@ function App() {
         {view === "original" && preview && <Result f={preview} />}
         {view === "privacy" && (
           <>
-            <p>
-              Files stay in this tab. Closing it clears the session. No account
-              or API key is needed.
-            </p>
-            <p>
-              Quick commands recognize common instructions like “Resize to
-              800px, convert to JPG and zip”. Always review the steps before
-              running.
-            </p>
-            <label className="line">
+            <div className="device-summary">
+              <PaperFolder kind="device" />
+              <div>
+                <h3>Your files stay on this device</h3>
+                <p>
+                  Closing or reloading this tab clears recent files. Your
+                  bookmarks and settings stay saved.
+                </p>
+              </div>
+            </div>
+            <label className="setting-row">
+              <span className="setting-icon">
+                <Sparkles size={20} />
+              </span>
+              <span>
+                <strong>Use Chrome’s local AI</strong>
+                <small>
+                  {status === "unavailable" ? (
+                    "Unavailable in this browser. Quick commands still work."
+                  ) : (
+                    <>
+                      Model status · {status}. Only instructions and file types
+                      reach the local planner. Chrome may download the model on
+                      first use.
+                    </>
+                  )}
+                </small>
+              </span>
               <input
                 type="checkbox"
+                role="switch"
+                aria-label="Use Chrome’s local AI"
                 checked={model}
                 disabled={status === "unavailable"}
                 onChange={(e) => ai[1](e.target.checked)}
-              />{" "}
-              Use Chrome’s local AI
+              />
             </label>
-            <p>
-              Model status · {status}. Chrome may download a model on first use.
-              Only the instruction and file types go to the local planner.
+            <p className="device-note">
+              Try “Resize to 800px, convert to JPG and zip” with or without AI.
+              Review the steps before running.
             </p>
           </>
         )}
@@ -773,6 +890,16 @@ function App() {
       {message && <p role="alert">{message}</p>}
     </article>
   );
+  const workflowCard =
+    workflow && !modal ? (
+      <section
+        ref={workflowRef}
+        className="workflow glass workflow-inline"
+        aria-label="Workflow"
+      >
+        {content}
+      </section>
+    ) : null;
   return (
     <main
       data-glow={glow[0] ? "on" : "off"}
@@ -788,7 +915,7 @@ function App() {
         ref={picker}
         onChange={(e) => {
           add(e.target.files);
-          if (panel === "results") V("work");
+          if (workflow === "results") V("work");
           e.target.value = "";
         }}
       />
@@ -856,7 +983,11 @@ function App() {
               Settings
             </button>
           </nav>
-          <button className="privacy" onClick={() => show("privacy")}>
+          <button
+            className="privacy"
+            aria-haspopup="dialog"
+            onClick={() => show("privacy")}
+          >
             <LockKeyhole size={16} /> On device
           </button>
         </header>
@@ -898,10 +1029,11 @@ function App() {
                     }
                     onClick={() => selectCategory(category)}
                   >
-                    {category}
+                    <CategoryIcon name={category} /> {category}
                   </button>
                 ))}
               </div>
+              {workflowCard}
               <Composer {...composerProps}>
                 {upload}
                 <input
@@ -1017,7 +1149,11 @@ function App() {
                       aria-pressed={selected}
                       onClick={() => selectCategory(category)}
                     >
-                      {selected && <Check size={14} aria-hidden="true" />}
+                      {selected ? (
+                        <Check size={14} aria-hidden="true" />
+                      ) : (
+                        <CategoryIcon name={category} />
+                      )}
                       {category}
                     </button>
                   );
@@ -1033,6 +1169,7 @@ function App() {
               </div>
             </div>
           </div>
+          {workflowCard}
           <div className="all-tools-scroll-frame" data-view-entrance>
             <div
               className="all-tools-scroll"
@@ -1095,30 +1232,89 @@ function App() {
           status={status}
         />
       )}
-      {panel === "bookmarks" && (
-        <section className="library-page bookmarks-page" data-view-entrance>
+      {(panel === "bookmarks" || bookmarkVisible) && (
+        <section
+          ref={bookmarkPopupRef}
+          id="bookmarks-panel"
+          role={panel === "bookmarks" ? undefined : "dialog"}
+          aria-label="Bookmarks"
+          aria-hidden={
+            panel !== "bookmarks" && !bookmarkPopup ? true : undefined
+          }
+          inert={panel !== "bookmarks" && !bookmarkPopup}
+          className={
+            panel === "bookmarks"
+              ? "library-page bookmarks-page"
+              : "bookmarks-page bookmarks-popover"
+          }
+          data-open={bookmarkPopup}
+          data-view-entrance={panel === "bookmarks" ? true : undefined}
+        >
           <div className="library-title">
-            <h1>Bookmarks</h1>
-          </div>
-          <p>Keep your favorite tools and workflows close at hand.</p>
-          <label className="bookmark-add">
-            Add a tool
-            <select
-              aria-label="Add a bookmarked tool"
-              value=""
-              onChange={(e) => {
-                const id = e.target.value;
-                if (id) saveBookmark(spec(id).label, [step(id)]);
-              }}
+            <h1>
+              <Bookmark size={23} aria-hidden="true" />{" "}
+              <span className="highlight">Bookmarks</span>
+            </h1>
+            <button
+              aria-label="Close bookmarks"
+              onClick={() =>
+                panel === "bookmarks" ? navigate("") : closeBookmarks()
+              }
             >
-              <option value="">Choose a tool</option>
-              {catalog.map((tool) => (
-                <option value={tool.id} key={tool.id}>
-                  {tool.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              <X size={20} />
+            </button>
+          </div>
+          <p>Tools and workflows saved in this browser.</p>
+          <div className="bookmark-picker">
+            <button
+              className="bookmark-add-toggle"
+              aria-expanded={bookmarkAdding}
+              onClick={() => setBookmarkAdding((open) => !open)}
+            >
+              <Plus size={18} /> Add a tool <ChevronDown size={16} />
+            </button>
+            {bookmarkAdding && (
+              <div className="bookmark-tool-picker">
+                <label className="bookmark-search">
+                  <Search size={17} />
+                  <input
+                    autoFocus
+                    aria-label="Find a tool to bookmark"
+                    placeholder="Find a tool…"
+                    value={bookmarkSearch}
+                    onChange={(e) => setBookmarkSearch(e.target.value)}
+                  />
+                </label>
+                <div className="bookmark-tool-options">
+                  {catalog
+                    .filter((tool) =>
+                      tool.label
+                        .toLowerCase()
+                        .includes(bookmarkSearch.trim().toLowerCase()),
+                    )
+                    .map(({ id, label, Icon }) => (
+                      <button
+                        key={id}
+                        onClick={() => {
+                          saveBookmark(label, [step(id)]);
+                          setBookmarkAdding(false);
+                          setBookmarkSearch("");
+                        }}
+                      >
+                        <Icon size={18} />
+                        <span>{label}</span>
+                        <Plus size={15} />
+                      </button>
+                    ))}
+                  {!catalog.some((tool) =>
+                    tool.label
+                      .toLowerCase()
+                      .includes(bookmarkSearch.trim().toLowerCase()),
+                  ) && <p>No matching tools.</p>}
+                </div>
+              </div>
+            )}
+          </div>
           {bookmarks.length ? (
             <ul className="library-list bookmark-list">
               {bookmarks.map((item, index) => (
@@ -1129,12 +1325,13 @@ function App() {
                       S(item.steps.map((s) => ({ id: s.id, p: { ...s.p } })));
                       R([]);
                       A("Saved workflow");
+                      setBookmarkPopup(false);
                       show("work");
                     }}
                   >
-                    <span className="bookmark-icon">
-                      <Bookmark size={19} />
-                    </span>
+                    <div className="bookmark-art">
+                      <PaperArt tool={spec(item.steps[0].id)} />
+                    </div>
                     <span>
                       <strong>{item.name}</strong>
                       <small>
@@ -1160,25 +1357,14 @@ function App() {
             </ul>
           ) : (
             <div className="recent-empty">
-              <div className="history-mark">
-                <Bookmark size={32} />
-              </div>
-              <h2>Your bookmarks live here</h2>
-              <p>Save a tool or workflow to find it again quickly.</p>
+              <PaperFolder kind="saved" />
+              <h2>No bookmarks yet</h2>
+              <p>Add a tool above or bookmark a workflow to reuse its steps.</p>
             </div>
           )}
         </section>
       )}
-      {panel && !libraryPage && !modal && (
-        <section
-          className="workflow glass"
-          aria-label="Workflow"
-          data-view-entrance
-        >
-          {content}
-        </section>
-      )}
-      {!libraryPage && panel !== "" && (
+      {workflow && panel === "tools" && (
         <footer inert={!panel}>
           {!view && message && <p role="alert">{message}</p>}
           <Composer {...composerProps}>
@@ -1212,9 +1398,15 @@ function App() {
       )}
       {(panel === "" || panel === "tools" || panel === "bookmarks") && (
         <button
+          ref={bookmarkTrigger}
           className="bookmarks-shortcut glass"
-          onClick={() => navigate("bookmarks")}
+          onClick={() => {
+            if (matchMedia("(max-width: 600px)").matches) navigate("bookmarks");
+            else setBookmarkPopup((open) => !open);
+          }}
           aria-label="Bookmarks"
+          aria-expanded={panel === "bookmarks" || bookmarkPopup}
+          aria-controls="bookmarks-panel"
         >
           <Bookmark size={17} />
           <span>Bookmarks</span>
@@ -1239,6 +1431,8 @@ function App() {
       </button>
       {!modal && dropTarget}
       <dialog
+        className={modal === "privacy" ? "device-panel" : undefined}
+        aria-label={modal === "privacy" ? "On-device processing" : undefined}
         ref={dialog}
         onCancel={(e) => {
           e.preventDefault();
