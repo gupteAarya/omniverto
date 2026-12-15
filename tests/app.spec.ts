@@ -290,7 +290,7 @@ test("inline workflow and file chips", async ({ page }) => {
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(375);
   await page.getByLabel("Remove file").first().click();
   await expect(page.locator(".dock .line")).toHaveCount(1);
-  await page.locator("summary").first().click();
+  await expect(page.getByLabel("Width (px)")).toBeVisible();
   await page.getByLabel("Width (px)").fill("900");
   await expect(page.locator("summary").first()).toContainText("900");
 });

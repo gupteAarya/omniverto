@@ -13,7 +13,12 @@ const mime: Record<string, string> = {
   wav: "audio/wav",
   m4a: "audio/mp4",
 };
-export async function transcode(files: File[], id: string, p: Params) {
+export async function transcode(
+  files: File[],
+  id: string,
+  p: Params,
+  report: (index: number, file: File) => void,
+) {
   const ff = new FFmpeg(),
     outputs: File[] = [];
   const exec = async (args: string[]) =>
@@ -63,6 +68,7 @@ export async function transcode(files: File[], id: string, p: Params) {
       check(files.length >= 2 && files.length <= 20, "Choose 2–20 clips.");
     const segments: string[] = [];
     for (const [i, f] of files.entries()) {
+      report(i, f);
       const input = "in" + i;
       await ff.writeFile(input, new Uint8Array(await f.arrayBuffer()));
       const { w, h, a, duration } = await probe(input),

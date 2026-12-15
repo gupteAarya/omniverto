@@ -54,6 +54,12 @@ const tools: [string, string, typeof Crop, string, Field[], string][] = [
     [
       size,
       ["minKB", "Minimum KB", "0"],
+      [
+        "skip",
+        "Already within range",
+        "Compress everything",
+        ["Compress everything", "Keep originals"],
+      ],
       ["format", "Image format", "jpg", ["jpg", "webp"]],
     ],
     "Images or PDFs. May reduce dimensions. PDFs become flattened image pages and lose links, forms and selectable text.",

@@ -6,9 +6,17 @@ A browser-local React and TypeScript file workspace. Choose a tool, drop files, 
 
 ## Review a workflow
 
-Selected files appear in the input bar. Use the left chevron to move an attachment earlier, or the × to remove it. Submit an instruction to build a workflow above the bar. Expand a numbered row to adjust its parameters. Use **Add step** to extend the workflow. Running highlights the current operation and places downloads in the same card.
+Add files and describe the result. For example, start with **Compress these images under 500 KB each**, then try **Also resize them to 1080px and zip everything**. **Actually make that 200 KB** updates the size target. You can skip compression for files already within range. Those files keep their current format, even if it differs from the selected compression format.
 
-On compatible devices Chrome streams tool selections as they become available. Quick commands use local rules and reveal the parsed steps in order. The planning display summarizes operations and settings. No file processing starts until you press **Run**.
+The assistant keeps a conversation for the open workflow. Try **Move step 2 before step 1**, **Remove ZIP**, **Step 2 quality to 75%** or **Start over, convert to WebP**. Undo and redo cover manual and prompted changes. On phones, use **Chat** and **Steps** to switch views. Review the settings before selecting **Run**. Results compare total input and output sizes. Bookmark a workflow to reuse its settings without its files or password fields.
+
+Quick commands work locally without an account. Compatible Chrome installations can use the on-device model. The editor checks file types and suggests compatible alternatives. File extensions and reported types are hints. Invalid content, codecs and some incompatible settings are detected only during processing.
+
+## Optional cloud planning
+
+Cloud planning is off by default. To enable it for a web deployment, set `APP_ORIGIN` in `worker/wrangler.jsonc` to the exact web origin. Deploy the separate Worker with `npx wrangler deploy --config worker/wrangler.jsonc` from an authorized Cloudflare account. Set `VITE_PLANNER_URL` to the HTTPS Worker URL and rebuild the web app. Keep credentials out of Vite variables.
+
+For unresolved requests, **Ask cloud AI** sends only the current instructions and file kinds to the Worker. Omit sensitive details from the prompt. Files, previous messages and editor fields remain local. Requests use the operator’s Workers AI quota. Configure rate limits before public deployment. Origin checks alone do not prevent direct API calls.
 
 ## Run locally
 
@@ -22,7 +30,7 @@ Build the app, open `chrome://extensions`, enable Developer mode, and load the u
 
 ## Tests
 
-Build before running `npm test`. Playwright uses installed Google Chrome, a temporary profile and the production preview on 127.0.0.1:4173. To include video, GIF and audio tests, set the FFMPEG environment variable to the path of an installed FFmpeg executable. The application itself uses bundled WebAssembly. Test fixtures are generated locally. The language model contract test uses a stub.
+Build before running `npm test`. Playwright uses installed Google Chrome, a temporary profile and the production preview on 127.0.0.1:4174. To include video, GIF and audio tests, set the FFMPEG environment variable to the path of an installed FFmpeg executable. The application itself uses bundled WebAssembly. Test fixtures are generated locally. The language model contract test uses a stub.
 
 ## Files and exports
 
@@ -43,6 +51,6 @@ DOCX, XLSX and PPTX export text or worksheet values into printable PDF pages. Th
 - JPG, PNG and WebP image export. Most image edits return PNG. Choose conversion last when the output format matters. Compression may shrink dimensions unless a resize or crop precedes it. KB uses 1,000 bytes.
 - Background removal uses connected edge colors. Scan applies a black-and-white threshold. Crop uses pixel coordinates. OCR is English. PDF text overlays use standard Latin fonts. Signatures are typed visual marks only.
 - PDF compression can flatten pages, losing forms, selectable text, signatures, metadata and attachments. Keep originals and verify readability. PDF rendering caps pages and total pixels. Protect uses AES-256, and Unlock requires the authorised owner password. PDF editing adds text overlays. Organise uses file:page references to combine, reorder or omit pages.
-- GIF creation accepts 2–40 still images. Media processing accepts up to ten minutes per input and eight megapixels per frame. Video tools preserve audio unless mute or frame extraction is selected. Batch input is limited to 100 MB and 200 files. ZIP extraction flattens paths and skips empty files. Use trusted files. Memory limits vary by browser.
-- Some processing runs on the main thread. Local AI, browsers other than desktop Chrome, and extension installation need additional device testing. No secondary model download or cloud fallback is configured.
+- GIF creation accepts 2–40 still images. Video-to-GIF planning extracts five frames per second by default. Trim longer clips to eight seconds or lower both frame rates. Media processing accepts up to ten minutes per input and eight megapixels per frame. Video tools preserve audio unless mute or frame extraction is selected. Batch input is limited to 100 MB and 200 files. ZIP extraction flattens paths and skips empty files. Use trusted files. Memory limits vary by browser.
+- Some processing runs on the main thread. Local AI, browsers other than desktop Chrome, and extension installation need additional device testing. The optional Worker is tested with a simulated AI binding.
 - Review bundled library and codec licensing, especially FFmpeg core, before distributing publicly.

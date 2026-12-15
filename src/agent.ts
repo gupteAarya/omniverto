@@ -1,20 +1,123 @@
 import { catalog, step, type Step } from "./tools";
+import { validatePlan } from "./remote-plan";
 import { check } from "./image";
-export function parse(query: string, files: File[]): Step[] {
+import { fileKind, normalize, limitOf, variant, outputKind } from "./workflow";
+export function parse(
+  query: string,
+  files: File[],
+  kind = files[0] ? fileKind(files[0]) : "unknown",
+): Step[] {
+  const qr = query
+    .trim()
+    .match(/^(?:make|generate|create) (?:a )?qr(?: code)? (?:for |of )?(.+)$/i);
+  if (qr && qr[1].toLowerCase() !== "code")
+    return [step("qr", { text: qr[1] })];
+  query = normalize(query);
   const q = query.toLowerCase(),
     plan: Step[] = [];
-  const exact = catalog.find((t) => t.label.toLowerCase() === q.trim());
-  if (exact) return [step(exact.id)];
-  const clauses = q.split(/\s+(?:and then|then)\s+/);
+  const exact = catalog.find((t) => t.label.toLowerCase() === q);
+  if (exact && !(exact.id === "gif" && kind === "video"))
+    return [step(exact.id)];
+  const clauses = query.split(
+    /(?:,?\s+(?:and then|then)\s+|(?:,\s*|\s+(?:and|&|\+)\s+)(?=(?:convert|resize|zip|rename|turn|rotate|flip|mute|trim|compress|crop|merge|extract|remove|save|export|make|add|change|split|combine|create)\b))/i,
+  );
   if (clauses.length > 1) {
-    const nested = clauses.map((clause) => parse(clause, files));
-    check(
-      nested.every((a) => a.length),
-      "One step was unclear. Use the tool names or add it manually.",
-    );
-    return nested.flat();
+    for (const clause of clauses) {
+      const items = parse(clause, files, kind);
+      check(
+        items.length,
+        "I couldn’t match “" +
+          clause +
+          "”. Try a tool name or add it separately.",
+      );
+      for (const item of items) {
+        kind = outputKind(item, kind);
+        plan.push(item);
+      }
+    }
+    return plan;
   }
-  const extension = files[0]?.name.split(".").pop()?.toLowerCase() || "";
+  if (kind === "unknown") {
+    const subject = q.split(/\b(?:into|to|as)\b/)[0];
+    kind = subject.match(/\b(video|audio|gif|pdf|image)s?\b/)?.[1] ?? kind;
+  }
+  const mark = query.match(
+    /(?:watermark|stamp)(?: (?:saying|with|it|text|of))*\s+["“']([^"”']+)["”']/i,
+  );
+  if (mark)
+    return [step(kind === "pdf" ? "pdfMark" : "watermark", { text: mark[1] })];
+  if (/\b(?:to|as) (?:images?|pictures?)\b/.test(q) && kind === "pdf")
+    return [step("render")];
+  if (kind === "pdf" && /\b(?:protect|unlock)\b/.test(q))
+    return [step(q.includes("unlock") ? "unlock" : "protect")];
+  if (/\b(?:extract|pull|take) (?:the )?(?:audio|sound)\b/.test(q))
+    return [
+      step("vAudio", { format: q.match(/\b(mp3|wav|m4a)\b/)?.[1] ?? "mp3" }),
+    ];
+  if (/\b(?:speed|playback|faster|slower)\b/.test(q)) {
+    const rate = q.match(/\b(0\.5|1\.5|2)\s*x?\b/)?.[1];
+    if (rate) return [step(kind === "audio" ? "aSpeed" : "vSpeed", { rate })];
+  }
+
+  const limitKB = limitOf(q);
+  const widthPx = q.match(/(\d+)\s*(?:px|pixels?|wide|width)/)?.[1];
+  if (
+    /\b(?:to|into|as|create|make) (?:animated )?gif\b/.test(q) &&
+    kind !== "gif"
+  ) {
+    return kind === "video"
+      ? [step("vFrames", { fps: "5" }), step("gif", { fps: "5" })]
+      : [step("gif")];
+  }
+  if (/\b(?:trim|cut|clip)\b/.test(q)) {
+    const range = q.match(
+      /(\d+(?:\.\d+)?)\s*(?:s|seconds?)?\s*(?:to|[-–])\s*(\d+(?:\.\d+)?)/,
+    );
+    const first = q.match(/first (\d+(?:\.\d+)?)/);
+    if (range || first)
+      return [
+        step(variant("trim", kind), {
+          start: range?.[1] ?? "0",
+          end: range?.[2] ?? first![1],
+        }),
+      ];
+  }
+  if (/\b(?:mute|remove (?:the )?(?:sound|audio))\b/.test(q))
+    return [step("vMute")];
+  if (/extract (?:the )?frames/.test(q))
+    return [step(kind === "gif" ? "gFrames" : "vFrames")];
+  if (
+    /\b(?:combine|merge|join)\b/.test(q) &&
+    !q.includes("pdf") &&
+    kind !== "unknown"
+  )
+    return [step(variant("merge", kind))];
+  if (/\brotate\b/.test(q) && /90|180|270/.test(q) && kind === "video")
+    return [step("vRotate", { degrees: q.match(/90|180|270/)![0] })];
+  if (/\b(?:video|audio|gif)\b/.test(kind)) {
+    const format = q.match(/(?:to|as)\s+(mp3|wav|m4a|webm|mp4)\b/);
+    if (format) {
+      const audio = ["mp3", "wav", "m4a"].includes(format[1]);
+      return [
+        step(
+          kind === "gif"
+            ? "gVideo"
+            : audio
+              ? kind === "audio"
+                ? "aConvert"
+                : "vAudio"
+              : "vConvert",
+          { format: format[1] },
+        ),
+      ];
+    }
+    if (widthPx && kind !== "audio" && !/crop/.test(q))
+      plan.push(step(variant("resize", kind), { width: widthPx }));
+    if (limitKB) plan.push(step(variant("compress", kind), { maxKB: limitKB }));
+    else if (/\bcompress\b|make .*smaller/.test(q))
+      plan.push(step(variant("compress", kind)));
+    if (plan.length) return plan;
+  }
   for (const [pattern, id] of [
     [/word to pdf/, "wordPDF"],
     [/excel to pdf/, "excelPDF"],
@@ -22,15 +125,13 @@ export function parse(query: string, files: File[]): Step[] {
     [/pdf to word/, "pdfWord"],
     [/pdf to excel/, "pdfExcel"],
     [/scan qr/, "qrRead"],
-    [/extract audio/, "vAudio"],
-    [/mute (?:this |the )?video/, "vMute"],
     [/remove metadata/, "strip"],
     [/mirror|flip/, "flip"],
   ] as const)
     if (pattern.test(q)) return [step(id)];
   if (
     /(?:convert|export|save).*pdf/.test(q) &&
-    ["docx", "xlsx", "pptx"].includes(extension)
+    ["docx", "xlsx", "pptx"].includes(kind)
   )
     return [
       step(
@@ -39,62 +140,34 @@ export function parse(query: string, files: File[]): Step[] {
             string,
             string
           >
-        )[extension],
+        )[kind],
       ),
     ];
-  if (
-    ["mp4", "webm", "mov", "mkv", "mp3", "wav", "m4a", "ogg", "gif"].includes(
-      extension,
-    )
-  ) {
-    const audio = ["mp3", "wav", "m4a", "ogg"].includes(extension),
-      gif = extension === "gif",
-      prefix = audio ? "a" : gif ? "g" : "v";
-    const amount = q.match(/(\d+)\s*(kb|mb)/),
-      width = q.match(/(\d+)\s*(px|pixels|wide)/),
-      format = q.match(/(?:to|as)\s+(mp3|wav|m4a|webm|mp4)\b/);
-    if (amount && q.includes("compress"))
-      return [
-        step(prefix + "Compress", {
-          maxKB: String(+amount[1] * (amount[2] === "mb" ? 1000 : 1)),
-        }),
-      ];
-    if (width && !audio) return [step(prefix + "Resize", { width: width[1] })];
-    if (format)
-      return [
-        step(
-          gif
-            ? "gVideo"
-            : audio
-              ? "aConvert"
-              : ["mp3", "wav", "m4a"].includes(format[1])
-                ? "vAudio"
-                : "vConvert",
-          { format: format[1] },
-        ),
-      ];
-  }
   const fmt = q.match(/\b(jpe?g|png|webp)\b/)?.[1]?.replace("jpeg", "jpg");
   const dim = q.match(/(\d+)\s*(?:px)?\s*[x×]\s*(\d+)/);
   const width = dim?.[1] || q.match(/(\d+)\s*(?:px|pixels?|wide|width)/)?.[1];
   const range = q.match(/(\d+)\s*[-–]\s*(\d+)\s*(kb|mb)/);
   const limit = q.match(/(\d+(?:\.\d+)?)\s*(kb|mb)/);
-  const pdf = files[0]?.name.toLowerCase().endsWith(".pdf");
+  const pdf = kind === "pdf";
   if (/\bunzip\b|extract archive/.test(q)) plan.push(step("unzip"));
   if (/remove (?:the )?background/.test(q)) plan.push(step("remove"));
   if (/\bcrop\b/.test(q) && dim)
-    plan.push(step("crop", { width: dim[1], height: dim[2] }));
+    plan.push(step(variant("crop", kind), { width: dim[1], height: dim[2] }));
   if (/rotate/.test(q) && /90|180|270/.test(q))
     plan.push(step("rotate", { degrees: q.match(/90|180|270/)![0] }));
   if (width && !q.includes("crop"))
     plan.push(step("resize", { width, height: dim?.[2] || "0" }));
-  if (/merge|combine/.test(q) && pdf) plan.push(step("merge"));
+  if (
+    /merge|combine/.test(q) &&
+    (pdf || (kind === "unknown" && q.includes("pdf")))
+  )
+    plan.push(step("merge"));
   if (/split/.test(q))
     plan.push(
       step("split", { pages: q.match(/pages?\s+([\d,-]+)/)?.[1] || "all" }),
     );
   if (/\bocr\b|extract text/.test(q)) plan.push(step("text"));
-  if (!pdf && /\bpdf\b/.test(q) && !q.includes("extract"))
+  if (!pdf && /\bpdf\b/.test(q) && !/extract|split|merge|combine/.test(q))
     plan.push(step("pdf"));
   if (fmt && (!limit || fmt === "png" || pdf))
     plan.push(step(pdf ? "render" : "convert", { format: fmt }));
@@ -105,13 +178,15 @@ export function parse(query: string, files: File[]): Step[] {
     );
     const k = limit[2] === "mb" ? 1000 : 1;
     plan.push(
-      step("compress", {
+      step(pdf && !fmt ? "pdfCompress" : "compress", {
         format: fmt || "jpg",
-        maxKB: String(+limit[1] * k),
+        maxKB: String(+(range?.[2] ?? limit[1]) * k),
         minKB: String(+(range?.[1] || 0) * k),
       }),
     );
   }
+  if (!limit && /\bcompress\b|make .*smaller/.test(q))
+    plan.push(step(pdf ? "pdfCompress" : "compress"));
   if (q.includes("rename")) {
     const pattern = query.match(
       /rename(?: them| files)?(?: to| as)?\s+["']?([\w{}-]+)/i,
@@ -128,6 +203,9 @@ export async function plan(
   files: File[],
   model: boolean,
   report: (label: string, steps: Step[]) => void = () => {},
+  signal?: AbortSignal,
+  kind?: string,
+  current: Step[] = [],
 ): Promise<{ steps: Step[]; source: string }> {
   check(
     query.trim() && query.length <= 2000,
@@ -137,10 +215,12 @@ export async function plan(
     const api = (window as any).LanguageModel;
     check(api, "Local AI is unavailable. Turn it off to use quick commands.");
     report("Opening the on-device model…", []);
-    const session = await api.create();
+    const session = await api.create({ signal });
     try {
+      signal?.throwIfAborted();
       const schema = catalog.map((t) => [
         t.id,
+        t.label,
         t.fields.map(([k, , d, o]) => [k, o || d]),
       ]);
       const instruction =
@@ -148,14 +228,28 @@ export async function plan(
         JSON.stringify(schema) +
         ". Return [] if impossible or ambiguous. Input types: " +
         files.map((f) => f.type).join(",") +
-        ". Request: " +
+        ". Current input after earlier steps: " +
+        (kind ?? "original files") +
+        ". Existing workflow (do not repeat unchanged steps): " +
+        JSON.stringify(
+          current.map((s) => ({
+            id: s.id,
+            p: Object.fromEntries(
+              Object.entries(s.p).filter(
+                ([k]) => !/password|name|text|pattern/i.test(k),
+              ),
+            ),
+          })),
+        ) +
+        ". Return just the requested operations to add or update, in order. Request: " +
         query;
       report("Matching your request to available tools…", []);
       let reply = "";
       if (session.promptStreaming) {
-        const stream = session.promptStreaming(instruction);
+        const stream = session.promptStreaming(instruction, { signal });
         let emitted = 0;
         for await (const chunk of stream) {
+          signal?.throwIfAborted();
           reply += chunk;
           check(reply.length <= 32000, "Plan too long.");
           const partial = completeSteps(reply);
@@ -164,7 +258,7 @@ export async function plan(
             report("Building your workflow…", partial);
           }
         }
-      } else reply = await session.prompt(instruction);
+      } else reply = await session.prompt(instruction, { signal });
 
       const data = JSON.parse(reply.replace(/^```(?:json)?|\s*```$/g, ""));
       check(
@@ -172,14 +266,14 @@ export async function plan(
         "Could not plan this request.",
       );
       return {
-        steps: data.map((t) => step(t.id, t.p || {})),
+        steps: validatePlan(data),
         source: "On-device AI",
       };
     } finally {
       session.destroy();
     }
   }
-  const steps = parse(query, files);
+  const steps = parse(query, files, kind);
   check(
     steps.length,
     "Try “Resize to 800px, convert to JPG and zip” or choose a tool.",
@@ -216,7 +310,7 @@ function completeSteps(buffer: string) {
     if (c === "}" && --depth === 0) {
       const item = JSON.parse(buffer.slice(start, i + 1));
       check(steps.length < 12, "Plan too long.");
-      steps.push(step(item.id, item.p || {}));
+      steps.push(...validatePlan([item]));
     }
   }
   return steps;
@@ -232,7 +326,7 @@ export const modelMessages = {
   failed:
     "Chrome couldn’t check the local model. Reload to retry, or use quick commands.",
   available:
-    "Chrome’s local model is ready. Only instructions and file types reach the planner.",
+    "Chrome’s local model uses instructions, file types and current tool settings on this device.",
   downloadable:
     "Chrome needs to download the model. Enable AI and send a request to start the download.",
   downloading:

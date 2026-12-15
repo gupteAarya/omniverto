@@ -13,6 +13,22 @@ test("prompt builds an editable, reorderable and reusable flow", async ({
   await expect(nodes).toHaveCount(3);
   await page.waitForTimeout(650);
   await page.screenshot({ path: test.info().outputPath("ready.png") });
+  await expect(page.locator(".flow-board details[open]")).toHaveCount(3);
+  await expect(page.locator(".flow-board .badge svg")).toHaveCount(3);
+  const fields = page.locator(".fields").first();
+  expect(
+    await fields.evaluate(
+      (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
+    ),
+  ).toBe(2);
+  const run = page.getByRole("button", { name: "Run workflow" });
+  const bounds = await page.locator(".flow-board").boundingBox();
+  const button = await run.boundingBox();
+  expect(button!.y + button!.height).toBeLessThanOrEqual(
+    bounds!.y + bounds!.height,
+  );
+  await nodes.first().click();
+  await expect(page.getByLabel("Width (px)")).toBeHidden();
   await nodes.first().click();
   await page.getByLabel("Width (px)").fill("416");
   await page.getByLabel("Move step down").first().click();
@@ -115,4 +131,44 @@ test("an unclear model reply asks before switching to a quick command", async ({
   await expect(page.locator(".flow-board summary")).toHaveCount(0);
   await page.getByText("Yes, use this").click();
   await expect(page.getByLabel("Width (px)")).toHaveValue("675");
+});
+
+test("centered planning can be closed before a late model response", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "LanguageModel", {
+      value: {
+        availability: async () => "available",
+        create: async () => ({
+          prompt: () =>
+            new Promise((resolve) => {
+              (window as any).reply = () => resolve('[{"id":"zip","p":{}}]');
+            }),
+          destroy() {},
+        }),
+      },
+    }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(
+    page.getByRole("switch", { name: "On-device AI" }),
+  ).toBeChecked();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByLabel("File instructions").fill("Zip my files");
+  await page.getByLabel("Plan request").click();
+  const board = page.locator(".flow-board");
+  await expect(board.getByRole("status")).toContainText("Matching");
+  await page.waitForTimeout(1250);
+  await page.screenshot({ path: test.info().outputPath("planning.png") });
+  const title = await board.getByRole("heading").boundingBox();
+  const box = await board.boundingBox();
+  expect(
+    Math.abs(title!.x + title!.width / 2 - box!.x - box!.width / 2),
+  ).toBeLessThan(3);
+  await board.getByRole("button", { name: "Close" }).click();
+  await page.evaluate(() => (window as any).reply());
+  await expect(board).toHaveCount(0);
+  await expect(page.getByLabel("Plan request")).toBeEnabled();
 });

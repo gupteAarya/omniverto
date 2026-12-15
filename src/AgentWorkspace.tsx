@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { MousePointer2, Sparkles, ArrowDown, Files } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { MousePointer2, MessageSquare } from "lucide-react";
 import type { Clarification } from "./agent";
+import { Assistant, type AssistantProps } from "./Assistant";
 import { gsap } from "gsap";
 import { reduceMotion } from "./motion";
 
@@ -13,22 +14,32 @@ export function AgentWorkspace({
   origin,
   children,
   composer,
-  count,
-  source,
-  progress,
-  files,
-}: {
+  onCloud,
+  recovery,
+  ...assistant
+}: AssistantProps & {
   issue: Clarification | null;
   onConfirm: (suggestion: string) => void;
   onRevise: () => void;
   origin: RequestOrigin;
   children: ReactNode;
   composer: ReactNode;
-  count: number;
-  source: string;
-  progress: string;
-  files: number;
+  onCloud?: () => void;
+  recovery?: { label: string; apply: () => void };
 }) {
+  const [folded, setFolded] = useState(
+    () => window.matchMedia("(max-width:760px)").matches,
+  );
+  useLayoutEffect(() => {
+    if (issue && !window.matchMedia("(max-width:760px)").matches)
+      setFolded(false);
+  }, [issue]);
+  useLayoutEffect(() => {
+    const phone = window.matchMedia("(max-width:760px)");
+    const update = () => setFolded(phone.matches);
+    phone.addEventListener("change", update);
+    return () => phone.removeEventListener("change", update);
+  }, []);
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = ref.current!;
@@ -124,7 +135,7 @@ export function AgentWorkspace({
     };
   }, []);
   return (
-    <div ref={ref} className="agent-stage">
+    <div ref={ref} className="agent-stage" data-folded={folded}>
       <div className="board-wrap">
         <div className="flow-board">{children}</div>
         <div className="agent-pointer" aria-hidden="true">
@@ -134,42 +145,33 @@ export function AgentWorkspace({
       </div>
       <div className="rail-wrap">
         <div className="travel-prompt" aria-hidden="true">
-          <Sparkles size={20} />
+          <MessageSquare size={20} />
           <span>{origin.prompt}</span>
         </div>
         <aside className="request-rail" aria-label="Request">
-          <div className="request-body">
-            <h3>
-              <Sparkles size={19} /> Your request
-            </h3>
-            <p>{origin.prompt}</p>
-            <div className="plan-record">
-              <strong>{source}</strong>
-              <span>
-                <Files size={16} />
-                {files
-                  ? files + " file" + (files === 1 ? "" : "s") + " attached"
-                  : "No files attached"}
-              </span>
-              <span>
-                <ArrowDown size={16} />
-                {progress ||
-                  (!count
-                    ? "Waiting for your instructions"
-                    : count +
-                      " step" +
-                      (count === 1 ? "" : "s") +
-                      " in this workflow")}
-              </span>
-            </div>
-          </div>
+          <Assistant
+            {...assistant}
+            issue={issue?.reason}
+            folded={folded}
+            toggle={() => setFolded(!folded)}
+          />
           {issue && (
             <div className="agent-question">
               <div role="alert">{issue.reason}</div>
               {issue.suggestion && (
                 <strong>Did you mean “{issue.suggestion}”?</strong>
               )}
+              {onCloud && (
+                <small>
+                  Ask cloud AI sends the current prompt and file types to
+                  Cloudflare. Leave sensitive details out.
+                </small>
+              )}
               <div className="reply-options">
+                {recovery && (
+                  <button onClick={recovery.apply}>{recovery.label}</button>
+                )}
+                {onCloud && <button onClick={onCloud}>Ask cloud AI</button>}
                 {issue.suggestion && (
                   <button
                     onClick={() =>

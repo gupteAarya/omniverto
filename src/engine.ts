@@ -117,6 +117,7 @@ async function execute(
   files: File[],
   { id, p }: Step,
   locked: boolean,
+  report: (index: number, file: File) => void,
 ): Promise<File[]> {
   for (const [key, label] of spec(id).fields)
     check(p[key].trim(), label + " is required.");
@@ -149,7 +150,7 @@ async function execute(
     return [file(await encode(c), "combined.png")];
   }
   if (/^(v|a|g)[A-Z]/.test(id) || id === "trim")
-    return (await import("./transcode")).transcode(files, id, p);
+    return (await import("./transcode")).transcode(files, id, p, report);
   if (
     [
       "wordPDF",
@@ -178,6 +179,7 @@ async function execute(
       files,
       step(alias[id], { ...p, position: "Center" }),
       locked,
+      report,
     );
   }
   if (id === "zip") return [await archive(files, p.name)];
@@ -197,6 +199,16 @@ async function execute(
     ];
   const out: File[] = [];
   for (const [i, f] of files.entries()) {
+    report(i, f);
+    if (
+      id === "compress" &&
+      p.skip === "Keep originals" &&
+      f.size <= Number(p.maxKB) * 1000 &&
+      f.size >= Number(p.minKB) * 1000
+    ) {
+      out.push(f);
+      continue;
+    }
     const name = base(f.name),
       kind = await detect(f),
       isPDF = kind === "pdf";
@@ -273,9 +285,28 @@ export async function run(
       files.length <= 200 && files.reduce((a, f) => a + f.size, 0) <= 100000000,
       "Limit batches to 100 MB and 200 files.",
     );
-    progress(i + 1 + " / " + steps.length + " · " + spec(s.id).label);
+    const label = i + 1 + " / " + steps.length + " · " + spec(s.id).label;
+    progress(label);
     await new Promise((r) => setTimeout(r, 10));
-    files = unique(await execute(files, step(s.id, s.p), locked));
+    let name = "";
+    try {
+      files = unique(
+        await execute(files, step(s.id, s.p), locked, (index, file) => {
+          name = file.name;
+          if (files.length > 1)
+            progress(label + " · File " + (index + 1) + " of " + files.length);
+        }),
+      );
+    } catch (error) {
+      throw Error(
+        label +
+          (name ? " · " + name : "") +
+          " — " +
+          (error instanceof Error
+            ? error.message
+            : "Check the settings and retry."),
+      );
+    }
     check(files.length, "No files produced.");
     if (s.id === "resize" || s.id === "crop") locked = true;
     for (const f of files) {

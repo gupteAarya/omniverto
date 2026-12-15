@@ -17,6 +17,7 @@ import {
   Settings,
   Plus,
   ArrowUp,
+  LoaderCircle,
   ArrowDown,
   Upload,
   ArrowRight,
@@ -40,6 +41,16 @@ import {
   type ModelStatus,
   type Clarification,
 } from "./agent";
+import {
+  conflict,
+  directEdit,
+  fileKind,
+  integrate,
+  recovery,
+  outputKind,
+  summary,
+} from "./workflow";
+import { remotePlan, plannerURL } from "./remote-plan";
 import { run } from "./engine";
 import "./style.css";
 import "./paper.css";
@@ -108,6 +119,10 @@ function Result({ f }: { f: File }) {
       </a>
     </div>
   );
+}
+function StepIcon({ id }: { id: string }) {
+  const { Icon } = spec(id);
+  return <Icon size={21} aria-hidden="true" />;
 }
 function describe({ id, p }: Step) {
   switch (id) {
@@ -194,7 +209,14 @@ function App() {
     },
   );
   function saveBookmark(name: string, savedSteps: Step[]) {
-    const copy = savedSteps.map((s) => ({ id: s.id, p: { ...s.p } }));
+    const copy = savedSteps.map((s) =>
+      step(
+        s.id,
+        Object.fromEntries(
+          Object.entries(s.p).filter(([key]) => !/password/i.test(key)),
+        ),
+      ),
+    );
     setBookmarks((current) => [...current, { name, steps: copy }]);
     setSavedPlan(savedSteps);
   }
@@ -213,6 +235,10 @@ function App() {
     [modal, setModal] = useState("");
   const [savedPlan, setSavedPlan] = useState<Step[] | null>(null);
   const [problem, setProblem] = useState<Clarification | null>(null);
+  const [chat, setChat] = useState<{ request?: string; reply?: string }[]>([]);
+  const [past, setPast] = useState<Step[][]>([]);
+  const [future, setFuture] = useState<Step[][]>([]);
+  const [changed, setChanged] = useState<Step[]>([]);
   const [origin, setOrigin] = useState<RequestOrigin | null>(null);
   const [workflow, setWorkflow] = useState("");
   const agentOpen = !!origin && !!workflow;
@@ -513,6 +539,7 @@ function App() {
     if (!list?.length || busy) return;
     const incoming = Array.from(list);
     F((current) => [...current, ...incoming]);
+    if (workflow === "results") V("work");
     setProblem(null);
     R([]);
     M("");
@@ -587,6 +614,11 @@ function App() {
     show("work");
   }
   function change(next: Step[]) {
+    if (agentOpen && steps.length) {
+      setPast((history) => [...history.slice(-39), steps]);
+      setFuture([]);
+      setChanged([]);
+    }
     setProblem(null);
     S(next);
     R([]);
@@ -605,71 +637,210 @@ function App() {
       }
     });
   }
-  async function ask(request = query, confirmed = false) {
+  const planner = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!agentOpen) {
+      setChat([]);
+      setPast([]);
+      setFuture([]);
+      setChanged([]);
+    }
+  }, [agentOpen]);
+  const retry = message && agentOpen ? recovery(message, steps) : undefined;
+  const mismatch =
+    agentOpen && view === "work" ? conflict(files, steps) : undefined;
+  function closeWorkflow() {
+    if (view === "planning") {
+      planner.current?.abort();
+      B("");
+      S([]);
+    }
+    show("");
+  }
+  function rewind(redo: boolean, request?: string) {
+    const stack = redo ? future : past;
+    const next = stack.at(-1);
     if (busy) return;
-    setProblem(null);
-    const useModel = model && !confirmed;
-    const rect = appRef
-      .current!.querySelector(".dock")!
-      .getBoundingClientRect();
-    const entering = !agentOpen && !reduceMotion();
-    const reveal = entering
-      ? new Promise((resolve) => setTimeout(resolve, 950))
-      : Promise.resolve();
-    setOrigin({ rect, prompt: request.trim() });
-    V("planning");
-    S([]);
+    if (!next) {
+      if (request) {
+        setChat((prev) => [
+          ...prev,
+          {
+            request,
+            reply: redo ? "Nothing to redo yet." : "No earlier edit to undo.",
+          },
+        ]);
+        Q("");
+      }
+      return;
+    }
+    (redo ? setFuture : setPast)(stack.slice(0, -1));
+    (redo ? setPast : setFuture)((history) => [...history, steps]);
+    S(next);
     R([]);
-    A(useModel ? "On-device AI" : "Quick commands");
+    setProblem(null);
+    show("work");
+    setChanged(next.filter((item) => !steps.includes(item)));
+    setChat((prev) => [
+      ...prev,
+      {
+        request,
+        reply: redo ? "Restored the last change." : "Undid the last change.",
+      },
+    ]);
+    if (request) Q("");
+  }
+  function applyEdit(next: Step[], reply: string) {
+    change(next);
+    setChanged(next.filter((item) => !steps.includes(item)));
+    setChat((prev) => [...prev, { reply }]);
+    show("work");
+  }
+  useEffect(() => {
+    if (!changed.length || !agentOpen) return;
+    const card =
+      workflowRef.current?.querySelector<HTMLDetailsElement>(".step.changed");
+    if (card) {
+      card.open = true;
+      card.scrollIntoView({
+        block: "nearest",
+        behavior: reduceMotion() ? "instant" : "smooth",
+      });
+    }
+    const timer = setTimeout(() => setChanged([]), 1900);
+    return () => clearTimeout(timer);
+  }, [changed, agentOpen]);
+  async function ask(request = query, confirmed = false, cloud = false) {
+    if (busy) return;
+    request = request.trim();
+    const previous = agentOpen ? steps : [];
+    if (agentOpen && /^(undo|redo)$/i.test(request))
+      return rewind(request.toLowerCase() === "redo", request);
+
+    setProblem(null);
+    const started = performance.now();
+    const controller = new AbortController();
+    planner.current = controller;
+    const { signal } = controller;
+    const useModel = model && !confirmed && !cloud;
+    const reset = /^start (?:over|again)\b[:,]?\s*/i;
+    const base = reset.test(request) ? [] : previous;
+    const command = request.replace(reset, "");
+    const kinds = [...new Set(files.map(fileKind))];
+    let kind = kinds.length === 1 ? kinds[0] : "unknown";
+    for (const s of base) if (s.id !== "zip") kind = outputKind(s, kind);
+    if (!agentOpen) {
+      const rect = appRef
+        .current!.querySelector(".dock")!
+        .getBoundingClientRect();
+      setOrigin({ rect, prompt: request });
+      S([]);
+      R([]);
+      V("planning");
+    } else if (!previous.length) V("planning");
+    setChat((prev) => [
+      ...prev,
+      { request: cloud ? "Ask cloud AI" : request || "Empty request" },
+    ]);
+    A(cloud ? "Cloud AI" : useModel ? "On-device AI" : "Quick commands");
     B("Matching your request to available tools…");
     M("");
     function requestClarification(issue: Clarification) {
-      S(workflow ? steps : []);
-      R(workflow ? results : []);
-      A(workflow && source ? source : "Quick commands");
+      if (signal.aborted) return;
+      S(previous);
+      A(agentOpen && source ? source : "Quick commands");
       setProblem(issue);
-      V(workflow || "work");
+      V(agentOpen ? workflow : "work");
+      setChat((prev) => [...prev, { reply: issue.reason }]);
     }
     try {
-      const result = await plan(request, files, useModel, (status, partial) => {
-        B(status);
-        S(partial);
-      }).catch(async (error) => {
-        if (!useModel) throw error;
-        void checkModel().then(U);
-        S([]);
-        A("Quick commands");
-        const fallback = await plan(request, files, false);
-        requestClarification({
-          reason:
-            "The local model couldn’t plan this request. Quick commands found a possible match.",
-          suggestion: fallback.steps
-            .map((s) => spec(s.id).label + " · " + describe(s))
-            .join(" → "),
-          command: request,
-        });
-        return null;
-      });
-      if (!result) return;
+      if (command.length > 2000)
+        throw Error("Describe a task in up to 2,000 characters.");
+      const edit = directEdit(command, base);
+      const local = () => plan(command, files, false, undefined, signal, kind);
+      const generate = async () => {
+        if (edit) return { steps: edit, source: "Quick commands" };
+        if (cloud)
+          return remotePlan(
+            command,
+            kind === "unknown" ? kinds : [kind],
+            signal,
+          );
+        if (!useModel) return local();
+        if (
+          previous.length ||
+          (files.length && /\d+\s*(?:px|kb|mb|pixels)|\bgif\b/i.test(command))
+        ) {
+          try {
+            return await local();
+          } catch {
+            /* Ask the model about unfamiliar edits. */
+          }
+        }
+        try {
+          return await plan(
+            command,
+            files,
+            true,
+            (status, partial) => {
+              if (signal.aborted) return;
+              B(status);
+              if (!previous.length) S(partial);
+            },
+            signal,
+            kind,
+            base,
+          );
+        } catch {
+          if (signal.aborted) return;
+          void checkModel().then(U);
+          const fallback = await local();
+          requestClarification({
+            reason:
+              "The local model couldn’t plan this request. Quick commands found a possible match.",
+            suggestion: fallback.steps
+              .map((s) => spec(s.id).label + " · " + describe(s))
+              .join(" → "),
+            command: request,
+          });
+        }
+      };
+      const result = await generate();
+      if (!result || signal.aborted) return;
+      const next = edit ?? integrate(base, result.steps, command);
+      if (next.length > 12) throw Error("Use up to 12 steps per workflow.");
       if (useModel && status !== "available") void checkModel().then(U);
-      if (!reduceMotion()) {
-        await reveal;
-        // Present the validated operations in order, even for instant local commands.
-        A(result.source);
-        B(result.steps.map(({ id }) => spec(id).label).join(" → "));
-        await new Promise((resolve) => setTimeout(resolve, 520));
+      if (!agentOpen && !reduceMotion()) {
+        B(next.map((s) => spec(s.id).label).join(" → "));
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.max(0, 950 - (performance.now() - started))),
+        );
       }
-      S(result.steps);
+      if (signal.aborted) return;
+      if (previous.length) change(next);
+      else {
+        S(next);
+        R([]);
+      }
+      setChanged(
+        previous.length ? next.filter((s) => !previous.includes(s)) : [],
+      );
+      setChat((prev) => [...prev, { reply: summary(previous, next) }]);
+      Q("");
       A(result.source);
-      R([]);
       show("work");
     } catch (e) {
-      requestClarification(clarify(request, files, err(e)));
+      requestClarification(
+        cloud ? { reason: err(e) } : clarify(command, files, err(e)),
+      );
     } finally {
-      B("");
+      if (planner.current === controller) {
+        planner.current = null;
+        B("");
+      }
     }
   }
-  async function process(zip = false) {
+  async function process(zip = false, download = false) {
     setProblem(null);
     M("");
     B("Starting…");
@@ -679,7 +850,13 @@ function App() {
         zip ? [step("zip")] : steps,
         B,
       );
-      R(out);
+      if (download) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(out[0]);
+        link.download = out[0].name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      } else R(out);
       H((h) => [...out, ...h].slice(0, 20));
       V("results");
     } catch (e) {
@@ -709,6 +886,9 @@ function App() {
     },
     onFilesChange: (next: File[]) => {
       F(next);
+      R([]);
+      M("");
+      setProblem(null);
       if (workflow === "results") V("work");
     },
   };
@@ -728,7 +908,7 @@ function App() {
     </div>
   );
   const content = (
-    <article>
+    <article data-phase={view}>
       <div className="top">
         <h2>
           {
@@ -742,13 +922,19 @@ function App() {
                   : "Your workflow",
               extension: "Chrome extension",
               privacy: <span className="highlight">On-device processing</span>,
-              planning: "Building workflow",
+              planning: "Building your workflow",
               results: "Ready to download",
             }[view]
           }
         </h2>
-        <button disabled={!!busy} aria-label="Close" onClick={() => show("")}>
-          <X />
+        <button
+          className="workflow-close"
+          disabled={!!busy && view !== "planning"}
+          aria-label="Close"
+          title={view === "planning" ? "Cancel planning" : "Close"}
+          onClick={closeWorkflow}
+        >
+          <X size={19} />
         </button>
       </div>
       <fieldset disabled={!!busy}>
@@ -782,6 +968,12 @@ function App() {
                 onChange={(e) => ai[1](e.target.checked)}
               />
             </label>
+            {plannerURL && (
+              <p>
+                Only “Ask cloud AI” sends your current instructions and file
+                types to Cloudflare. Your files stay here.
+              </p>
+            )}
             <p className="device-note">
               Try “Resize to 800px, convert to JPG and zip” with or without AI.
               Review the steps before running.
@@ -809,19 +1001,36 @@ function App() {
           (view === "work" || view === "planning") && (
             <>
               <div className="caption" role="status">
-                <Sparkles size={16} />
-                {source || "Manual"} ·{" "}
+                {!agentOpen && <>{source || "Manual"} · </>}
                 {busy ||
                   steps.length +
                     " step" +
                     (steps.length === 1 ? "" : "s") +
                     " ready to review"}
               </div>
+              {mismatch && (
+                <div className="compatibility" role="alert">
+                  {mismatch.reason}
+                  {mismatch.fix && (
+                    <button
+                      onClick={() =>
+                        applyEdit(mismatch.fix!, summary(steps, mismatch.fix!))
+                      }
+                    >
+                      {mismatch.label}
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="sequence">
                 {steps.map(({ id, p }, i) => (
                   <details
                     className={
-                      "step" + (activeStep === i + 1 ? " running" : "")
+                      "step" +
+                      (agentOpen && changed.includes(steps[i])
+                        ? " changed"
+                        : "") +
+                      (activeStep === i + 1 ? " running" : "")
                     }
                     style={{
                       animationDelay:
@@ -830,13 +1039,26 @@ function App() {
                           : "0s",
                     }}
                     key={i + id}
-                    open={steps.length === 1 && view === "work"}
+                    open={(agentOpen || steps.length === 1) && view === "work"}
                   >
                     <summary>
                       <span className={"badge " + spec(id).color}>
-                        {activeStep > i + 1 ? <Check size={16} /> : i + 1}
+                        {activeStep > i + 1 ? (
+                          <Check size={16} />
+                        ) : agentOpen ? (
+                          <StepIcon id={id} />
+                        ) : (
+                          i + 1
+                        )}
                       </span>
-                      <strong>{spec(id).label}</strong>
+                      <strong>
+                        {agentOpen && (
+                          <span className="step-index">
+                            {String(i + 1).padStart(2, "0")}
+                          </span>
+                        )}
+                        {spec(id).label}
+                      </strong>
                       <span className="brief">{describe(steps[i])}</span>
                       <ChevronDown size={16} />
                     </summary>
@@ -868,7 +1090,9 @@ function App() {
                         </button>
                       </div>
                     )}
-                    <p>{spec(id).hint}</p>
+                    {(!agentOpen || describe(steps[i]) !== spec(id).hint) && (
+                      <p>{spec(id).hint}</p>
+                    )}
                     <div className="fields">
                       {spec(id).fields.map(([k, label, , options]) => {
                         const edit = (v: string) =>
@@ -947,7 +1171,11 @@ function App() {
                           </option>
                         ))}
                     </select>
-                    <button className="primary" onClick={() => process()}>
+                    <button
+                      className="primary"
+                      disabled={!!mismatch}
+                      onClick={() => process()}
+                    >
                       <Check size={17} /> Run{" "}
                       {steps.length > 1 ? "workflow" : "tool"}
                     </button>
@@ -991,12 +1219,20 @@ function App() {
       <input
         disabled={!!busy}
         aria-label="File instructions"
-        placeholder="What would you like to do?"
+        placeholder={
+          agentOpen && steps.length
+            ? "Ask for a change…"
+            : "What would you like to do?"
+        }
         value={query}
         onChange={(e) => Q(e.target.value)}
       />
       <button className="send" disabled={!!busy} aria-label="Plan request">
-        {busy ? "…" : <ArrowUp />}
+        {busy ? (
+          <LoaderCircle className="planning-spinner" size={18} />
+        ) : (
+          <ArrowUp />
+        )}
       </button>
     </Composer>
   );
@@ -1098,7 +1334,10 @@ function App() {
             aria-haspopup="dialog"
             onClick={() => show("privacy")}
           >
-            <LockKeyhole size={16} /> On device
+            <LockKeyhole size={16} />{" "}
+            {agentOpen && source === "Cloud AI"
+              ? "Files on device"
+              : "On device"}
           </button>
         </header>
         {!panel && !agentOpen && (
@@ -1166,10 +1405,40 @@ function App() {
         <AgentWorkspace
           origin={origin}
           composer={promptComposer}
-          count={steps.length}
-          files={files.length}
+          steps={steps}
+          files={files}
+          chat={chat}
+          busy={busy}
+          results={workflow === "results" ? results : []}
+          undo={past.length ? () => rewind(false) : undefined}
+          redo={future.length ? () => rewind(true) : undefined}
+          onAsk={(request) => void ask(request)}
+          onCloud={
+            plannerURL && problem && query.trim() && query.length <= 2000
+              ? () => void ask(query, false, true)
+              : undefined
+          }
+          recovery={
+            retry
+              ? {
+                  label: retry.label,
+                  apply: () => applyEdit(retry.fix, summary(steps, retry.fix)),
+                }
+              : undefined
+          }
+          onUpdate={applyEdit}
+          onSave={
+            savedPlan === steps
+              ? undefined
+              : () =>
+                  saveBookmark(
+                    steps.map((s) => spec(s.id).label).join(" → "),
+                    steps,
+                  )
+          }
+          onZip={() => void process(true, true)}
+          blocked={!!mismatch}
           source={source}
-          progress={busy}
           issue={problem || (message ? { reason: message } : null)}
           onConfirm={(suggestion) => {
             Q(suggestion);
@@ -1496,7 +1765,11 @@ function App() {
             <input
               disabled={!!busy}
               aria-label="File instructions"
-              placeholder="What would you like to do?"
+              placeholder={
+                agentOpen && steps.length
+                  ? "Ask for a change…"
+                  : "What would you like to do?"
+              }
               value={query}
               onChange={(e) => Q(e.target.value)}
             />
