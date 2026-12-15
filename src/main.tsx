@@ -52,9 +52,11 @@ import {
 } from "./workflow";
 import { remotePlan, plannerURL } from "./remote-plan";
 import { run } from "./engine";
+import { quickTools, recentOutputs, type RecentOutput } from "./quick-tools";
 import "./style.css";
 import "./paper.css";
 import "./agent-workspace.css";
+import "./tool-settings.css";
 import { AgentWorkspace, type RequestOrigin } from "./AgentWorkspace";
 import { PaperArt } from "./PaperArt";
 import { ArrowUpRight } from "lucide-react";
@@ -230,7 +232,7 @@ function App() {
   const [files, F] = useState<File[]>([]),
     [steps, S] = useState<Step[]>([]),
     [results, R] = useState<File[]>([]),
-    [history, H] = useState<File[]>([]);
+    [history, H] = useState<RecentOutput[]>([]);
   const [panel, setPanel] = useState(""),
     [modal, setModal] = useState("");
   const [savedPlan, setSavedPlan] = useState<Step[] | null>(null);
@@ -845,11 +847,9 @@ function App() {
     M("");
     B("Starting…");
     try {
-      const out = await run(
-        zip ? results : files,
-        zip ? [step("zip")] : steps,
-        B,
-      );
+      const inputs = zip ? results : files;
+      const operations = zip ? [step("zip")] : steps;
+      const out = await run(inputs, operations, B);
       if (download) {
         const link = document.createElement("a");
         link.href = URL.createObjectURL(out[0]);
@@ -857,7 +857,8 @@ function App() {
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
       } else R(out);
-      H((h) => [...out, ...h].slice(0, 20));
+      const recent = recentOutputs(inputs, operations, out);
+      H((h) => [...recent, ...h].slice(0, 20));
       V("results");
     } catch (e) {
       M(err(e));
@@ -907,9 +908,17 @@ function App() {
       </div>
     </div>
   );
+  const manual = !agentOpen && view === "work";
+  const single = manual && steps.length === 1 ? spec(steps[0].id) : null;
+  const StepPanel = single ? "div" : "details";
   const content = (
     <article data-phase={view}>
       <div className="top">
+        {single && (
+          <span className="bookmark-art">
+            <PaperArt tool={single} />
+          </span>
+        )}
         <h2>
           {
             {
@@ -919,7 +928,7 @@ function App() {
               work:
                 agentOpen && !steps.length
                   ? "Let’s clarify your request"
-                  : "Your workflow",
+                  : (single?.label ?? "Your workflow"),
               extension: "Chrome extension",
               privacy: <span className="highlight">On-device processing</span>,
               planning: "Building your workflow",
@@ -1000,14 +1009,15 @@ function App() {
         ) : (
           (view === "work" || view === "planning") && (
             <>
-              <div className="caption" role="status">
-                {!agentOpen && <>{source || "Manual"} · </>}
-                {busy ||
-                  steps.length +
-                    " step" +
-                    (steps.length === 1 ? "" : "s") +
-                    " ready to review"}
-              </div>
+              {(!single || busy) && (
+                <div className="caption" role="status">
+                  {busy ||
+                    steps.length +
+                      " step" +
+                      (steps.length === 1 ? "" : "s") +
+                      " ready to review"}
+                </div>
+              )}
               {mismatch && (
                 <div className="compatibility" role="alert">
                   {mismatch.reason}
@@ -1023,8 +1033,9 @@ function App() {
                 </div>
               )}
               <div className="sequence">
+                {manual && message && <p role="alert">{message}</p>}
                 {steps.map(({ id, p }, i) => (
-                  <details
+                  <StepPanel
                     className={
                       "step" +
                       (agentOpen && changed.includes(steps[i])
@@ -1039,29 +1050,31 @@ function App() {
                           : "0s",
                     }}
                     key={i + id}
-                    open={(agentOpen || steps.length === 1) && view === "work"}
+                    open={single ? undefined : agentOpen && view === "work"}
                   >
-                    <summary>
-                      <span className={"badge " + spec(id).color}>
-                        {activeStep > i + 1 ? (
-                          <Check size={16} />
-                        ) : agentOpen ? (
-                          <StepIcon id={id} />
-                        ) : (
-                          i + 1
-                        )}
-                      </span>
-                      <strong>
-                        {agentOpen && (
-                          <span className="step-index">
-                            {String(i + 1).padStart(2, "0")}
-                          </span>
-                        )}
-                        {spec(id).label}
-                      </strong>
-                      <span className="brief">{describe(steps[i])}</span>
-                      <ChevronDown size={16} />
-                    </summary>
+                    {!single && (
+                      <summary>
+                        <span className={"badge " + spec(id).color}>
+                          {activeStep > i + 1 ? (
+                            <Check size={16} />
+                          ) : agentOpen ? (
+                            <StepIcon id={id} />
+                          ) : (
+                            i + 1
+                          )}
+                        </span>
+                        <strong>
+                          {agentOpen && (
+                            <span className="step-index">
+                              {String(i + 1).padStart(2, "0")}
+                            </span>
+                          )}
+                          {spec(id).label}
+                        </strong>
+                        <span className="brief">{describe(steps[i])}</span>
+                        <ChevronDown size={16} />
+                      </summary>
+                    )}
                     {steps.length > 1 && (
                       <div className="top step-tools">
                         <button
@@ -1090,7 +1103,7 @@ function App() {
                         </button>
                       </div>
                     )}
-                    {(!agentOpen || describe(steps[i]) !== spec(id).hint) && (
+                    {(single || describe(steps[i]) !== spec(id).hint) && (
                       <p>{spec(id).hint}</p>
                     )}
                     <div className="fields">
@@ -1110,7 +1123,13 @@ function App() {
                                 onChange={(e) => edit(e.target.value)}
                               >
                                 {options.map((o) => (
-                                  <option key={o}>{o}</option>
+                                  <option key={o} value={o}>
+                                    {manual && k === "skip"
+                                      ? o === "Keep originals"
+                                        ? "Keep original"
+                                        : "Compress"
+                                      : o}
+                                  </option>
                                 ))}
                               </select>
                             ) : (
@@ -1133,13 +1152,20 @@ function App() {
                         );
                       })}
                     </div>
-                  </details>
+                  </StepPanel>
                 ))}
               </div>
               {view === "work" && (
                 <>
                   <div className="actions">
                     <button
+                      title={
+                        savedPlan === steps
+                          ? "Bookmarked"
+                          : steps.length === 1
+                            ? "Bookmark tool"
+                            : "Bookmark workflow"
+                      }
                       disabled={!steps.length || !!busy || savedPlan === steps}
                       onClick={() =>
                         saveBookmark(
@@ -1210,7 +1236,7 @@ function App() {
         )}
       </fieldset>
       {busy && view === "results" && <p role="status">{busy}</p>}
-      {message && !agentOpen && <p role="alert">{message}</p>}
+      {message && !manual && !agentOpen && <p role="alert">{message}</p>}
     </article>
   );
   const promptComposer = (
@@ -1240,7 +1266,9 @@ function App() {
     workflow && !modal ? (
       <section
         ref={workflowRef}
-        className="workflow glass workflow-inline"
+        className={
+          "workflow glass workflow-inline" + (manual ? " tool-settings" : "")
+        }
         aria-label="Workflow"
       >
         {content}
@@ -1385,18 +1413,43 @@ function App() {
               {workflowCard}
               {promptComposer}
               {message && !workflow && <p role="alert">{message}</p>}
-              <button
-                type="button"
-                className="glass browse-tools"
-                onClick={() => {
-                  setSelectedCategories([]);
-                  setAllSearch("");
-                  openAllTools();
-                }}
-                disabled={!!busy}
-              >
-                View all tools <ArrowRight size={16} aria-hidden="true" />
-              </button>
+              <div className="home-shortcuts">
+                {!workflow && files.length > 0 && (
+                  <div
+                    role="group"
+                    aria-label="Quick tools"
+                    className="quick-tools"
+                  >
+                    {quickTools(files, history).map(
+                      ({ id, label, color, Icon }) => (
+                        <button
+                          type="button"
+                          key={id}
+                          className={"glass browse-tools " + color}
+                          aria-label={label}
+                          onClick={() => choose(id)}
+                          disabled={!!busy}
+                        >
+                          <Icon size={17} aria-hidden="true" />
+                          {label.replace(/ formats$/, "")}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="glass browse-tools"
+                  onClick={() => {
+                    setSelectedCategories([]);
+                    setAllSearch("");
+                    openAllTools();
+                  }}
+                  disabled={!!busy}
+                >
+                  View all tools <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </>
         )}
@@ -1606,7 +1659,7 @@ function App() {
       )}
       {panel === "recent" && (
         <Recents
-          files={history}
+          files={history.map((entry) => entry.file)}
           clear={() => H([])}
           browse={openAllTools}
           preview={(file) => {
@@ -1812,7 +1865,7 @@ function App() {
             {bookmarks.length > 0 && <small>{bookmarks.length}</small>}
           </button>
         )}
-      {!agentOpen && (panel === "" || panel === "tools") && (
+      {!workflow && (panel === "" || panel === "tools") && (
         <div className="drop-hint" aria-hidden="true">
           <Upload size={18} />
           <span>Drag & drop files anywhere</span>

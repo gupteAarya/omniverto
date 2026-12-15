@@ -1,0 +1,246 @@
+/* Inline tool preferences share the composer's width. Only the steps scroll. */
+:is(.home-controls, .all-tools-view) > .tool-settings {
+  width: min(100%, 1000px);
+  max-height: clamp(300px, 46dvh, 540px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 24px;
+  background: linear-gradient(130deg, #fffffffa, #fbfafff5);
+  container-type: inline-size;
+  box-shadow:
+    0 12px 34px #3847741a,
+    inset 0 1px white;
+}
+.all-tools-view > .tool-settings {
+  width: min(94%, 1000px);
+  margin-block: 6px 12px;
+  flex: 0 1 auto;
+}
+.tool-settings fieldset {
+  display: contents;
+}
+.tool-settings article {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 0 1 auto;
+  padding: 16px 24px;
+}
+.tool-settings article > .top {
+  justify-content: flex-start;
+  gap: 12px;
+  margin: 0;
+}
+.tool-settings h2 {
+  font-size: clamp(1.15rem, 3cqw, 1.45rem);
+  line-height: 1.15;
+}
+.tool-settings .workflow-close {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+}
+.tool-settings .bookmark-art {
+  width: 56px;
+  height: 46px;
+}
+.tool-settings .bookmark-art .art {
+  max-height: none;
+}
+.tool-settings .sequence {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d7c052 transparent;
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+.tool-settings .step:only-child {
+  border: 0;
+}
+.tool-settings .step p,
+.tool-settings .caption {
+  margin: 6px 0 14px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.tool-settings .step .fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.tool-settings .fields:empty {
+  display: none;
+}
+.tool-settings .fields label:only-child {
+  max-width: 520px;
+}
+.tool-settings .fields label {
+  min-width: 0;
+  color: #383e52;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+}
+.tool-settings .fields :is(input:not([type="checkbox"]), select) {
+  color: #141622;
+  background-color: #f4f5fa;
+  border-color: #e2e4ef;
+  padding: 10px 12px;
+  min-height: 42px;
+}
+.tool-settings .fields :is(input, select):focus {
+  outline: 2px solid #d7ad08;
+  outline-offset: 1px;
+  background-color: white;
+}
+.tool-settings .actions {
+  flex: none;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 0;
+  padding-top: 13px;
+}
+.tool-settings .actions :is(button, select) {
+  font-size: 0.91rem;
+  border-radius: 24px;
+  min-height: 40px;
+  padding: 9px 16px;
+  white-space: nowrap;
+}
+.tool-settings .actions button:first-child {
+  margin-right: auto;
+  padding-inline: 6px;
+}
+.tool-settings .actions select {
+  width: 130px;
+  cursor: pointer;
+}
+.tool-settings .actions .primary {
+  padding-inline: 22px;
+  box-shadow: 0 3px 8px #c9a90024;
+}
+.tools-page:has(.tool-settings) .all-tools-scroll-frame {
+  padding-bottom: 0;
+}
+.tools-page:has(.tool-settings) .all-tools-view {
+  overflow-y: auto;
+}
+.tools-page:has(.tool-settings) .all-tools-header {
+  flex: none;
+}
+.tools-page:has(.tool-settings) footer {
+  position: static;
+  transform: none;
+  margin: 8px auto 0;
+  flex: none;
+  width: min(1000px, calc(100% - 470px));
+}
+.tools-page:has(.tool-settings) footer .dock {
+  padding: 10px 14px;
+}
+@media (max-width: 950px) {
+  .tools-page:has(.tool-settings) footer {
+    width: 94%;
+    margin-bottom: 64px;
+  }
+}
+@media (max-width: 680px), (max-height: 700px) {
+  .tools-page:has(.tool-settings) .catalog-heading,
+  .tools-page:has(.tool-settings) .catalog-filters,
+  .home-overlay:has(.tool-settings) :is(h1, .home-description, .home-filters),
+  .home-controls:has(.tool-settings) .home-shortcuts {
+    display: none;
+  }
+  .home-overlay:has(.tool-settings) {
+    max-height: calc(100dvh - 64px);
+  }
+  .home-controls:has(.tool-settings) {
+    margin-top: 12px;
+  }
+  .tools-page:has(.tool-settings) .all-tools-header {
+    padding-block: 8px;
+  }
+}
+@container (max-width:600px) {
+  .tool-settings article {
+    padding: 12px 16px;
+  }
+  .tool-settings .bookmark-art {
+    width: 42px;
+    height: 40px;
+  }
+  .tool-settings .actions {
+    gap: 6px;
+  }
+  .tool-settings .actions button:first-child {
+    width: 40px;
+    font-size: 0;
+    gap: 0;
+    background: #eff0f6;
+  }
+  .tool-settings .actions select {
+    width: 108px;
+    padding-inline: 9px;
+  }
+  .tool-settings .actions .primary {
+    padding-inline: 12px;
+  }
+  .tool-settings .step .fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  }
+}
+.tool-settings .sequence {
+  min-height: 0;
+}
+.tool-settings article > .top,
+.tool-settings .caption {
+  flex: none;
+}
+@container (max-width:370px) {
+  .tool-settings .fields :is(input:not([type="checkbox"]), select) {
+    padding-inline: 6px;
+    font-size: 0.88rem;
+  }
+  .tool-settings .fields label {
+    font-size: 0.82rem;
+  }
+  .tool-settings .actions {
+    flex-wrap: nowrap;
+  }
+  .tool-settings .actions button:first-child {
+    flex: none;
+  }
+  .tool-settings .actions .primary {
+    padding-inline: 9px;
+    font-size: 0.83rem;
+  }
+}
+@media (max-height: 650px) and (max-width: 680px) {
+  .tools-page:has(.tool-settings) .all-tools-header {
+    display: none;
+  }
+}
+@media (max-height: 820px) {
+  .home-controls:has(.tool-settings) .home-shortcuts {
+    display: none;
+  }
+}
+
+@media (max-height: 700px) {
+  .tool-settings .step:only-child {
+    display: flex;
+    flex-direction: column;
+  }
+  .tool-settings .step:only-child .fields:not(:empty) {
+    order: -1;
+    margin: 8px 0;
+  }
+}
+@container (max-width: 370px) {
+  .tool-settings .actions select {
+    font-size: 0.84rem;
+    padding-inline: 5px;
+  }
+}

@@ -1,0 +1,80 @@
+import { spec, type Step } from "./tools";
+import { extensionKind, fileKind, supportsInput } from "./workflow";
+
+type RecentRun = { kind: string; ids: string[] };
+export type RecentOutput = { file: File; run: RecentRun };
+
+function selectionKind(files: File[]) {
+  const kinds = new Set(
+    files.map((file) => extensionKind(file) ?? fileKind(file)),
+  );
+  return kinds.size === 1 ? [...kinds][0] : "mixed";
+}
+
+export function recentOutputs(
+  inputs: File[],
+  steps: Step[],
+  outputs: File[],
+): RecentOutput[] {
+  // All files from one batch share one vote, even after Recents trims the list.
+  const run = {
+    kind: selectionKind(inputs),
+    ids: [...new Set(steps.map((s) => s.id))],
+  };
+  return outputs.map((file) => ({ file, run }));
+}
+
+const defaults: Record<string, string[]> = {
+  image: ["convert", "compress", "resize"],
+  pdf: ["pdfCompress", "split", "render"],
+  video: ["vCompress", "trim", "vConvert"],
+  audio: ["aConvert", "aTrim", "aCompress"],
+  gif: ["gCompress", "gResize", "gVideo"],
+  docx: ["wordPDF"],
+  xlsx: ["excelPDF"],
+  pptx: ["slidesPDF"],
+  zip: ["unzip", "archive"],
+  tar: ["archive"],
+};
+
+const batchTools: Record<string, string> = {
+  image: "pdf",
+  pdf: "merge",
+  video: "vMerge",
+  audio: "aMerge",
+};
+
+function available(id: string, kind: string, count: number) {
+  if (id === "qr" || !supportsInput(id, kind)) return false;
+  if (["vMerge", "aMerge"].includes(id)) return count >= 2 && count <= 20;
+  if (id === "gif") return count >= 2 && count <= 40;
+  if (["combine", "merge"].includes(id)) return count >= 2;
+  return true;
+}
+
+export function quickTools(files: File[], history: RecentOutput[]) {
+  if (!files.length) return [];
+  const kind = selectionKind(files);
+  const uses = new Map<string, number>();
+  // Recents is newest first, so equal counts favor the most recent run.
+  for (const run of new Set(history.map((entry) => entry.run))) {
+    if (run.kind !== kind) continue;
+    for (const id of run.ids) uses.set(id, (uses.get(id) ?? 0) + 1);
+  }
+  const preferred = [...uses.keys()].sort(
+    (a, b) => uses.get(b)! - uses.get(a)!,
+  );
+  const batch = files.length > 1 && batchTools[kind];
+  const candidates = new Set([
+    ...preferred,
+    ...(batch ? [batch] : []),
+    ...(defaults[kind] ?? []),
+    "zip",
+    "rename",
+    "inspect",
+  ]);
+  return [...candidates]
+    .filter((id) => available(id, kind, files.length))
+    .slice(0, 3)
+    .map(spec);
+}

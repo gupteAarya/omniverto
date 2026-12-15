@@ -13,17 +13,20 @@ const extensions: Record<string, string> = {
   xlsx: "xlsx",
   pptx: "pptx",
 };
+export function extensionKind(file: File) {
+  const dot = file.name.lastIndexOf(".");
+  if (dot <= 0) return;
+  const ext = file.name.slice(dot + 1).toLowerCase();
+  return Object.keys(extensions).find((key) =>
+    extensions[key].split(" ").includes(ext),
+  );
+}
 export function fileKind(file: File) {
-  const ext = file.name.toLowerCase().split(".").pop()!;
   if (file.type === "image/gif") return "gif";
   if (file.type === "application/pdf") return "pdf";
   const type = file.type.split("/")[0];
   if (["image", "audio", "video"].includes(type)) return type;
-  return (
-    Object.keys(extensions).find((key) =>
-      extensions[key].split(" ").includes(ext),
-    ) ?? "other"
-  );
+  return extensionKind(file) ?? "other";
 }
 
 const accepts: Record<string, string[]> = {
@@ -77,6 +80,10 @@ function allowed(id: string) {
     if (groups[group].includes(id)) return [kind];
   return [];
 }
+export function supportsInput(id: string, kind: string) {
+  const kinds = allowed(id);
+  return !kinds.length || kinds.includes(kind);
+}
 export function outputKind(s: Step, kind: string): string {
   if (s.id === "archive") return s.p.format.toLowerCase();
   return (
@@ -109,10 +116,8 @@ export function conflict(files: File[], steps: Step[]): Conflict | undefined {
     };
   let kinds = new Set(files.length ? files.map(fileKind) : ["unknown"]);
   for (const [index, s] of steps.entries()) {
-    const allowedKinds = allowed(s.id);
     const bad = [...kinds].find(
-      (k) =>
-        k !== "unknown" && allowedKinds.length && !allowedKinds.includes(k),
+      (k) => k !== "unknown" && !supportsInput(s.id, k),
     );
     if (bad) {
       const id = variant(s.id, bad);
