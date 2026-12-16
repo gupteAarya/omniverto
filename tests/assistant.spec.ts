@@ -39,10 +39,8 @@ test("follow-ups preserve manual edits, update the target and support undo and r
   await attach(page);
   await ask(page, "Compres these images to under 500 KB each");
   await expect(page.getByText(/320 × 180/).first()).toBeVisible();
-  await page
-    .locator(".flow-board")
-    .getByLabel("Image format")
-    .selectOption("webp");
+  await page.locator(".flow-board").getByLabel("Image format").click();
+  await page.getByRole("option", { name: "webp" }).click();
   await ask(page, "Also resize them to 1080px and zip everything");
   const nodes = page.locator(".flow-board summary");
   await expect(nodes).toHaveCount(3);
@@ -52,7 +50,7 @@ test("follow-ups preserve manual edits, update the target and support undo and r
   await expect(page.locator(".step.changed")).toContainText("200 KB");
   await expect(
     page.locator(".flow-board").getByLabel("Image format"),
-  ).toHaveValue("webp");
+  ).toHaveText("webp");
   await expect(page.getByRole("log")).toContainText("500 KB → 200 KB");
   await page.screenshot({ path: test.info().outputPath("conversation.png") });
   await page.getByLabel("Undo", { exact: true }).click();
@@ -94,15 +92,16 @@ test("incompatible manual step can be repaired without losing its width", async 
   });
   await ask(page, "compress to 1.5 MB");
   await expect(page.getByLabel("Maximum KB")).toHaveValue("1500");
-  await page.getByLabel("Add step").selectOption("resize");
+  await page.getByRole("button", { name: "Add step" }).click();
+  await page.getByRole("option", { name: "Resize image", exact: true }).click();
   await page.getByLabel("Width (px)").fill("640");
   await expect(
-    page.getByRole("button", { name: "Run workflow" }),
+    page.getByRole("button", { name: "Run all steps" }),
   ).toBeDisabled();
   await page.getByText("Use Resize video").click();
   await expect(page.getByLabel("Width (px)")).toHaveValue("640");
   await expect(
-    page.getByRole("button", { name: "Run workflow" }),
+    page.getByRole("button", { name: "Run all steps" }),
   ).toBeEnabled();
 });
 test("phone conversation expands and returns to the editable board", async ({
@@ -217,6 +216,6 @@ test("specific field edits keep other steps and settings unchanged", async ({
   await expect(page.getByLabel("Output quality")).toHaveValue("72");
   await ask(page, "use jpg instead");
   await expect(page.getByLabel("Output quality")).toHaveValue("72");
-  await expect(page.getByLabel("Output format")).toHaveValue("jpg");
+  await expect(page.getByLabel("Output format")).toHaveText("jpg");
   await expect(page.getByLabel("Width (px)")).toHaveValue("700");
 });

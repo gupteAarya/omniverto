@@ -53,3 +53,39 @@ test("paper folds on hover and returns to rest with reduced motion", async ({
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(photo).toHaveCSS("transform", "none");
 });
+
+test("each non-image tool renders its own paper illustration with motion optional", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "All tools", exact: true }).click();
+  const scenes = page.locator('.directory .paper-scene[aria-hidden="true"]');
+  await expect(scenes).toHaveCount(48);
+  await expect
+    .poll(() =>
+      scenes.locator("use").evaluateAll((parts) =>
+        parts
+          .filter((part) => !(part as SVGUseElement).getBBox().width)
+          .map((part) => part.getAttribute("href"))
+          .slice(0, 4),
+      ),
+    )
+    .toEqual([]);
+  expect(
+    await scenes.evaluateAll(
+      (items) => new Set(items.map((item) => item.innerHTML)).size,
+    ),
+  ).toBe(48);
+  await page.getByRole("button", { name: "PDFs", exact: true }).click();
+  const merge = page.locator('[data-tool="merge"]');
+  await merge.hover();
+  const layer = merge.locator("use[style]").first();
+  await expect(layer).toHaveCSS("transform", "none");
+  await page.screenshot({ path: test.info().outputPath("pdfs.png") });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(layer).not.toHaveCSS("transform", "none");
+  await page.mouse.move(0, 0);
+  await expect(layer).toHaveCSS("transform", "none");
+});

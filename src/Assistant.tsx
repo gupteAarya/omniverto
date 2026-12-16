@@ -141,7 +141,7 @@ function Options({
           )}
           <button disabled={!onSave} onClick={onSave}>
             <Bookmark size={15} />
-            {onSave ? "Save workflow" : "Saved"}
+            {onSave ? "Save steps" : "Saved"}
           </button>
           {steps.some((s) => s.p.maxKB) && (
             <button onClick={() => onAsk("Compress further")}>
@@ -277,7 +277,7 @@ export function Assistant(
       </div>
       <div className="request-body" ref={log}>
         <Inputs files={files} />
-        <div role="log" aria-label="Workflow conversation">
+        <div role="log" aria-label="Conversation">
           {chat.map(({ request, reply }, i) => (
             <div key={i}>
               {request && <p>{request}</p>}
@@ -292,7 +292,7 @@ export function Assistant(
             {busy}
             {progress && (
               <progress
-                aria-label="Workflow progress"
+                aria-label="Progress"
                 value={Number(progress[1])}
                 max={Number(progress[2])}
               />

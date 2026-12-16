@@ -13,6 +13,24 @@ async function openPdf(f: File) {
     isEvalSupported: false,
   } as any);
 }
+export async function pagePreview(file: File, index: number) {
+  const task = await openPdf(file);
+  try {
+    const doc = await task.promise;
+    const page = await doc.getPage(
+      Math.min(doc.numPages, Math.max(1, index || 1)),
+    );
+    const original = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({
+      scale: 900 / Math.max(original.width, original.height),
+    });
+    const ctx = canvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+    await page.render({ canvas: ctx.canvas, viewport }).promise;
+    return { blob: await encode(ctx), count: doc.numPages, viewport: original };
+  } finally {
+    await task.destroy();
+  }
+}
 export async function thumbnail(f: File) {
   const task = await openPdf(f);
   try {
@@ -166,13 +184,7 @@ export async function pdfTool(f: File, id: string, p: Params) {
         h * 0.09,
         (w * 0.88) / font.widthOfTextAtSize(p.text, 1),
       );
-    const [x, y] = point(
-      w,
-      h,
-      font.widthOfTextAtSize(p.text, size),
-      size,
-      p.position,
-    );
+    const [x, y] = point(w, h, font.widthOfTextAtSize(p.text, size), size, p);
     page.drawText(p.text, {
       x,
       y: h - y - size,

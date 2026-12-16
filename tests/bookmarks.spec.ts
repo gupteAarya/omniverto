@@ -8,8 +8,9 @@ test("bookmarks preserve a configured workflow and can be removed", async ({
   await page.locator('[data-tool="resize"]').click();
   await page.getByLabel("Width (px)").fill("456");
   await page.getByRole("button", { name: "Bookmark tool" }).click();
-  await page.getByLabel("Add step").selectOption("rotate");
-  await page.getByRole("button", { name: "Bookmark workflow" }).click();
+  await page.getByRole("button", { name: "Add step" }).click();
+  await page.getByRole("option", { name: "Rotate image", exact: true }).click();
+  await page.getByRole("button", { name: "Bookmark steps" }).click();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await page.getByRole("button", { name: "Bookmarks", exact: true }).click();
   await page.reload();
@@ -17,14 +18,13 @@ test("bookmarks preserve a configured workflow and can be removed", async ({
   await expect(page.locator(".bookmark-row")).toHaveCount(2);
   await page.locator(".bookmark-open").nth(1).click();
   await expect(page.getByLabel("Width (px)")).toHaveValue("456");
-  await expect(page.locator(".workflow .step")).toHaveCount(2);
+  await expect(page.locator(".step-map .step")).toHaveCount(2);
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await page.getByRole("button", { name: "Bookmarks", exact: true }).click();
   await page.getByRole("button", { name: "Add a tool", exact: true }).click();
   await page.getByLabel("Find a tool to bookmark").fill("compress image");
   await page
-    .locator(".bookmark-tool-options")
-    .getByRole("button", { name: "Compress image", exact: true })
+    .getByRole("option", { name: "Compress image", exact: true })
     .click();
   await expect(page.locator(".bookmark-row")).toHaveCount(3);
   await page.getByRole("button", { name: /Remove Compress/ }).click();

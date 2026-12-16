@@ -78,7 +78,19 @@ export function scale(
   }
   return c;
 }
-export function point(w: number, h: number, a: number, b: number, pos: string) {
+export function point(
+  w: number,
+  h: number,
+  a: number,
+  b: number,
+  params: Params,
+) {
+  const pos = params.position;
+  if (pos === "Custom")
+    return [
+      ((w - a) * num(params.leftPct, 0, 100)) / 100,
+      ((h - b) * num(params.topPct, 0, 100)) / 100,
+    ];
   const m = Math.min(w, h) * 0.045;
   return pos === "Center"
     ? [(w - a) / 2, (h - b) / 2]
@@ -243,7 +255,7 @@ export async function image(f: File, id: string, p: Params, locked = false) {
       h,
       Math.min(c.measureText(p.text).width, 0.9 * w),
       Math.min(w, h) * 0.08,
-      p.position,
+      p,
     );
     c.strokeStyle = "white";
     c.strokeText(p.text, x, y, w * 0.9);

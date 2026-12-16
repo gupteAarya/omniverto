@@ -1,3 +1,4 @@
+import { Toggle } from "./Controls";
 import { canPlan, modelMessages, type ModelStatus } from "./agent";
 import { useEffect, useState } from "react";
 import {
@@ -7,6 +8,7 @@ import {
   Clock3,
   Bookmark,
   LockKeyhole,
+  LayoutGrid,
   Sparkles,
   Waves,
   Sun,
@@ -114,17 +116,26 @@ export function Recents({
 
 type Setting = readonly [boolean, (enabled: boolean) => void];
 export function SettingsPage({
+  startPage,
   ai,
   drift,
   glow,
   status,
 }: {
+  startPage: Setting;
   ai: Setting;
   drift: Setting;
   glow: Setting;
   status: ModelStatus;
 }) {
   const rows = [
+    {
+      title: "Open All tools by default",
+      description:
+        "Start in the tool directory when you open Omniverto. Turn off to start on Home.",
+      icon: LayoutGrid,
+      setting: startPage,
+    },
     {
       title: "On-device AI",
       description: modelMessages[status],
@@ -164,9 +175,7 @@ export function SettingsPage({
               <strong>{title}</strong>
               <small>{description}</small>
             </span>
-            <input
-              type="checkbox"
-              role="switch"
+            <Toggle
               aria-label={title}
               checked={setting[0]}
               disabled={disabled}

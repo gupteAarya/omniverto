@@ -1,0 +1,307 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Each cutout is centred at (0,0). The card arranges the layers in a 120 × 96 frame. -->
+  <defs>
+    <linearGradient id="ivory" x2=".6" y2="1">
+      <stop stop-color="#fff"/><stop offset=".48" stop-color="#fffdf9"/><stop offset="1" stop-color="#dfdff0"/>
+    </linearGradient>
+    <linearGradient id="rose" x2=".45" y2="1">
+      <stop stop-color="#ff997d"/><stop offset=".55" stop-color="#fc4558"/><stop offset="1" stop-color="#be194e"/>
+    </linearGradient>
+    <linearGradient id="plum" x2=".65" y2="1">
+      <stop stop-color="#d7b1ff"/><stop offset=".5" stop-color="#9566ef"/><stop offset="1" stop-color="#5230ad"/>
+    </linearGradient>
+    <linearGradient id="orchid" x2=".4" y2="1">
+      <stop stop-color="#ffb2ac"/><stop offset=".5" stop-color="#ff579f"/><stop offset="1" stop-color="#ab2695"/>
+    </linearGradient>
+    <linearGradient id="azure" x2=".6" y2="1">
+      <stop stop-color="#8ee6ff"/><stop offset=".56" stop-color="#468cef"/><stop offset="1" stop-color="#2249ad"/>
+    </linearGradient>
+    <linearGradient id="aqua" x2=".35" y2="1">
+      <stop stop-color="#8bfff0"/><stop offset=".55" stop-color="#17bec6"/><stop offset="1" stop-color="#137098"/>
+    </linearGradient>
+    <linearGradient id="leaf" x2=".4" y2="1">
+      <stop stop-color="#9bf1bf"/><stop offset=".6" stop-color="#21b67a"/><stop offset="1" stop-color="#08735e"/>
+    </linearGradient>
+    <linearGradient id="honey" x2=".45" y2="1">
+      <stop stop-color="#ffef8a"/><stop offset=".48" stop-color="#ffc338"/><stop offset="1" stop-color="#f47726"/>
+    </linearGradient>
+    <linearGradient id="ink" x2=".5" y2="1">
+      <stop stop-color="#585d80"/><stop offset=".47" stop-color="#313254"/><stop offset="1" stop-color="#19162e"/>
+    </linearGradient>
+    <linearGradient id="metal" x2="1" y2=".4">
+      <stop stop-color="#727993"/><stop offset=".48" stop-color="#f5fbff"/><stop offset="1" stop-color="#8996ba"/>
+    </linearGradient>
+    <linearGradient id="sunset" x2="0" y2="1">
+      <stop stop-color="#9560ed"/><stop offset=".55" stop-color="#ff859e"/><stop offset="1" stop-color="#ffd37a"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#341c53" stop-opacity=".24"/>
+    </linearGradient>
+    <g id="page">
+      <path d="M-30-38H12L30-20V38H-30Z" fill="#392551" opacity=".22" transform="translate(1 3)"/>
+      <path d="M-30-38H12L30-20V38H-30Z" fill="url(#ivory)" stroke="#d4d4df"/>
+      <path d="M12-38V-17L30-20Z" fill="#c6c7d9"/>
+      <path d="M12-38V-20H30Z" fill="white"/>
+    </g>
+    <g id="lines" fill="none" stroke="#a9adc3" stroke-width="3" stroke-linecap="round">
+      <path d="M-20 0H20M-20 8H20M-20 16H6"/>
+    </g>
+    <g id="pdf">
+      <use href="#page"/>
+      <use href="#lines" y="6"/>
+      <path d="M-35-18H11V1H-35Z" fill="#a81f46"/>
+      <path d="M-35-20H12V0H-35Z" fill="url(#rose)"/>
+      <text x="-30" y="-5" fill="white" font-family="Arial,sans-serif" font-size="15" font-weight="900">PDF</text>
+    </g>
+    <g id="red-page">
+      <path d="M-30-38H12L30-20V38H-30Z" fill="url(#rose)"/>
+      <path d="M12-38V-20H30Z" fill="#ffc8c4"/>
+      <path d="M-19 6H18M-19 14H18M-19 22H0" stroke="#ffe2d9" stroke-width="3" opacity=".8"/>
+      <text x="-21" y="-4" font-family="Arial,sans-serif" font-size="19" fill="white" font-weight="900">PDF</text>
+    </g>
+    <g id="clip">
+      <path d="M-10 18V-10A10 10 0 0 1 10-10V12A6 6 0 0 1-2 12V-9" fill="none" stroke="#654120" stroke-width="5" stroke-linecap="round" opacity=".22" transform="translate(1 2)"/>
+      <path d="M-10 18V-10A10 10 0 0 1 10-10V12A6 6 0 0 1-2 12V-9" fill="none" stroke="url(#honey)" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <g id="tear-top">
+      <path d="M-34-20H18L34-4V15L21 11L12 18L0 13L-11 21L-24 12L-34 18Z" fill="url(#rose)"/>
+      <path d="M18-20V-4H34Z" fill="#ffd9cb"/>
+      <text x="-24" y="5" font-size="20" font-family="Arial,sans-serif" font-weight="900" fill="#fff">PDF</text>
+    </g>
+    <g id="tear-bottom">
+      <path d="M-34-13L-24-19L-11-10L0-18L12-13L21-20L34-16V18H-34Z" fill="#c4334b"/>
+      <path d="M-34-15L-24-21L-11-12L0-20L12-15L21-22L34-18V14H-34Z" fill="url(#ivory)" stroke="#ddcfdd"/>
+      <path d="M-23-4H23M-23 4H10" stroke="#d88b94" stroke-width="3"/>
+    </g>
+    <g id="accordion">
+      <path d="M-42-26L-21-34L0-26L21-34L42-26V33L21 25L0 33L-21 25L-42 33Z" fill="url(#rose)"/>
+      <path d="M-42-26L-21-34V25L-42 33ZM0-26L21-34V25L0 33Z" fill="url(#shade)"/>
+      <rect x="-43" y="-11" width="86" height="25" fill="#5b1036" opacity=".24"/>
+      <rect x="-43" y="-13" width="86" height="24" fill="url(#ivory)"/>
+      <text x="0" y="6" text-anchor="middle" font-size="20" font-family="Arial,sans-serif" font-weight="900" fill="#da2949">PDF</text>
+    </g>
+    <g id="postcard">
+      <path fill="#241244" opacity=".2" d="M-35-25H35V31H-35Z"/>
+      <path fill="url(#ivory)" d="M-35-28H35V28H-35Z"/>
+      <path fill="url(#sunset)" d="M-30-23H30V20H-30Z"/>
+      <circle cx="11" cy="-9" r="8" fill="#fff2ae"/>
+      <path fill="#8a60bf" d="M-30 3L-17-9L4 7L17-3L30 6V20H-30Z"/>
+      <path fill="#394890" d="M-30 13L-7 2L9 12L30 6V20H-30Z"/>
+    </g>
+    <g id="snapshot">
+      <rect x="-34" y="-26" width="68" height="52" fill="url(#ivory)"/>
+      <path d="M-30-22H30V21H-30Z" fill="url(#azure)"/>
+      <circle cx="-14" cy="-11" r="6" fill="#fff5bb"/>
+      <path d="M-30 9Q-18-3-5 6Q15-14 30-3V21H-30Z" fill="#70dec3"/>
+      <path d="M-30 6Q-7-1 30 16V21H-30Z" fill="#136e85"/>
+    </g>
+    <g id="signed">
+      <use href="#page"/>
+      <use href="#lines" y="-9"/>
+      <path d="M-20-24H3" stroke="#fc5c5a" stroke-width="6"/>
+      <path stroke="#8da2c2" stroke-width="1.5" d="M-22 27H21"/>
+      <path fill="none" stroke="#2648af" stroke-width="2.3" d="M-21 21C7-6-14 34-13 23S9 8-4 21S5 12 5 19Q5 22 15 16"/>
+    </g>
+    <g id="pen">
+      <path d="M-8 18V-28Q0-36 8-28V18" fill="url(#ink)"/>
+      <path d="M-5-28V11" stroke="#898ac7" stroke-width="2"/>
+      <path d="M-8-21H8V-16H-8ZM-9 12H9V18H-9Z" fill="url(#honey)"/>
+      <path d="M-5 18H5L7 25L0 37L-7 25Z" fill="url(#honey)"/>
+      <path d="M0 25V37" stroke="#372855" stroke-width="1.5"/><circle cy="25" r="2" fill="#372855"/>
+    </g>
+    <g id="pencil">
+      <path d="M-8 22V-26H8V22L0 37Z" fill="url(#honey)"/>
+      <path d="M-8-26H-3V23H-8Z" fill="#ffed9e"/><path d="M4-26H8V23H4Z" fill="#dc6a20"/>
+      <rect x="-8" y="-35" width="16" height="10" rx="3" fill="url(#rose)"/>
+      <path d="M-8-28H8V-22H-8Z" fill="url(#metal)"/>
+      <path d="M-8 22L0 37L8 22Z" fill="#ffe0b9"/><path d="M-3 31L0 37L3 31Z" fill="#38233a"/>
+    </g>
+    <g id="lock-body">
+      <rect x="-24" y="-17" width="48" height="36" rx="7" fill="#98572d"/>
+      <rect x="-24" y="-20" width="48" height="36" rx="7" fill="url(#honey)"/>
+      <path fill="#633050" d="M-2-1A5 5 0 1 1 2-1L4 8H-4Z"/>
+    </g>
+    <path id="shackle" d="M-15 13V0A15 15 0 1 1 15 0V13" fill="none" stroke="url(#metal)" stroke-width="8" stroke-linecap="round"/>
+    <g id="stamp">
+      <path d="M-8 8C-4-5-23-25 0-25S4-5 8 8Z" fill="url(#ink)"/>
+      <path d="M-11 2H11V9H-11Z" fill="url(#honey)"/>
+      <rect x="-24" y="9" width="48" height="13" rx="4" fill="url(#ink)"/>
+      <path d="M-21 22H21" stroke="#ee4552" stroke-width="5"/>
+    </g>
+    <path id="turn" d="M-43 9A44 44 0 0 1 29-33L33-42L40-14L12-18L22-25A34 34 0 0 0-33 8Z" fill="url(#azure)"/>
+    <path id="point" d="M-15-5H1V-15L18 0L1 15V5H-15Z" fill="url(#honey)"/>
+    <path id="shrink" d="M-14-5H1V-14L15 0L1 14V5H-14Z" fill="url(#ink)"/>
+    <!-- Film, animation and sound -->
+    <g id="play">
+      <path d="M-12-16Q-12-22-6-19L19-3Q24 0 19 3L-6 19Q-12 22-12 16Z" fill="#28133c" opacity=".25" transform="translate(1 3)"/>
+      <path d="M-12-16Q-12-22-6-19L19-3Q24 0 19 3L-6 19Q-12 22-12 16Z" fill="url(#ivory)"/>
+    </g>
+    <g id="movie">
+      <rect x="-40" y="-29" width="80" height="58" rx="6" fill="#48278e"/>
+      <rect x="-40" y="-31" width="80" height="57" rx="6" fill="url(#plum)"/>
+      <use href="#play" transform="scale(.85)"/>
+    </g>
+    <g id="strip">
+      <rect x="-47" y="-28" width="94" height="56" rx="4" fill="url(#ink)"/>
+      <path d="M-43-23H44M-43 23H44" stroke="#eeeaff" stroke-width="4" stroke-dasharray="6 4"/>
+      <path fill="url(#plum)" d="M-44-18H-17V18H-44Z"/>
+      <path fill="url(#sunset)" d="M-13-18H13V18H-13Z"/>
+      <path fill="url(#orchid)" d="M17-18H44V18H17Z"/>
+      <circle cx="-31" cy="6" r="8" fill="#fdda66"/>
+      <circle cy="-4" r="8" fill="#ffeaae"/>
+      <circle cx="31" cy="1" r="8" fill="#fff6cb"/>
+    </g>
+    <g id="clap">
+      <rect x="-40" y="-7" width="80" height="14" rx="3" fill="url(#ink)"/>
+      <path d="M-27 7L-17-7H-7L-17 7ZM-3 7L7-7H17L7 7ZM21 7L31-7H39L30 7Z" fill="url(#ivory)"/>
+      <circle cx="-33" r="2.7" fill="#b9b6cc"/>
+    </g>
+    <g id="reel">
+      <circle cy="3" r="34" fill="#522c9a"/>
+      <circle r="34" fill="url(#plum)"/>
+      <path d="M0-19V-18 M18-6L17-6 M11 15L10 15 M-11 15L-10 15 M-18-6L-17-6" stroke="#382555" stroke-width="16" stroke-linecap="round"/>
+      <circle r="6" fill="#f3ebff"/><circle r="3" fill="#362855"/>
+    </g>
+    <g id="snips">
+      <path d="M-14 14L16-33Q22-25-8 19ZM14 14L-16-33Q-22-25 8 19Z" fill="url(#metal)" stroke="#706a92" stroke-width="1"/>
+      <path d="M14 14L-16-33Q-22-25 8 19Z" fill="url(#ivory)"/>
+      <circle r="3" fill="#424466"/>
+      <path d="M-8 14L-4 7M8 14L4 7" stroke="#f53a62" stroke-width="6"/>
+      <g fill="none" stroke="url(#rose)" stroke-width="6">
+        <circle cx="-13" cy="21" r="10"/><circle cx="13" cy="21" r="10"/>
+      </g>
+    </g>
+    <path id="brackets" d="M-47-16V-35H-27M27-35H47V-16M47 16V35H27M-27 35H-47V16" stroke="#35294e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path id="expand" d="M-41 8V29H-20M20-29H41V-8M40-28L23-11M-40 28L-23 11" stroke="#51308b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <g id="frame">
+      <rect x="-39" y="-29" width="78" height="58" rx="6" fill="none" stroke="#9378e5" stroke-dasharray="6 3" stroke-width="3"/>
+    </g>
+    <g id="fast">
+      <path d="M-31-20L-2-2V-20L31 0L-2 20V2L-31 20Z" fill="#8e4229" transform="translate(0 3)"/>
+      <path d="M-31-20L-2-2V-20L31 0L-2 20V2L-31 20Z" fill="url(#honey)"/>
+    </g>
+    <g id="dial">
+      <path d="M-42 25A43 43 0 1 1 42 25L26 18A26 26 0 1 0-26 18Z" fill="url(#plum)"/>
+      <path d="M17-25L27-37Q49-18 42 25L26 18Q31-10 17-25" fill="url(#orchid)"/>
+      <path d="M-34 8H-41M-31-7L-38-10M-22-21L-27-27M-8-27L-9-34M8-27L9-34M24-17L29-22M33 0L39-2" stroke="white" stroke-width="3"/>
+    </g>
+    <path id="needle" d="M-4-5L32-23L5 5A8 8 0 1 1-4-5Z" fill="url(#ink)"/>
+    <g id="note">
+      <path d="M-13 17V-18L22-27V9" fill="none" stroke="#096d75" stroke-width="7"/>
+      <path d="M-16 17V-23L24-32V8H17V-17L-9-11V17Z" fill="url(#aqua)"/>
+      <g fill="url(#aqua)" transform="rotate(-16)">
+        <ellipse cx="-25" cy="13" rx="13" ry="10"/><ellipse cx="9" cy="14" rx="13" ry="10"/>
+      </g>
+    </g>
+    <g id="speaker">
+      <rect x="-24" y="-13" width="26" height="28" rx="6" fill="url(#ink)"/>
+      <path d="M-10-12L19-29V29L-10 13Z" fill="url(#aqua)"/>
+      <ellipse cx="18" rx="8" ry="29" fill="#0c7587"/><ellipse cx="18" rx="5" ry="23" fill="url(#ink)"/>
+    </g>
+    <g id="sound">
+      <path d="M-11-14Q-1 0-11 14M-1-23Q15 0-1 23M9-32Q31 0 9 32" fill="none" stroke="url(#aqua)" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <path id="mute" d="M-27 28L27-28" stroke="url(#rose)" stroke-width="9" stroke-linecap="round"/>
+    <g id="disc">
+      <circle r="37" fill="url(#ink)"/>
+      <g fill="none" stroke="#9184b7" opacity=".55">
+        <circle r="32"/><circle r="28"/><circle r="24"/><circle r="20"/>
+      </g>
+      <path d="M0 0L-30-20L-19-31ZM0 0L30 20L19 31Z" fill="url(#shade)"/>
+      <circle r="16" fill="url(#honey)"/><circle r="4" fill="#302e4b"/>
+    </g>
+    <g id="sleeve">
+      <path d="M-33-34H33V34H-33Z" fill="url(#aqua)"/>
+      <path d="M-33-34L33 34H-33Z" fill="#155d92" opacity=".4"/>
+      <path d="M-19 18V-4M-10 18V-22M-1 18V-11M8 18V-18M17 18V1" stroke="white" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <path id="wave" d="M-42-4V4M-35-12V12M-28-23V23M-21-15V15M-14-7V7M-7-19V19M0-31V31M7-21V21M14-10V10M21-16V16M28-23V23M35-11V11M42-4V4" stroke="url(#aqua)" stroke-width="5" stroke-linecap="round"/>
+    <path id="beat" d="M-17-3V3M-10-15V15M-3-25V25M4-17V17M11-9V9M18-4V4" stroke="url(#plum)" stroke-width="5" stroke-linecap="round"/>
+    <g id="tape">
+      <rect x="-44" y="-28" width="88" height="59" rx="6" fill="#136585"/>
+      <rect x="-44" y="-31" width="88" height="58" rx="6" fill="url(#aqua)"/>
+      <rect x="-38" y="-25" width="76" height="39" rx="4" fill="url(#ivory)"/>
+      <path d="M-38-15H38" stroke="#ff865d" stroke-width="5"/>
+      <rect x="-29" y="-8" width="58" height="17" rx="9" fill="url(#ink)"/>
+      <path d="M-20 0H-19M19 0H20" stroke="white" stroke-linecap="round" stroke-width="10"/>
+      <path d="M-24 27L-20 18H20L24 27Z" fill="#155674"/>
+    </g>
+    <g id="pink-frame">
+      <rect x="-34" y="-29" width="68" height="58" rx="7" fill="#b82872"/>
+      <rect x="-34" y="-32" width="68" height="58" rx="7" fill="url(#orchid)"/>
+      <rect x="-29" y="-27" width="58" height="48" rx="4" stroke="#ffccdd" fill="none" stroke-width="2"/>
+    </g>
+    <path id="heart" d="M0 23C-6 16-29 5-24-12Q-19-28 0-15Q19-28 24-12C29 5 6 16 0 23Z" fill="url(#rose)" stroke="#fff9f5" stroke-width="3"/>
+    <path id="star" d="M0-27L8-10L27-7L13 6L16 25L0 16L-16 25L-13 6L-27-7L-8-10Z" fill="url(#honey)" stroke="#fffbd7" stroke-width="3" stroke-linejoin="round"/>
+    <g id="bloom">
+      <path d="M0 0V-18M0 0L16-9M0 0L16 9M0 0V18M0 0L-16 9M0 0L-16-9" stroke="url(#orchid)" stroke-linecap="round" stroke-width="20"/>
+      <circle r="12" fill="url(#honey)"/>
+    </g>
+    <!-- Documents and utilities -->
+    <g id="word">
+      <use href="#page"/>
+      <path d="M-21-21H6M-21-12H19M-21-3H19M-21 6H19M-21 15H19M-21 24H11" stroke="#709fe6" stroke-width="4"/>
+      <rect x="-35" y="-14" width="38" height="38" rx="4" fill="url(#azure)"/>
+      <path d="M-29-5L-23 15L-16-3L-9 15L-4-5" stroke="white" stroke-linejoin="round" stroke-width="4" fill="none"/>
+    </g>
+    <g id="table">
+      <rect x="-33" y="-34" width="66" height="68" rx="4" fill="url(#leaf)"/>
+      <path d="M-28-18H28V28H-28Z" fill="url(#ivory)"/>
+      <path d="M-10-18V28M10-18V28M-28-6H28M-28 5H28M-28 16H28" stroke="#63c69b" stroke-width="2"/>
+      <rect x="-42" y="-10" width="35" height="36" rx="4" fill="#05865d"/>
+      <path d="M-33-2L-16 18M-33 18L-16-2" stroke="white" stroke-width="5"/>
+    </g>
+    <g id="slide">
+      <rect x="-44" y="-32" width="88" height="65" rx="4" fill="url(#ivory)"/>
+      <path d="M-44-28H44" stroke="#f9753c" stroke-width="10"/>
+      <path d="M-9 2V-16A20 20 0 1 0 11 4H-9Z" fill="url(#rose)"/>
+      <path d="M-6 1V-19A20 20 0 0 1 14 1Z" fill="url(#honey)"/>
+      <path d="M19-8H37M19 1H37M19 10H30" stroke="#969bb9" stroke-width="3"/>
+    </g>
+    <g id="scanner">
+      <rect x="-43" y="-14" width="86" height="30" rx="7" fill="url(#ink)"/>
+      <rect x="-43" y="-17" width="86" height="21" rx="5" fill="url(#azure)"/>
+      <path d="M-31-8H31" stroke="#20345d" stroke-width="5"/>
+      <circle cx="34" cy="10" r="3" fill="#7dffac"/>
+    </g>
+    <path id="laser" d="M-39 0H39" stroke="#25e8d0" stroke-width="4" stroke-linecap="round"/>
+    <g id="folder">
+      <path d="M-46 28V-31Q-46-36-41-36H-15L-5-26H40Q45-26 45-20V28Z" fill="url(#honey)"/>
+      <path d="M-40-17H40V28H-40Z" fill="url(#ivory)"/>
+    </g>
+    <path id="flap" d="M-41 24Q-46 24-46 19L-49-19Q-49-24-44-24H44Q49-24 49-19L46 19Q46 24 41 24Z" fill="url(#honey)"/>
+    <g id="zipper">
+      <path d="M0-34V32" stroke="#7f5040" stroke-width="11"/>
+      <path d="M-2-34V32M2-31V32" stroke="#fff0ae" stroke-width="5" stroke-dasharray="3 3"/>
+      <rect x="-9" y="-9" width="18" height="25" rx="5" fill="url(#ink)"/>
+      <rect x="-5" y="4" width="10" height="8" rx="2" fill="#ffcb64"/>
+    </g>
+    <g id="box">
+      <path d="M-37-14L0 1V38L-37 23Z" fill="#d37b32"/>
+      <path d="M37-14L0 1V38L37 23Z" fill="url(#honey)"/>
+      <path d="M-37-14L0-29L37-14L0 1Z" fill="#ffdb8d"/>
+      <path d="M-22-20L15-5V10L24 6V-9L-12-24Z" fill="#fff4cc"/>
+    </g>
+    <g id="label">
+      <path d="M-44 0L-28-18H39Q44-18 44-13V13Q44 18 39 18H-28Z" fill="url(#honey)"/>
+      <circle cx="-28" r="5" fill="#9a572f"/>
+      <path d="M-12-4H28M-12 5H11" stroke="#fff" stroke-width="4"/>
+    </g>
+    <g id="qr-code">
+      <rect x="-35" y="-35" width="70" height="70" rx="5" fill="url(#ivory)" stroke="#dadbe3"/>
+      <g fill="none" stroke="#282641" stroke-width="4">
+        <path d="M-26-26H-10V-10H-26ZM10-26H26V-10H10ZM-26 10H-10V26H-26Z"/>
+        <path d="M-21-18H-15M15-18H21M-21 18H-15M-3-28V-19H3V-12H-3V1H9V9H17V3H27M-28-2H-15M-10-6V4M-2 8V18H8V26H-3M16 16V27H26V20H22M24 9H29M5-4H15"/>
+      </g>
+    </g>
+    <g id="plus">
+      <circle r="19" fill="url(#honey)"/>
+      <path d="M-10 0H10M0-10V10" stroke="#432c3a" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <g id="lens">
+      <path d="M17 17L39 39" stroke="url(#ink)" stroke-width="12" stroke-linecap="round"/>
+      <circle r="24" fill="#b5e7ff" fill-opacity=".68" stroke="url(#azure)" stroke-width="7"/>
+      <path d="M-16-2Q-14-14-2-16" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"/>
+    </g>
+  </defs>
+</svg>

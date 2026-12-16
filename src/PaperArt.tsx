@@ -1,5 +1,6 @@
 import { memo, type CSSProperties } from "react";
-import { groups } from "./directory";
+import { scenes } from "./paper-scenes";
+import parts from "./paper-parts.svg";
 import type { catalog } from "./tools";
 
 const motions: Record<string, string> = {
@@ -17,57 +18,7 @@ const motions: Record<string, string> = {
   obscure: "blur",
   editor: "color",
   strip: "lift",
-  merge: "join",
-  split: "split",
-  pdfCompress: "fold",
-  pdf: "stack",
-  render: "spread",
-  sign: "write",
-  pdfEdit: "write",
-  organise: "exchange",
-  protect: "lock",
-  unlock: "lift",
-  pdfRotate: "turn",
-  pdfMark: "stamp",
-  vConvert: "exchange",
-  vCompress: "fold",
-  trim: "snip",
-  vCrop: "frame",
-  vResize: "grow",
-  vMerge: "join",
-  vRotate: "turn",
-  vAudio: "pulse",
-  vFrames: "spread",
-  vSpeed: "fast",
-  vMute: "mute",
-  aConvert: "exchange",
-  aCompress: "fold",
-  aTrim: "snip",
-  aMerge: "join",
-  aVolume: "pulse",
-  aSpeed: "fast",
-  gif: "stack",
-  gCompress: "fold",
-  gResize: "grow",
-  gCrop: "frame",
-  gVideo: "fast",
-  gFrames: "spread",
-  wordPDF: "exchange",
-  pdfWord: "lift",
-  excelPDF: "stack",
-  pdfExcel: "spread",
-  slidesPDF: "stack",
-  scan: "read",
-  zip: "fold",
-  unzip: "split",
-  archive: "exchange",
-  rename: "write",
-  qr: "stamp",
-  qrRead: "read",
-  inspect: "grow",
 };
-const families = Object.entries(groups);
-const hues = [211, 355, 267, 184, 322, 222, 35];
 function Landscape() {
   return (
     <svg viewBox="0 0 100 78" preserveAspectRatio="none">
@@ -97,8 +48,25 @@ export const PaperArt = memo(function PaperArt({
   tool: (typeof catalog)[number];
 }) {
   const { id, Icon } = tool;
-  const family = families.findIndex(([, ids]) => ids.includes(id));
-  const photo = family === 0 && id !== "text";
+  const scene = scenes[id];
+  if (scene)
+    return (
+      <div className="art paper-scene" aria-hidden="true" data-motion={id}>
+        <svg viewBox="-60 -48 120 96" focusable="false">
+          {scene.map(({ shape, placement, motion }, i) => (
+            <g key={i} transform={placement}>
+              <use
+                href={parts + "#" + shape}
+                style={
+                  motion ? ({ "--move": motion } as CSSProperties) : undefined
+                }
+              />
+            </g>
+          ))}
+        </svg>
+      </div>
+    );
+  const photo = id !== "text";
   const custom = [
     "convert",
     "compress",
@@ -116,12 +84,12 @@ export const PaperArt = memo(function PaperArt({
         combine: 22,
         obscure: 258,
       } as Record<string, number>
-    )[id] ?? hues[family];
-  const label = ["OCR", "PDF", "MP4", "AUDIO", "GIF", "DOC", "ZIP"][family];
+    )[id] ?? 211;
+
   return (
     <div
       aria-hidden="true"
-      className={"art family-" + family}
+      className="art family-0"
       data-motion={motions[id]}
       style={{ "--ink": hue } as CSSProperties}
     >
@@ -132,11 +100,7 @@ export const PaperArt = memo(function PaperArt({
             <Landscape />
           ) : (
             <>
-              <b>
-                {family === 6 && !["zip", "unzip", "archive"].includes(id)
-                  ? "FILE"
-                  : label}
-              </b>
+              <b>OCR</b>
               <i />
             </>
           )}

@@ -20,26 +20,30 @@ for (const [width, height] of [
             .click();
         const id = home ? "trim" : "compress";
         await page.locator('[data-tool="' + id + '"]').click();
-        const editor = page.getByRole("region", { name: "Workflow" });
+        const editor = page.getByRole("region", { name: "File editor" });
         await expect(editor.getByRole("heading")).toHaveText(
           home ? "Trim video" : "Compress image",
         );
-        await expect(editor.locator(".step p")).toHaveCount(1);
+        await expect(
+          editor.getByRole("button", { name: "Add files" }),
+        ).toBeVisible();
         if (home)
           await page.locator("input[type=file]").setInputFiles({
             name: "Garden.mp4",
             mimeType: "video/mp4",
             buffer: Buffer.from("clip"),
           });
-        await expect(editor.locator(".fields input").first()).toBeInViewport({
-          ratio: 0.99,
-          timeout: 1000,
-        });
+        await expect(editor.locator(".fields input").first()).toBeVisible();
         await page.screenshot({
           path: test.info().outputPath(id + width + ".png"),
         });
         const run = editor.getByRole("button", { name: "Run tool" });
         await expect(run).toBeInViewport({ ratio: 0.99, timeout: 1000 });
+        if (!home) {
+          await expect(run).toBeDisabled();
+          await editor.getByLabel("Remove Garden.mp4").click();
+          await expect(editor.getByRole("alert")).toHaveCount(0);
+        }
         await run.click({ trial: true, timeout: 1500 });
         await expect(editor.getByLabel("Add step")).toBeInViewport({
           ratio: 0.99,

@@ -1,246 +1,503 @@
-/* Inline tool preferences share the composer's width. Only the steps scroll. */
-:is(.home-controls, .all-tools-view) > .tool-settings {
-  width: min(100%, 1000px);
-  max-height: clamp(300px, 46dvh, 540px);
+main[data-studio] {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 0 clamp(10px, 3vh, 32px);
+  display: flex;
+  flex-direction: column;
+}
+main[data-studio] :is(.all-tools-view, .home-tools),
+main[data-studio] .home-overlay::before {
+  display: none;
+}
+main[data-studio] > :is(.home-overlay, .app-header) {
+  position: relative;
+  flex: none;
+  background: none;
+  padding: clamp(10px, 2vh, 20px) 3%;
+}
+.studio-shell {
+  width: min(94%, 1500px);
   margin: 0 auto;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 24px;
-  background: linear-gradient(130deg, #fffffffa, #fbfafff5);
-  container-type: inline-size;
-  box-shadow:
-    0 12px 34px #3847741a,
-    inset 0 1px white;
+  background: #ffffffef;
+  border-radius: 26px;
+  box-shadow: 0 16px 54px #20235217;
+  --gutter: clamp(14px, 2.1vw, 34px);
+  --line: #e6e7ee;
 }
-.all-tools-view > .tool-settings {
-  width: min(94%, 1000px);
-  margin-block: 6px 12px;
-  flex: 0 1 auto;
+.studio-shell > article {
+  overflow: auto;
+  padding: var(--gutter);
 }
-.tool-settings fieldset {
-  display: contents;
+.studio-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+  min-width: 0;
 }
-.tool-settings article {
+.studio-body.with-steps {
+  grid-template-columns: minmax(0, 1fr) clamp(285px, 26%, 360px);
+}
+.studio-main,
+.step-map {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
-  flex: 0 1 auto;
-  padding: 16px 24px;
+  overflow: hidden;
 }
-.tool-settings article > .top {
-  justify-content: flex-start;
-  gap: 12px;
-  margin: 0;
+.studio-top,
+.studio-actions,
+.source-row,
+.source-row > div,
+.source-row > div > span,
+.edit-step,
+.choose-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
-.tool-settings h2 {
-  font-size: clamp(1.15rem, 3cqw, 1.45rem);
-  line-height: 1.15;
+.studio-top,
+.studio-actions,
+.source-row {
+  padding: 14px var(--gutter);
+  flex: none;
 }
-.tool-settings .workflow-close {
-  margin-left: auto;
-  width: 36px;
-  height: 36px;
+.studio-top,
+.source-row {
+  border-bottom: 1px solid var(--line);
 }
-.tool-settings .bookmark-art {
-  width: 56px;
+.studio-top h2 {
+  margin: 0 auto 0 0;
+  letter-spacing: -0.034em;
+  font-size: 1.55rem;
+  line-height: 1.1;
+  outline: none;
+}
+.studio-top .bookmark-art {
+  width: 58px;
   height: 46px;
+  flex: none;
 }
-.tool-settings .bookmark-art .art {
+.studio-top .bookmark-art .art {
   max-height: none;
 }
-.tool-settings .sequence {
+.studio-close {
+  background: #f0f1f6;
+  flex: none;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+}
+.source-row {
+  padding-block: 8px;
+  font-size: 0.875rem;
+  justify-content: space-between;
+}
+.source-row > div {
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: #d7c052 transparent;
-  margin-inline: -8px;
-  padding-inline: 8px;
 }
-.tool-settings .step:only-child {
-  border: 0;
-}
-.tool-settings .step p,
-.tool-settings .caption {
-  margin: 6px 0 14px;
-  font-size: 0.9rem;
-  line-height: 1.45;
-}
-.tool-settings .step .fields {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.tool-settings .fields:empty {
-  display: none;
-}
-.tool-settings .fields label:only-child {
-  max-width: 520px;
-}
-.tool-settings .fields label {
-  min-width: 0;
-  color: #383e52;
-  display: flex;
-  flex-direction: column;
-  justify-content: end;
-}
-.tool-settings .fields :is(input:not([type="checkbox"]), select) {
-  color: #141622;
-  background-color: #f4f5fa;
-  border-color: #e2e4ef;
-  padding: 10px 12px;
-  min-height: 42px;
-}
-.tool-settings .fields :is(input, select):focus {
-  outline: 2px solid #d7ad08;
-  outline-offset: 1px;
-  background-color: white;
-}
-.tool-settings .actions {
+.source-row > div > span {
+  border-radius: 10px;
+  background: #f2f4f9;
   flex: none;
-  justify-content: flex-end;
-  gap: 10px;
-  margin: 0;
-  padding-top: 13px;
+  padding-left: 10px;
+  gap: 6px;
 }
-.tool-settings .actions :is(button, select) {
-  font-size: 0.91rem;
-  border-radius: 24px;
-  min-height: 40px;
-  padding: 9px 16px;
+.source-row > div > span > span {
+  max-width: min(36vw, 245px);
+  text-overflow: ellipsis;
+  overflow: hidden;
   white-space: nowrap;
 }
-.tool-settings .actions button:first-child {
-  margin-right: auto;
-  padding-inline: 6px;
+.source-row > button,
+.studio-actions button {
+  flex: none;
+  font-weight: 600;
 }
-.tool-settings .actions select {
-  width: 130px;
+.studio-scroll,
+.step-map ol {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: #dec83b transparent;
+}
+.studio-scroll {
+  container-type: inline-size;
+  padding: var(--gutter);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.studio-scroll > * {
+  flex: none;
+}
+.studio-main > :is([role="alert"], [role="status"]) {
+  padding: 10px var(--gutter);
+  background: #fff6c6;
+  margin: 0;
+  max-height: 18vh;
+  overflow: auto;
+}
+.studio-main [role="alert"] {
+  color: #902833;
+}
+.studio-drop {
+  width: 100%;
+  min-height: clamp(116px, 32dvh, 320px);
+  background: #f5f7fe;
+  border: 1.5px dashed #bcc5dd;
+  flex-direction: column;
+  font-size: 0.93rem;
+  color: #505875;
+  gap: 6px;
+}
+.studio-drop svg {
+  background: #ffef7b;
+  color: #1f1f26;
+  box-sizing: content-box;
+  padding: 12px;
+  border-radius: 16px;
+}
+.studio-drop strong {
+  font-size: 1.2rem;
+  color: #12141c;
+}
+.basic-fields {
+  width: 100%;
+  max-width: 800px;
+  margin-inline: auto;
+}
+.studio-scroll .fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 14px;
+}
+.studio-scroll .fields:empty {
+  display: none;
+}
+.studio-shell :is(button):focus-visible {
+  outline: 2px solid #6551bc;
+  outline-offset: 1px;
+}
+.studio-scroll p,
+.studio-scroll .visual-preview {
+  font-size: 0.925rem;
+  line-height: 1.5;
+  color: #525971;
+}
+.studio-scroll .edit-content {
+  padding: 0;
+  overflow: visible;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 28%);
+  gap: var(--gutter);
+  align-items: start;
+}
+.studio-scroll .visual-preview > strong {
+  display: none;
+}
+.studio-scroll .preview-pad,
+.studio-scroll .playback {
+  margin: 0;
+  background: #f0f2fa;
+  padding: 16px;
+}
+.studio-scroll .preview-pad {
+  display: grid;
+  place-items: center;
+  min-height: min(38dvh, 360px);
+  background:
+    radial-gradient(#d8ddeb 0.8px, transparent 1px) 0 0/16px 16px,
+    #f3f5fb;
+}
+.studio-scroll :is(.visual-surface img, .visual-surface video) {
+  max-height: clamp(180px, 100dvh - 420px, 700px);
+}
+.studio-scroll .playback video {
+  max-height: clamp(145px, 100dvh - 515px, 560px);
+}
+/* Keep the playback and trim controls visible together on short laptops. */
+@media (min-width: 801px) {
+  .studio-scroll:has([data-tool-kind="trim"]) {
+    padding-block: 12px;
+  }
+  .studio-scroll [data-tool-kind="trim"] .playback {
+    padding-block: 10px;
+  }
+  .studio-scroll [data-tool-kind="trim"] .media-player:not(:fullscreen) video {
+    max-height: clamp(128px, 100dvh - 565px, 560px);
+  }
+}
+.studio-actions {
+  border-top: 1px solid var(--line);
+  justify-content: flex-end;
+  font-size: 0.94rem;
+}
+.studio-actions .primary,
+.studio-actions .add-next {
+  margin: 0;
+  min-height: 44px;
+  font-weight: 650;
+  border-radius: 26px;
+  text-align: center;
+}
+.studio-actions .primary {
+  padding-inline: 24px;
+}
+.studio-actions .add-next {
+  margin-left: auto;
+  max-width: 154px;
+  background: white;
   cursor: pointer;
 }
-.tool-settings .actions .primary {
-  padding-inline: 22px;
-  box-shadow: 0 3px 8px #c9a90024;
+.step-map {
+  background: #f7f8fc;
+  border-left: 1px solid var(--line);
 }
-.tools-page:has(.tool-settings) .all-tools-scroll-frame {
-  padding-bottom: 0;
+.step-map h3 {
+  margin: 0;
+  padding: 24px 20px 12px;
+  font-size: 1.2rem;
+  letter-spacing: -0.025em;
 }
-.tools-page:has(.tool-settings) .all-tools-view {
-  overflow-y: auto;
+.step-map ol {
+  padding: 6px 16px 20px;
+  list-style: none;
+  margin: 0;
 }
-.tools-page:has(.tool-settings) .all-tools-header {
+.step-map .step {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  padding: 0;
+  margin: 0;
+  border: 1px solid #dde1ed;
+  background: white;
+  border-radius: 14px;
+  animation: none;
+}
+.step-map .step + .step {
+  margin-top: 24px;
+}
+.step-map .step + .step::before {
+  content: "";
+  height: 24px;
+  position: absolute;
+  bottom: 100%;
+  left: 27px;
+  border-left: 1.5px solid #979fb9;
+}
+.step-map .step + .step::after {
+  content: "";
+  position: absolute;
+  left: 24px;
+  top: -12px;
+  width: 6px;
+  height: 6px;
+  border: solid #979fb9;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.step-map .step:has([aria-current]) {
+  border-color: #e0c232;
+  background: #fffbe1;
+}
+.choose-step {
+  text-align: left;
+  justify-content: start;
+  min-height: 58px;
+  font-size: 0.95rem;
+  letter-spacing: -0.012em;
+  font-weight: 650;
+  padding: 10px;
+}
+.choose-step .badge {
   flex: none;
 }
-.tools-page:has(.tool-settings) footer {
-  position: static;
-  transform: none;
-  margin: 8px auto 0;
-  flex: none;
-  width: min(1000px, calc(100% - 470px));
+.edit-step {
+  padding: 0 8px 6px;
+  justify-content: end;
+  gap: 2px;
 }
-.tools-page:has(.tool-settings) footer .dock {
-  padding: 10px 14px;
+.edit-step button {
+  min-width: 34px;
 }
-@media (max-width: 950px) {
-  .tools-page:has(.tool-settings) footer {
-    width: 94%;
-    margin-bottom: 64px;
+.step-map .studio-actions {
+  display: grid;
+  padding: 14px 16px;
+  grid-template-columns: 1fr;
+}
+.step-map .studio-actions > * {
+  max-width: none;
+  width: 100%;
+}
+@container (max-width:775px) {
+  .studio-scroll .edit-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .studio-scroll .preview-pad {
+    min-height: 0;
+  }
+  .studio-scroll .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 680px), (max-height: 700px) {
-  .tools-page:has(.tool-settings) .catalog-heading,
-  .tools-page:has(.tool-settings) .catalog-filters,
-  .home-overlay:has(.tool-settings) :is(h1, .home-description, .home-filters),
-  .home-controls:has(.tool-settings) .home-shortcuts {
+@media (max-width: 800px) {
+  .studio-body.with-steps {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .step-map {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .step-map h3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .step-map ol {
+    display: flex;
+    flex: auto;
+    padding: 8px 12px;
+    scroll-snap-type: x proximity;
+  }
+  .step-map .step {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    scroll-snap-align: start;
+  }
+  .step-map .step + .step {
+    margin: 0 0 0 18px;
+  }
+  .step-map .step + .step::before {
+    bottom: 50%;
+    left: -19px;
+    width: 18px;
+    height: 0;
+    border: 0;
+    border-bottom: 1px solid #979fb9;
+  }
+  .step-map .step + .step::after {
+    top: calc(50% - 3px);
+    left: -14px;
+    transform: rotate(-45deg);
+  }
+  .choose-step {
+    min-height: 40px;
+    font-size: 0.85rem;
+    padding: 7px;
+    gap: 5px;
+    max-width: 168px;
+  }
+  .choose-step .badge {
     display: none;
   }
-  .home-overlay:has(.tool-settings) {
-    max-height: calc(100dvh - 64px);
+  .edit-step {
+    padding: 0 4px;
+    gap: 0;
   }
-  .home-controls:has(.tool-settings) {
-    margin-top: 12px;
+  .edit-step button {
+    min-width: 30px;
+    padding: 7px;
   }
-  .tools-page:has(.tool-settings) .all-tools-header {
-    padding-block: 8px;
+  .edit-step button:not(:last-child) svg {
+    transform: rotate(-90deg);
   }
-}
-@container (max-width:600px) {
-  .tool-settings article {
-    padding: 12px 16px;
+  .step-map .studio-actions {
+    grid-template-columns: 1fr 1.3fr;
+    padding: 8px 12px;
   }
-  .tool-settings .bookmark-art {
-    width: 42px;
-    height: 40px;
-  }
-  .tool-settings .actions {
-    gap: 6px;
-  }
-  .tool-settings .actions button:first-child {
-    width: 40px;
+  .studio-top button[title] {
     font-size: 0;
     gap: 0;
-    background: #eff0f6;
-  }
-  .tool-settings .actions select {
-    width: 108px;
-    padding-inline: 9px;
-  }
-  .tool-settings .actions .primary {
-    padding-inline: 12px;
-  }
-  .tool-settings .step .fields {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
-  }
-}
-.tool-settings .sequence {
-  min-height: 0;
-}
-.tool-settings article > .top,
-.tool-settings .caption {
-  flex: none;
-}
-@container (max-width:370px) {
-  .tool-settings .fields :is(input:not([type="checkbox"]), select) {
-    padding-inline: 6px;
-    font-size: 0.88rem;
-  }
-  .tool-settings .fields label {
-    font-size: 0.82rem;
-  }
-  .tool-settings .actions {
-    flex-wrap: nowrap;
-  }
-  .tool-settings .actions button:first-child {
     flex: none;
   }
-  .tool-settings .actions .primary {
-    padding-inline: 9px;
-    font-size: 0.83rem;
+  .studio-top h2 {
+    font-size: 1.14rem;
+  }
+  .studio-top .bookmark-art {
+    width: 40px;
+    height: 34px;
+  }
+  .studio-top,
+  .studio-actions,
+  .source-row {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .studio-actions button {
+    font-size: 0.85rem;
+    min-width: 0;
+  }
+  .studio-actions .primary {
+    padding-inline: 12px;
+  }
+  .studio-actions button[title] {
+    font-size: 0;
+    gap: 0;
+    min-height: 40px;
+  }
+  .studio-actions button[title] svg,
+  .studio-top button[title] svg {
+    width: 20px;
+    height: 20px;
+  }
+  .studio-shell {
+    border-radius: 18px;
+    width: 96%;
+  }
+  .studio-scroll {
+    gap: 12px;
+  }
+  .studio-drop {
+    min-height: 116px;
+  }
+  .studio-scroll .playback,
+  .studio-scroll .preview-pad {
+    padding: 8px;
   }
 }
-@media (max-height: 650px) and (max-width: 680px) {
-  .tools-page:has(.tool-settings) .all-tools-header {
+@media (max-height: 510px) {
+  main[data-studio] > :is(.home-overlay, .app-header) {
     display: none;
   }
-}
-@media (max-height: 820px) {
-  .home-controls:has(.tool-settings) .home-shortcuts {
+  .studio-shell {
+    margin-top: 8px;
+  }
+  .studio-top .bookmark-art {
     display: none;
   }
-}
-
-@media (max-height: 700px) {
-  .tool-settings .step:only-child {
-    display: flex;
-    flex-direction: column;
-  }
-  .tool-settings .step:only-child .fields:not(:empty) {
-    order: -1;
-    margin: 8px 0;
+  .source-row,
+  .studio-top,
+  .studio-actions {
+    padding-block: 4px;
   }
 }
-@container (max-width: 370px) {
-  .tool-settings .actions select {
-    font-size: 0.84rem;
-    padding-inline: 5px;
+@media (min-width: 801px) {
+  .studio-shell:has(
+    .studio-body:not(.with-steps) :is(.basic-fields, .seek-audio)
+  ) {
+    flex: 0 1 auto;
+    max-height: 100%;
+    width: min(94%, 1100px);
+    margin-block: auto;
+  }
+  .studio-shell:has(.studio-body:not(.with-steps) .basic-fields) {
+    width: min(94%, 880px);
   }
 }

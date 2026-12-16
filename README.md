@@ -18,6 +18,24 @@ The assistant keeps a conversation for the open workflow. Try **Move step 2 befo
 
 Quick commands work locally without an account. Compatible Chrome installations can use the on-device model. The editor checks file types and suggests compatible alternatives. File extensions and reported types are hints. Invalid content, codecs and some incompatible settings are detected only during processing.
 
+## Controls and motion
+
+Home scrolls automatically. Turn off **Settings → Moving tool grid** to keep it still. Reduced motion takes precedence. Preferences persist in this browser.
+
+Choose **Settings → Open All tools by default** to start in the directory. Omniverto offers this once after you open All tools on three separate page visits within seven days. Only this browser stores the visit times, which are cleared when the prompt appears or you set a preference.
+
+Use **Add step** or **Add a tool** to search by tool or category. In a menu, use the arrow keys to move, Enter to choose and Escape to dismiss. The app bundles Inter locally.
+
+## Edit files
+
+Pick a tool on Home or All tools. Add files directly in the editor, drop them on the page or paste them. Closing the editor returns to the directory with your filters intact.
+
+- Drag the crop corners to resize or move the selection from inside. Choose a preset ratio or enter your own. Click or drag to place a watermark or signature. Use the fields for exact measurements.
+- Drag the yellow handles over the waveform or video frames, then choose **Play selection** to check the cut. Playback depends on browser codec support and trimming controls require a known duration. Waveforms are available for decodable audio up to 15 MB.
+- Choose **Add step** to combine tools. Use **Your steps** on the right (along the bottom on phones) to select, move or remove a step. Editing a later step processes earlier steps locally. Select **Run all steps** to export.
+
+During an assistant run, untouched visual settings can pause processing for review. Choose **Continue** to accept or **Stop** to return without exporting. A batch shares one set of settings. A saved custom file order requires the same number of inputs.
+
 ## Optional cloud planning
 
 Cloud planning is off by default. To enable it for a web deployment, set `APP_ORIGIN` in `worker/wrangler.jsonc` to the exact web origin. Deploy the separate Worker with `npx wrangler deploy --config worker/wrangler.jsonc` from an authorized Cloudflare account. Set `VITE_PLANNER_URL` to the HTTPS Worker URL and rebuild the web app. Keep credentials out of Vite variables.

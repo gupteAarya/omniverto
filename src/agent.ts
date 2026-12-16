@@ -41,6 +41,20 @@ export function parse(
     const subject = q.split(/\b(?:into|to|as)\b/)[0];
     kind = subject.match(/\b(video|audio|gif|pdf|image)s?\b/)?.[1] ?? kind;
   }
+  if (
+    /^(?:trim|cut|crop)(?: (?:the|this|my))?(?: (?:clip|video|audio|image|photo|gif|it))?$/.test(
+      q,
+    )
+  )
+    return [step(variant(q.startsWith("crop") ? "crop" : "trim", kind))];
+  if (
+    /^(?:add )?(?:a )?(?:watermark|stamp)(?: (?:this|image|pdf|photo))?$/.test(
+      q,
+    )
+  )
+    return [step(kind === "pdf" ? "pdfMark" : "watermark")];
+  if (kind === "audio" && /\bvolume\b/.test(q))
+    return [step("aVolume", { volume: q.match(/(\d+)\s*%/)?.[1] ?? "100" })];
   const mark = query.match(
     /(?:watermark|stamp)(?: (?:saying|with|it|text|of))*\s+["“']([^"”']+)["”']/i,
   );
@@ -55,7 +69,7 @@ export function parse(
       step("vAudio", { format: q.match(/\b(mp3|wav|m4a)\b/)?.[1] ?? "mp3" }),
     ];
   if (/\b(?:speed|playback|faster|slower)\b/.test(q)) {
-    const rate = q.match(/\b(0\.5|1\.5|2)\s*x?\b/)?.[1];
+    const rate = q.match(/\b(0\.5|0\.75|1\.25|1\.5|1|2)\s*[x×]?\b/)?.[1];
     if (rate) return [step(kind === "audio" ? "aSpeed" : "vSpeed", { rate })];
   }
 
@@ -255,7 +269,7 @@ export async function plan(
           const partial = completeSteps(reply);
           if (partial.length > emitted) {
             emitted = partial.length;
-            report("Building your workflow…", partial);
+            report("Preparing your steps…", partial);
           }
         }
       } else reply = await session.prompt(instruction, { signal });

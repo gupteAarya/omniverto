@@ -32,7 +32,7 @@ async function fixture(page) {
   };
 }
 async function result(page) {
-  await page.getByRole("button", { name: /Run tool|Run workflow/ }).click();
+  await page.getByRole("button", { name: /Run tool|Run all steps/ }).click();
   await page
     .locator(".output,[role=alert]")
     .first()
@@ -321,10 +321,10 @@ test("streams registered steps before completion", async ({ page }) => {
   await page.getByLabel("File instructions").fill("Rename and zip");
   await page.getByLabel("Plan request").click();
   await expect(page.locator(".workflow summary")).toHaveCount(1);
-  await expect(page.getByText("Run workflow")).toHaveCount(0);
+  await expect(page.getByText("Run all steps")).toHaveCount(0);
   await page.evaluate(() => (window as any).finishPlan());
   await expect(page.locator(".workflow summary")).toHaveCount(2);
-  await expect(page.getByText("Run workflow")).toBeEnabled();
+  await expect(page.getByText("Run all steps")).toBeEnabled();
 });
 import qr from "qrcode";
 import { Document, Paragraph, Packer } from "docx";
@@ -417,8 +417,10 @@ for (const id of newIds)
       await page.getByLabel("Open password").fill("test-reader");
     if (id === "protect" || id === "unlock")
       await page.getByLabel("Owner password").fill("test-owner");
-    if (id === "archive")
-      await page.getByLabel("Output format").selectOption("tar");
+    if (id === "archive") {
+      await page.getByLabel("Output format").click();
+      await page.getByRole("option", { name: "tar", exact: true }).click();
+    }
     const b = await result(page);
     if (id === "qrRead") expect(b.toString()).toBe("test code");
     if (

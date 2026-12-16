@@ -247,9 +247,7 @@ main:has(.agent-stage) .home-overlay {
   padding: 11px 15px;
   font-size: 0.9rem;
 }
-.flow-board .actions select {
-  max-width: 142px;
-}
+
 .flow-board .actions .primary {
   background: var(--accent);
   color: #171717;
@@ -279,9 +277,7 @@ main:has(.agent-stage) .home-overlay {
     font-size: 0.82rem;
     padding: 10px;
   }
-  .flow-board .actions select {
-    max-width: 112px;
-  }
+
   .flow-board .fields {
     grid-template-columns: 1fr;
   }
@@ -489,18 +485,7 @@ main:has(.agent-stage) .home-overlay {
 .flow-board .fields:empty {
   display: none;
 }
-.flow-board .fields label {
-  display: block;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  text-align: left;
-  color: #485366;
-}
-.flow-board .fields :is(input, select) {
-  padding: 9px 12px;
-  background: #f8f9fd;
-  color: #141621;
-}
+
 .flow-board .step p {
   font-size: 0.86rem;
   line-height: 1.4;

@@ -35,7 +35,7 @@ const position: Field = [
   "position",
   "Position",
   "Bottom right",
-  ["Bottom right", "Bottom left", "Center", "Top left", "Top right"],
+  ["Bottom right", "Bottom left", "Center", "Top left", "Top right", "Custom"],
 ];
 const tools: [string, string, typeof Crop, string, Field[], string][] = [
   [
@@ -273,6 +273,39 @@ const summaries: Record<string, string> = {
   vCompress: "Shrink a video to a target size.",
   archive: "Switch between ZIP and TAR archives.",
 };
+export const orderedTools = [
+  "merge",
+  "pdf",
+  "gif",
+  "combine",
+  "aMerge",
+  "vMerge",
+];
+export function inputOrder(value: string, count: number) {
+  const order =
+    value === "Original"
+      ? Array.from({ length: count }, (_, i) => i)
+      : value.split(",").map((n) => Number(n) - 1);
+  if (
+    order.length !== count ||
+    new Set(order).size !== count ||
+    order.some((i) => !Number.isInteger(i) || i < 0 || i >= count)
+  )
+    return null;
+  return order;
+}
+for (const tool of [...tools, ...additions]) {
+  if (orderedTools.includes(tool[0]))
+    tool[4].push(["inputOrder", "File order", "Original"]);
+  if (tool[0] === "pdfMark")
+    tool[4].push(["position", "Position", "Center", position[3]]);
+  if (tool[4].includes(position) || tool[0] === "pdfMark") {
+    tool[4].push(
+      ["leftPct", "Horizontal (%)", "50"],
+      ["topPct", "Vertical (%)", "50"],
+    );
+  }
+}
 export const catalog = [...tools, ...additions].map(
   ([id, label, Icon, color, fields, hint]) => ({
     id,

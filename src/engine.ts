@@ -1,4 +1,4 @@
-import { spec, step, type Step } from "./tools";
+import { inputOrder, spec, step, type Step } from "./tools";
 import { image, read, check, num, canvas, encode } from "./image";
 const base = (s: string) => s.replace(/\.[^.]+$/, "");
 const ext = (s: string) => s.slice(base(s).length);
@@ -128,6 +128,11 @@ async function execute(
     return [file(await (await fetch(url)).blob(), "qr.png")];
   }
   check(files.length, "Add files first.");
+  if (p.inputOrder) {
+    const order = inputOrder(p.inputOrder, files.length);
+    if (!order) throw Error("Choose the file order again for this batch.");
+    files = order.map((i) => files[i]);
+  }
   if (id === "combine") {
     check(files.length >= 2, "Select at least two images.");
     const horizontal = p.layout === "Horizontal",
@@ -177,7 +182,7 @@ async function execute(
     };
     return execute(
       files,
-      step(alias[id], { ...p, position: "Center" }),
+      step(alias[id], { position: "Center", ...p }),
       locked,
       report,
     );
@@ -277,6 +282,7 @@ export async function run(
   files: File[],
   steps: Step[],
   progress: (s: string) => void,
+  beforeStep?: (files: File[], index: number, step: Step) => Promise<Step>,
 ) {
   check(steps.length && steps.length <= 12, "Choose 1–12 steps.");
   let locked = false;
@@ -288,14 +294,22 @@ export async function run(
     const label = i + 1 + " / " + steps.length + " · " + spec(s.id).label;
     progress(label);
     await new Promise((r) => setTimeout(r, 10));
+    const operation = beforeStep ? await beforeStep(files, i, s) : s;
     let name = "";
     try {
       files = unique(
-        await execute(files, step(s.id, s.p), locked, (index, file) => {
-          name = file.name;
-          if (files.length > 1)
-            progress(label + " · File " + (index + 1) + " of " + files.length);
-        }),
+        await execute(
+          files,
+          step(operation.id, operation.p),
+          locked,
+          (index, file) => {
+            name = file.name;
+            if (files.length > 1)
+              progress(
+                label + " · File " + (index + 1) + " of " + files.length,
+              );
+          },
+        ),
       );
     } catch (error) {
       throw Error(

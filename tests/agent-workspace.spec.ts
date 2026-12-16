@@ -21,7 +21,7 @@ test("prompt builds an editable, reorderable and reusable flow", async ({
       (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
     ),
   ).toBe(2);
-  const run = page.getByRole("button", { name: "Run workflow" });
+  const run = page.getByRole("button", { name: "Run all steps" });
   const bounds = await page.locator(".flow-board").boundingBox();
   const button = await run.boundingBox();
   expect(button!.y + button!.height).toBeLessThanOrEqual(
@@ -33,13 +33,17 @@ test("prompt builds an editable, reorderable and reusable flow", async ({
   await page.getByLabel("Width (px)").fill("416");
   await page.getByLabel("Move step down").first().click();
   await expect(nodes.nth(1)).toContainText("416");
-  await page.getByLabel("Add step").selectOption("rename");
+  await page.getByRole("button", { name: "Add step" }).click();
+  await page
+    .getByRole("option", { name: "Bulk rename files", exact: true })
+    .click();
   await expect(nodes).toHaveCount(4);
-  await page.getByRole("button", { name: "Bookmark workflow" }).click();
+  await page.getByRole("button", { name: "Bookmark steps" }).click();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Bookmarks", exact: true }).click();
   await page.locator(".bookmark-open").click();
-  await expect(page.locator(".workflow summary").nth(1)).toContainText("416");
+  await page.locator(".step-map .choose-step").nth(1).click();
+  await expect(page.getByLabel("Width (px)")).toHaveValue("416");
 });
 test("compact workflow handles failed replanning without losing edits", async ({
   page,

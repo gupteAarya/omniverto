@@ -112,7 +112,7 @@ export type Conflict = { reason: string; fix?: Step[]; label?: string };
 export function conflict(files: File[], steps: Step[]): Conflict | undefined {
   if (steps.length > 12)
     return {
-      reason: "A workflow can have up to 12 steps. Remove a step to continue.",
+      reason: "You can have up to 12 steps. Remove a step to continue.",
     };
   let kinds = new Set(files.length ? files.map(fileKind) : ["unknown"]);
   for (const [index, s] of steps.entries()) {
@@ -238,7 +238,7 @@ export function directEdit(query: string, current: Step[]): Step[] | undefined {
     const from = +move[1] - 1,
       to = +move[3] - 1;
     if (!next[from] || !next[to] || from === to)
-      throw Error("Choose two different steps in this workflow.");
+      throw Error("Choose two different steps.");
     const [item] = next.splice(from, 1);
     next.splice(
       move[2] === "to"

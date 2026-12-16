@@ -40,7 +40,9 @@ for (const width of [375, 1280]) {
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await cards.first().click();
-    await expect(page.getByRole("region", { name: "Workflow" })).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "File editor" }),
+    ).toBeVisible();
     await home.click();
     await expect(page.locator(".home-tools .tile small")).toHaveCount(62);
   });

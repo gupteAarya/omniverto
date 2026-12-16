@@ -5,6 +5,7 @@
   --accent: #ffeb55;
   --accent-hover: #f5dd35;
   font-family:
+    "Inter Variable",
     Inter,
     -apple-system,
     BlinkMacSystemFont,
@@ -24,8 +25,7 @@ body {
   background-attachment: fixed;
 }
 button,
-input,
-select {
+input {
   font: inherit;
   color: inherit;
   border: 0;
@@ -33,7 +33,6 @@ select {
   min-width: 0;
 }
 button,
-select,
 a {
   cursor: pointer;
 }
@@ -340,23 +339,6 @@ small {
 }
 .fields label:only-child {
   grid-column: 1/-1;
-}
-article input:not([type="checkbox"]),
-select {
-  display: block;
-  width: 100%;
-  border-radius: 12px;
-  background: #f4f6fb;
-  border: 1px solid #dce2ec;
-  padding: 11px;
-  margin-top: 7px;
-  font-weight: 400;
-  font-size: 1rem;
-}
-.actions select {
-  width: auto;
-  max-width: 48%;
-  margin: 0;
 }
 .actions {
   flex-wrap: wrap;
@@ -774,9 +756,7 @@ pre {
   padding-top: 14px;
   border-top: 1px solid #dce3f1;
 }
-.workflow .actions select {
-  background: white;
-}
+
 .workflow fieldset {
   min-width: 0;
 }
@@ -827,10 +807,6 @@ pre {
     padding: 12px;
     font-size: 0.9rem;
   }
-  .actions select {
-    font-size: 0.9rem;
-    padding: 9px;
-  }
 }
 .running summary {
   background: #eaf1ff;
@@ -876,7 +852,8 @@ h1 .highlight::before {
   font-size: 1.65rem;
 }
 .category h2 small {
-  font: 500 0.86rem system-ui;
+  font-size: 0.86rem;
+  font-weight: 500;
   color: #607089;
   vertical-align: middle;
   margin-left: 4px;
@@ -1869,65 +1846,6 @@ h1 .highlight::before {
 .bookmark-picker {
   margin-top: 20px;
 }
-.bookmark-add-toggle {
-  width: 100%;
-  justify-content: flex-start;
-  border: 1px solid #dce1e9;
-  background: #fff9;
-  padding: 11px 13px;
-  border-radius: 12px;
-  font-size: 0.9rem;
-}
-.bookmark-add-toggle > svg:last-child {
-  margin-left: auto;
-}
-.bookmark-tool-picker {
-  margin-top: 8px;
-  padding: 8px;
-  border: 1px solid #dce1e9;
-  border-radius: 14px;
-  background: #fffffff2;
-}
-.bookmark-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-  border-bottom: 1px solid #e9ecf2;
-  color: #596477;
-}
-.bookmark-search input {
-  width: 100%;
-  outline: none;
-  font-size: 0.9rem;
-}
-.bookmark-search:focus-within {
-  box-shadow: inset 0 -2px #b39823;
-}
-.bookmark-tool-options {
-  max-height: 210px;
-  overflow-y: auto;
-  padding-top: 5px;
-}
-.bookmark-tool-options > button {
-  width: 100%;
-  justify-content: flex-start;
-  padding: 10px;
-  border-radius: 9px;
-  text-align: left;
-  font-size: 0.88rem;
-}
-.bookmark-tool-options > button svg {
-  flex: none;
-  color: #647086;
-}
-.bookmark-tool-options > button svg:last-child {
-  margin-left: auto;
-}
-.bookmark-tool-options > button:hover,
-.bookmark-tool-options > button:focus-visible {
-  background: #fff5b2;
-}
 .bookmarks-page .bookmark-open strong {
   font-size: 0.94rem;
   font-weight: 600;
@@ -2014,12 +1932,7 @@ h1 .highlight::before {
   background: #ffffffba;
   font-weight: 600;
 }
-.bookmark-add select {
-  max-width: 65%;
-  padding: 9px 12px;
-  border-radius: 12px;
-  background: #f0f2f7;
-}
+
 .bookmark-list {
   list-style: none;
 }

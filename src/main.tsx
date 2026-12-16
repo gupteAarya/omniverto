@@ -1,3 +1,4 @@
+import { MediaControls } from "./MediaControls";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -53,17 +54,28 @@ import {
 import { remotePlan, plannerURL } from "./remote-plan";
 import { run } from "./engine";
 import { quickTools, recentOutputs, type RecentOutput } from "./quick-tools";
+import "@fontsource-variable/inter";
 import "./style.css";
 import "./paper.css";
 import "./agent-workspace.css";
 import "./tool-settings.css";
+import {
+  VisualEditor,
+  InlineEditor,
+  hasEditor,
+  needsReview,
+  type Editing,
+} from "./visual-editor";
+import { ToolPicker, TextInput, Toggle } from "./Controls";
+import "./controls.css";
+import { ToolStudio } from "./ToolStudio";
 import { AgentWorkspace, type RequestOrigin } from "./AgentWorkspace";
 import { PaperArt } from "./PaperArt";
 import { ArrowUpRight } from "lucide-react";
 import { groups } from "./directory";
 import { Composer } from "./composer";
 import { SettingsPage, Recents, PaperFolder } from "./library";
-import { usePreference } from "./preferences";
+import { usePreference, useStartPage } from "./preferences";
 import {
   settleEase,
   useHomeDrift,
@@ -84,6 +96,8 @@ const size = (b: number) =>
   b >= 1e6 ? (b / 1e6).toFixed(2) + " MB" : (b / 1000).toFixed(1) + " KB";
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 function Result({ f }: { f: File }) {
+  const media = useRef<HTMLMediaElement | null>(null);
+  const video = f.type.startsWith("video/");
   const [url, setUrl] = useState(""),
     [text, setText] = useState("");
   useEffect(() => {
@@ -103,8 +117,27 @@ function Result({ f }: { f: File }) {
           Preview PDF
         </a>
       )}
-      {f.type.startsWith("video/") && <video src={url} controls />}
-      {f.type.startsWith("audio/") && <audio controls src={url} />}
+      {url && (video || f.type.startsWith("audio/")) && (
+        <div key={url} className="media-player">
+          {video ? (
+            <video
+              ref={(el) => {
+                media.current = el;
+              }}
+              src={url}
+              playsInline
+            />
+          ) : (
+            <audio
+              ref={(el) => {
+                media.current = el;
+              }}
+              src={url}
+            />
+          )}
+          <MediaControls media={media} video={video} />
+        </div>
+      )}
       {text && <pre>{text}</pre>}
       {!/^(image\/(png|jpeg|gif|webp)|video\/|audio\/|text\/|application\/(pdf|json))/.test(
         f.type,
@@ -229,11 +262,13 @@ function App() {
       /* Storage may be unavailable. */
     }
   }, [bookmarks]);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const [files, F] = useState<File[]>([]),
     [steps, S] = useState<Step[]>([]),
     [results, R] = useState<File[]>([]),
     [history, H] = useState<RecentOutput[]>([]);
-  const [panel, setPanel] = useState(""),
+  const startPage = useStartPage();
+  const [panel, setPanel] = useState(startPage.startInTools ? "tools" : ""),
     [modal, setModal] = useState("");
   const [savedPlan, setSavedPlan] = useState<Step[] | null>(null);
   const [problem, setProblem] = useState<Clarification | null>(null);
@@ -245,8 +280,6 @@ function App() {
   const [workflow, setWorkflow] = useState("");
   const agentOpen = !!origin && !!workflow;
   const [bookmarkPopup, setBookmarkPopup] = useState(false);
-  const [bookmarkAdding, setBookmarkAdding] = useState(false);
-  const [bookmarkSearch, setBookmarkSearch] = useState("");
   const [bookmarkVisible, setBookmarkVisible] = useState(false);
   const bookmarkTrigger = useRef<HTMLButtonElement>(null);
   const bookmarkPopupRef = useRef<HTMLElement>(null);
@@ -281,6 +314,7 @@ function App() {
     };
     const onPointer = (event: PointerEvent) => {
       if (
+        !(event.target as Element).closest(".control-menu") &&
         !bookmarkPopupRef.current?.contains(event.target as Node) &&
         !bookmarkTrigger.current?.contains(event.target as Node)
       )
@@ -464,6 +498,7 @@ function App() {
       setWorkflow("");
       setProblem(null);
       setOrigin(null);
+      if (next === "tools" && panel !== "tools") startPage.noticeToolsVisit();
       setPanel(next);
       setModal("");
     };
@@ -538,7 +573,7 @@ function App() {
     ? homeGroups
     : [["", homeGroups.flatMap(([, tools]) => tools)] as const];
   function add(list: FileList | null) {
-    if (!list?.length || busy) return;
+    if (!list?.length || busy || editing) return;
     const incoming = Array.from(list);
     F((current) => [...current, ...incoming]);
     if (workflow === "results") V("work");
@@ -558,13 +593,13 @@ function App() {
       if (!isFileDrag(event)) return;
       event.preventDefault();
       depth++;
-      if (!busy) D(true);
+      if (!busy && !editing) D(true);
     };
     const over = (event: DragEvent) => {
       if (!isFileDrag(event)) return;
       event.preventDefault();
       event.dataTransfer!.dropEffect = busy ? "none" : "copy";
-      if (!busy) D(true);
+      if (!busy && !editing) D(true);
     };
     const leave = () => {
       depth = Math.max(0, depth - 1);
@@ -575,10 +610,10 @@ function App() {
       if (!isFileDrag(event)) return;
       event.preventDefault();
       const incoming = event.dataTransfer?.files;
-      if (busy || !incoming?.length) return;
+      if (busy || editing || !incoming?.length) return;
       add(incoming);
       setModal("");
-      if (libraryPage && !agentOpen) setPanel("");
+      if (libraryPage && !workflow) setPanel("");
       if (workflow === "results") setWorkflow("work");
     };
     window.addEventListener("dragenter", enter);
@@ -595,10 +630,10 @@ function App() {
       window.removeEventListener("dragend", reset);
       window.removeEventListener("blur", reset);
     };
-  }, [busy, panel, workflow, agentOpen]);
+  }, [busy, panel, workflow, agentOpen, editing]);
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
-      if (!busy && e.clipboardData?.files.length) {
+      if (!busy && !editing && e.clipboardData?.files.length) {
         e.preventDefault();
         add(e.clipboardData.files);
         if (workflow === "results") V("work");
@@ -606,7 +641,7 @@ function App() {
     };
     window.addEventListener("paste", paste);
     return () => window.removeEventListener("paste", paste);
-  }, [busy, files, panel, workflow]);
+  }, [busy, files, panel, workflow, editing]);
   function choose(id: string) {
     setProblem(null);
     setOrigin(null);
@@ -810,7 +845,7 @@ function App() {
       const result = await generate();
       if (!result || signal.aborted) return;
       const next = edit ?? integrate(base, result.steps, command);
-      if (next.length > 12) throw Error("Use up to 12 steps per workflow.");
+      if (next.length > 12) throw Error("You can add up to 12 steps.");
       if (useModel && status !== "available") void checkModel().then(U);
       if (!agentOpen && !reduceMotion()) {
         B(next.map((s) => spec(s.id).label).join(" → "));
@@ -842,14 +877,56 @@ function App() {
       }
     }
   }
+
+  const [openStep, setOpenStep] = useState<number | null>(null);
+  useEffect(() => {
+    if (!agentOpen) setOpenStep(null);
+  }, [agentOpen]);
+  const reviewed = useRef(new WeakSet<Step>());
+  function finishVisual(value: Step | null) {
+    if (!editing) return;
+    setEditing(null);
+    if (value) reviewed.current.add(value);
+    editing.resume(value);
+  }
   async function process(zip = false, download = false) {
     setProblem(null);
     M("");
     B("Starting…");
     try {
       const inputs = zip ? results : files;
-      const operations = zip ? [step("zip")] : steps;
-      const out = await run(inputs, operations, B);
+      const operations = zip ? [step("zip")] : steps.slice();
+      const out = await run(
+        inputs,
+        operations,
+        B,
+        async (batch, index, item) => {
+          if (
+            !agentOpen ||
+            zip ||
+            !batch.length ||
+            reviewed.current.has(item) ||
+            !needsReview(item)
+          )
+            return item;
+          B("Waiting for your review…");
+          const value = await new Promise<Step | null>((resume) =>
+            setEditing({ files: batch, index, step: item, resume }),
+          );
+          if (!value) throw Error("Stopped. Your settings are still here.");
+          const previousSteps = operations.slice();
+          operations[index] = value;
+          if (value !== item) {
+            S(operations.slice());
+            setPast((previous) => [...previous.slice(-39), previousSteps]);
+            setFuture([]);
+          }
+          B(
+            index + 1 + " / " + operations.length + " · " + spec(item.id).label,
+          );
+          return value;
+        },
+      );
       if (download) {
         const link = document.createElement("a");
         link.href = URL.createObjectURL(out[0]);
@@ -909,16 +986,32 @@ function App() {
     </div>
   );
   const manual = !agentOpen && view === "work";
-  const single = manual && steps.length === 1 ? spec(steps[0].id) : null;
-  const StepPanel = single ? "div" : "details";
+  const inStudio = !!workflow && !agentOpen;
+  const bookmarkButton = (
+    <button
+      title={
+        savedPlan === steps
+          ? "Bookmarked"
+          : steps.length === 1
+            ? "Bookmark tool"
+            : "Bookmark steps"
+      }
+      disabled={!steps.length || !!busy || savedPlan === steps}
+      onClick={() =>
+        saveBookmark(steps.map((s) => spec(s.id).label).join(" → "), steps)
+      }
+    >
+      <Bookmark size={16} />{" "}
+      {savedPlan === steps
+        ? "Bookmarked"
+        : steps.length === 1
+          ? "Bookmark tool"
+          : "Bookmark steps"}
+    </button>
+  );
   const content = (
     <article data-phase={view}>
       <div className="top">
-        {single && (
-          <span className="bookmark-art">
-            <PaperArt tool={single} />
-          </span>
-        )}
         <h2>
           {
             {
@@ -928,10 +1021,10 @@ function App() {
               work:
                 agentOpen && !steps.length
                   ? "Let’s clarify your request"
-                  : (single?.label ?? "Your workflow"),
+                  : "Your steps",
               extension: "Chrome extension",
               privacy: <span className="highlight">On-device processing</span>,
-              planning: "Building your workflow",
+              planning: "Preparing your steps",
               results: "Ready to download",
             }[view]
           }
@@ -968,9 +1061,7 @@ function App() {
                 <strong>Use Chrome’s local AI</strong>
                 <small>{modelMessages[status]}</small>
               </span>
-              <input
-                type="checkbox"
-                role="switch"
+              <Toggle
                 aria-label="Use Chrome’s local AI"
                 checked={model}
                 disabled={!canPlan(status)}
@@ -1004,20 +1095,18 @@ function App() {
         )}
         {agentOpen && view === "work" && !steps.length ? (
           <p className="awaiting-input">
-            Confirm a suggestion or edit your request to build a workflow.
+            Confirm a suggestion or edit your request to choose your steps.
           </p>
         ) : (
           (view === "work" || view === "planning") && (
             <>
-              {(!single || busy) && (
-                <div className="caption" role="status">
-                  {busy ||
-                    steps.length +
-                      " step" +
-                      (steps.length === 1 ? "" : "s") +
-                      " ready to review"}
-                </div>
-              )}
+              <div className="caption" role="status">
+                {busy ||
+                  steps.length +
+                    " step" +
+                    (steps.length === 1 ? "" : "s") +
+                    " ready to review"}
+              </div>
               {mismatch && (
                 <div className="compatibility" role="alert">
                   {mismatch.reason}
@@ -1033,9 +1122,8 @@ function App() {
                 </div>
               )}
               <div className="sequence">
-                {manual && message && <p role="alert">{message}</p>}
                 {steps.map(({ id, p }, i) => (
-                  <StepPanel
+                  <details
                     className={
                       "step" +
                       (agentOpen && changed.includes(steps[i])
@@ -1050,31 +1138,42 @@ function App() {
                           : "0s",
                     }}
                     key={i + id}
-                    open={single ? undefined : agentOpen && view === "work"}
+                    onToggle={(e) => {
+                      if (i > 0 && hasEditor(id) && files.length && !mismatch) {
+                        const opened = e.currentTarget.open;
+                        setOpenStep((old) =>
+                          opened ? i : old === i ? null : old,
+                        );
+                      }
+                    }}
+                    open={
+                      view === "work" &&
+                      (i === 0 ||
+                        !files.length ||
+                        !hasEditor(id) ||
+                        openStep === i ||
+                        !!mismatch)
+                    }
                   >
-                    {!single && (
-                      <summary>
-                        <span className={"badge " + spec(id).color}>
-                          {activeStep > i + 1 ? (
-                            <Check size={16} />
-                          ) : agentOpen ? (
-                            <StepIcon id={id} />
-                          ) : (
-                            i + 1
-                          )}
-                        </span>
-                        <strong>
-                          {agentOpen && (
-                            <span className="step-index">
-                              {String(i + 1).padStart(2, "0")}
-                            </span>
-                          )}
-                          {spec(id).label}
-                        </strong>
-                        <span className="brief">{describe(steps[i])}</span>
-                        <ChevronDown size={16} />
-                      </summary>
-                    )}
+                    <summary>
+                      <span className={"badge " + spec(id).color}>
+                        {activeStep > i + 1 ? (
+                          <Check size={16} />
+                        ) : agentOpen ? (
+                          <StepIcon id={id} />
+                        ) : (
+                          i + 1
+                        )}
+                      </span>
+                      <strong>
+                        {agentOpen && (
+                          <span className="step-index">{i + 1}.</span>
+                        )}
+                        {spec(id).label}
+                      </strong>
+                      <span className="brief">{describe(steps[i])}</span>
+                      <ChevronDown size={16} />
+                    </summary>
                     {steps.length > 1 && (
                       <div className="top step-tools">
                         <button
@@ -1103,107 +1202,45 @@ function App() {
                         </button>
                       </div>
                     )}
-                    {(single || describe(steps[i]) !== spec(id).hint) && (
-                      <p>{spec(id).hint}</p>
+                    {view === "work" && (
+                      <InlineEditor
+                        active={!i || openStep === i}
+                        files={files}
+                        steps={steps}
+                        index={i}
+                        update={(patch) => {
+                          const next = { id, p: { ...p, ...patch } };
+                          if (
+                            !["watermark", "pdfMark", "sign"].includes(id) ||
+                            patch.position ||
+                            reviewed.current.has(steps[i])
+                          )
+                            reviewed.current.add(next);
+                          change(steps.map((s, j) => (i === j ? next : s)));
+                        }}
+                      />
                     )}
-                    <div className="fields">
-                      {spec(id).fields.map(([k, label, , options]) => {
-                        const edit = (v: string) =>
-                          change(
-                            steps.map((s, j) =>
-                              i === j ? { id, p: { ...p, [k]: v } } : s,
-                            ),
-                          );
-                        return (
-                          <label key={k}>
-                            {label}
-                            {options ? (
-                              <select
-                                value={p[k]}
-                                onChange={(e) => edit(e.target.value)}
-                              >
-                                {options.map((o) => (
-                                  <option key={o} value={o}>
-                                    {manual && k === "skip"
-                                      ? o === "Keep originals"
-                                        ? "Keep original"
-                                        : "Compress"
-                                      : o}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <input
-                                type={
-                                  k.toLowerCase().includes("password")
-                                    ? "password"
-                                    : "text"
-                                }
-                                autoComplete={
-                                  k.toLowerCase().includes("password")
-                                    ? "new-password"
-                                    : undefined
-                                }
-                                value={p[k]}
-                                onChange={(e) => edit(e.target.value)}
-                              />
-                            )}
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </StepPanel>
+                  </details>
                 ))}
               </div>
               {view === "work" && (
                 <>
                   <div className="actions">
-                    <button
-                      title={
-                        savedPlan === steps
-                          ? "Bookmarked"
-                          : steps.length === 1
-                            ? "Bookmark tool"
-                            : "Bookmark workflow"
-                      }
-                      disabled={!steps.length || !!busy || savedPlan === steps}
-                      onClick={() =>
-                        saveBookmark(
-                          steps.map((s) => spec(s.id).label).join(" → "),
-                          steps,
-                        )
-                      }
-                    >
-                      <Bookmark size={16} />{" "}
-                      {savedPlan === steps
-                        ? "Bookmarked"
-                        : steps.length === 1
-                          ? "Bookmark tool"
-                          : "Bookmark workflow"}
-                    </button>
-                    <select
-                      aria-label="Add step"
-                      value=""
-                      onChange={(e) => change([...steps, step(e.target.value)])}
-                    >
-                      <option disabled value="">
-                        + Add step
-                      </option>
-                      {catalog
-                        .filter((t) => t.id !== "qr")
-                        .map((t) => (
-                          <option value={t.id} key={t.id}>
-                            {t.label}
-                          </option>
-                        ))}
-                    </select>
+                    {bookmarkButton}
+                    <ToolPicker
+                      count={steps.length}
+                      onSelect={(id) => {
+                        setOpenStep(steps.length);
+                        change([...steps, step(id)]);
+                      }}
+                    />
                     <button
                       className="primary"
                       disabled={!!mismatch}
                       onClick={() => process()}
                     >
-                      <Check size={17} /> Run{" "}
-                      {steps.length > 1 ? "workflow" : "tool"}
+                      <Check size={17} />{" "}
+                      {steps.length > 1 ? "Run all steps" : "Run tool"}
                     </button>
                   </div>
                 </>
@@ -1242,7 +1279,7 @@ function App() {
   const promptComposer = (
     <Composer {...composerProps}>
       {upload}
-      <input
+      <TextInput
         disabled={!!busy}
         aria-label="File instructions"
         placeholder={
@@ -1266,16 +1303,32 @@ function App() {
     workflow && !modal ? (
       <section
         ref={workflowRef}
-        className={
-          "workflow glass workflow-inline" + (manual ? " tool-settings" : "")
-        }
-        aria-label="Workflow"
+        className={inStudio ? "studio-shell" : "workflow glass workflow-inline"}
+        aria-label="File editor"
       >
-        {content}
+        {manual ? (
+          <ToolStudio
+            steps={steps}
+            files={files}
+            busy={busy}
+            message={message}
+            bookmark={bookmarkButton}
+            close={closeWorkflow}
+            addFiles={() => picker.current?.click()}
+            removeFile={(at) =>
+              composerProps.onFilesChange(files.filter((_, i) => at !== i))
+            }
+            change={change}
+            execute={() => void process()}
+          />
+        ) : (
+          content
+        )}
       </section>
     ) : null;
   return (
     <main
+      data-studio={inStudio || undefined}
       data-glow={glow[0] ? "on" : "off"}
       ref={appRef}
       className={
@@ -1296,7 +1349,7 @@ function App() {
       <div
         className={!panel ? "home-overlay" : "app-header"}
         onWheel={(event) => {
-          if (!panel) {
+          if (!panel && !inStudio) {
             const grid =
               event.currentTarget.parentElement?.querySelector(".home-tools");
             grid?.scrollBy({ top: event.deltaY, left: event.deltaX });
@@ -1368,7 +1421,7 @@ function App() {
               : "On device"}
           </button>
         </header>
-        {!panel && !agentOpen && (
+        {!panel && !workflow && (
           <>
             <h1 data-view-entrance>
               All your file tools{" "}
@@ -1410,7 +1463,6 @@ function App() {
                   </button>
                 ))}
               </div>
-              {workflowCard}
               {promptComposer}
               {message && !workflow && <p role="alert">{message}</p>}
               <div className="home-shortcuts">
@@ -1454,6 +1506,7 @@ function App() {
           </>
         )}
       </div>
+      {inStudio && workflowCard}
       {agentOpen && origin && (
         <AgentWorkspace
           origin={origin}
@@ -1512,7 +1565,7 @@ function App() {
       )}
       {!panel && (
         <div
-          inert={agentOpen}
+          inert={!!workflow}
           ref={gridRef}
           data-view-entrance
           className="directory home-tools"
@@ -1550,11 +1603,26 @@ function App() {
                   ? `${matchingCount} matching ${matchingCount === 1 ? "tool" : "tools"}`
                   : `${catalog.length} tools · ${Object.keys(groups).length} categories`}
               </span>
+              {startPage.suggest && (
+                <div
+                  className="start-suggestion"
+                  role="group"
+                  aria-label="Start page"
+                >
+                  <strong>Open All tools by default?</strong>
+                  <button onClick={() => startPage.choose(true)}>
+                    Yes, open All tools
+                  </button>
+                  <button onClick={() => startPage.choose(false)}>
+                    Keep Home
+                  </button>
+                </div>
+              )}
             </div>
             <div className="catalog-panel">
               <div className="catalog-search">
                 <Search size={24} aria-hidden="true" />
-                <input
+                <TextInput
                   ref={searchInput}
                   aria-label="Search all tools"
                   placeholder="Search all tools"
@@ -1613,7 +1681,6 @@ function App() {
               </div>
             </div>
           </div>
-          {workflowCard}
           <div className="all-tools-scroll-frame" data-view-entrance>
             <div
               className="all-tools-scroll"
@@ -1670,6 +1737,7 @@ function App() {
       )}
       {panel === "settings" && (
         <SettingsPage
+          startPage={[startPage.startInTools, startPage.choose]}
           ai={[model, ai[1]]}
           drift={drift}
           glow={glow}
@@ -1708,56 +1776,11 @@ function App() {
               <X size={20} />
             </button>
           </div>
-          <p>Tools and workflows saved in this browser.</p>
+          <p>Tools and steps saved in this browser.</p>
           <div className="bookmark-picker">
-            <button
-              className="bookmark-add-toggle"
-              aria-expanded={bookmarkAdding}
-              onClick={() => setBookmarkAdding((open) => !open)}
-            >
-              <Plus size={18} /> Add a tool <ChevronDown size={16} />
-            </button>
-            {bookmarkAdding && (
-              <div className="bookmark-tool-picker">
-                <label className="bookmark-search">
-                  <Search size={17} />
-                  <input
-                    autoFocus
-                    aria-label="Find a tool to bookmark"
-                    placeholder="Find a tool…"
-                    value={bookmarkSearch}
-                    onChange={(e) => setBookmarkSearch(e.target.value)}
-                  />
-                </label>
-                <div className="bookmark-tool-options">
-                  {catalog
-                    .filter((tool) =>
-                      tool.label
-                        .toLowerCase()
-                        .includes(bookmarkSearch.trim().toLowerCase()),
-                    )
-                    .map(({ id, label, Icon }) => (
-                      <button
-                        key={id}
-                        onClick={() => {
-                          saveBookmark(label, [step(id)]);
-                          setBookmarkAdding(false);
-                          setBookmarkSearch("");
-                        }}
-                      >
-                        <Icon size={18} />
-                        <span>{label}</span>
-                        <Plus size={15} />
-                      </button>
-                    ))}
-                  {!catalog.some((tool) =>
-                    tool.label
-                      .toLowerCase()
-                      .includes(bookmarkSearch.trim().toLowerCase()),
-                  ) && <p>No matching tools.</p>}
-                </div>
-              </div>
-            )}
+            <ToolPicker
+              onSelect={(id) => saveBookmark(spec(id).label, [step(id)])}
+            />
           </div>
           {bookmarks.length ? (
             <ul className="library-list bookmark-list">
@@ -1766,11 +1789,11 @@ function App() {
                   <button
                     className="bookmark-open"
                     onClick={() => {
-                      S(item.steps.map((s) => ({ id: s.id, p: { ...s.p } })));
+                      S(item.steps.map((s) => step(s.id, s.p)));
                       R([]);
                       setProblem(null);
                       setOrigin(null);
-                      A("Saved workflow");
+                      A("Saved steps");
                       setBookmarkPopup(false);
                       show("work");
                     }}
@@ -1805,48 +1828,14 @@ function App() {
             <div className="recent-empty">
               <PaperFolder kind="saved" />
               <h2>No bookmarks yet</h2>
-              <p>Add a tool above or bookmark a workflow to reuse its steps.</p>
+              <p>
+                Add a tool above or bookmark a set of steps to reuse its steps.
+              </p>
             </div>
           )}
         </section>
       )}
-      {workflow && panel === "tools" && !agentOpen && (
-        <footer inert={!panel}>
-          {!view && message && <p role="alert">{message}</p>}
-          <Composer {...composerProps}>
-            {upload}
-            <input
-              disabled={!!busy}
-              aria-label="File instructions"
-              placeholder={
-                agentOpen && steps.length
-                  ? "Ask for a change…"
-                  : "What would you like to do?"
-              }
-              value={query}
-              onChange={(e) => Q(e.target.value)}
-            />
-            <button
-              type="button"
-              disabled={!!busy}
-              title="Command settings"
-              aria-label="Command settings"
-              onClick={() => show("privacy")}
-              className={model ? "active" : ""}
-            >
-              <Sparkles size={20} />
-            </button>
-            <button
-              className="send"
-              disabled={!!busy}
-              aria-label="Plan request"
-            >
-              {busy ? "…" : <ArrowUp />}
-            </button>
-          </Composer>
-        </footer>
-      )}
-      {!agentOpen &&
+      {!workflow &&
         (panel === "" || panel === "tools" || panel === "bookmarks") && (
           <button
             ref={bookmarkTrigger}
@@ -1872,7 +1861,7 @@ function App() {
         </div>
       )}
       <button
-        hidden={agentOpen}
+        hidden={!!workflow}
         className="extension-shortcut glass"
         aria-label="Chrome extension"
         title="Chrome extension"
@@ -1882,6 +1871,7 @@ function App() {
         <Puzzle size={17} />
         <span>Chrome extension</span>
       </button>
+      {editing && <VisualEditor editing={editing} finish={finishVisual} />}
       {!modal && dropTarget}
       <dialog
         className={modal === "privacy" ? "device-panel" : undefined}
