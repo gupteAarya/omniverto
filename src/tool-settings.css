@@ -131,7 +131,7 @@ main[data-studio] > :is(.home-overlay, .app-header) {
   min-height: 0;
   flex: 1;
   scrollbar-width: thin;
-  scrollbar-color: #dec83b transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 .studio-scroll {
   container-type: inline-size;

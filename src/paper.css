@@ -820,7 +820,7 @@ body {
 .library-page {
   padding-inline: 9px;
   scrollbar-width: thin;
-  scrollbar-color: #ebcd24 transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 .library-title h1 {
   line-height: 1.2;
@@ -1157,9 +1157,6 @@ body {
   }
   .quick-tools button:nth-child(3) {
     animation-delay: 0.09s;
-  }
-  .quick-tools button:hover {
-    transform: translateY(-2px);
   }
   @keyframes quick-arrive {
     from {

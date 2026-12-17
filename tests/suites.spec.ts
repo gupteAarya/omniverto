@@ -57,6 +57,9 @@ test("personal tools can be ordered, pinned, removed, renamed and deleted indepe
   await page.reload();
   const tiles = page.locator(".home-tools .tile");
   await expect(tiles).toHaveCount(2);
+  await expect(page.locator(".home-description [role=status]")).toHaveText(
+    "2 tools · 2 categories",
+  );
   await expect(tiles.first()).toHaveAttribute("data-tool", "crop");
   await click(/Tool Suites/);
   await click("Customise Weekend");
@@ -154,4 +157,41 @@ test("dragging a shortcut persists and resetting restores only that suite", asyn
   await click("Reset");
   await click("Save & use");
   await expect(items.first()).toContainText("JSON formatter");
+});
+
+test("suite changes animate shortcuts and update counts while preserving the brand", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  const count = page.locator(".home-description [role=status]");
+  await expect(count).toHaveText(
+    catalog.length + " tools · " + Object.keys(groups).length + " categories",
+  );
+  const logo = () =>
+    page
+      .locator(".brand-accent")
+      .evaluate((el) => getComputedStyle(el, "::before").backgroundImage);
+  const yellow = await logo();
+  expect(yellow).toContain("255, 235, 85");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.evaluate(() =>
+    document.addEventListener("animationstart", (event) => {
+      if (event.animationName === "suite-in")
+        document.documentElement.dataset.animated = "yes";
+    }),
+  );
+  await page.getByRole("button", { name: /Tool Suites/ }).click();
+  await page.getByRole("button", { name: "Use Developer" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-animated", "yes");
+  await expect(page.locator("html")).not.toHaveClass(/switching-suite/);
+  const ids = defaults("developer").tools;
+  const categories = Object.values(groups).filter((group) =>
+    group.some((id) => ids.includes(id)),
+  ).length;
+  await expect(count).toHaveText(
+    ids.length + " tools · " + categories + " categories",
+  );
+  await expect(page.locator(".home-tools .tile")).toHaveCount(ids.length);
+  expect(await logo()).toEqual(yellow);
 });

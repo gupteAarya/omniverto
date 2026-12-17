@@ -34,6 +34,7 @@ export function SuiteButton({ s }: { s: Suites }) {
       className="glass suite-switch"
       aria-label={"Tool Suites · " + s.active.name}
       aria-haspopup="dialog"
+      aria-expanded={s.show}
       title={"Tool Suites · " + s.active.name}
       onClick={s.open}
     >
@@ -75,8 +76,30 @@ export function SuiteMenu({ s }: { s: Suites }) {
   useLayoutEffect(() => {
     const el = dialog.current!;
     el.showModal();
-    return () => el.close();
-  }, []);
+    const anchor = document.querySelector<HTMLButtonElement>(".suite-switch");
+    function position() {
+      if (!anchor || s.first) return;
+      const box = anchor.getBoundingClientRect();
+      el.style.setProperty("--suite-top", box.bottom + 10 + "px");
+      el.style.setProperty(
+        "--suite-right",
+        Math.max(
+          12,
+          Math.min(innerWidth - box.right, innerWidth - el.offsetWidth - 12),
+        ) + "px",
+      );
+    }
+    position();
+    const observer = new ResizeObserver(position);
+    if (anchor) observer.observe(anchor);
+    observer.observe(el);
+    window.addEventListener("resize", position);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", position);
+      el.close();
+    };
+  }, [s.first]);
   useLayoutEffect(() => {
     dialog.current?.querySelector<HTMLElement>("h2")?.focus();
   }, [draft?.id]);
@@ -106,6 +129,24 @@ export function SuiteMenu({ s }: { s: Suites }) {
   return createPortal(
     <dialog
       className="suite-dialog"
+      data-popup={!s.first}
+      data-editing={!!draft}
+      onClick={(e) => {
+        if (
+          s.first ||
+          e.target !== e.currentTarget ||
+          !matchMedia("(min-width:641px)").matches
+        )
+          return;
+        const b = e.currentTarget.getBoundingClientRect();
+        if (
+          e.clientX < b.left ||
+          e.clientX > b.right ||
+          e.clientY < b.top ||
+          e.clientY > b.bottom
+        )
+          s.close();
+      }}
       aria-labelledby="suite-title"
       ref={dialog}
       onCancel={(e) => {

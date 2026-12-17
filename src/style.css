@@ -2,7 +2,9 @@
   box-sizing: border-box;
 }
 :root {
-  --accent: #ffeb55;
+  --brand-yellow: #ffeb55;
+  --accent: var(--brand-yellow);
+  --scroll-thumb: color-mix(in srgb, var(--accent) 74%, #46516b);
   --accent-hover: #f5dd35;
   font-family:
     "Inter Variable",
@@ -93,7 +95,8 @@ header {
   letter-spacing: -1.5px;
 }
 .brand-accent {
-  color: var(--accent);
+  --accent: var(--brand-yellow);
+  color: var(--brand-yellow);
 }
 .privacy {
   justify-self: end;
@@ -413,7 +416,7 @@ pre {
 }
 .drop-prompt img {
   padding: 9px;
-  background: var(--accent);
+  background: var(--brand-yellow);
   border-radius: 15px;
 }
 @media (max-width: 800px) {
@@ -1068,7 +1071,7 @@ h1 .highlight::before {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--accent) transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
   scrollbar-gutter: stable;
   padding: 0 2% 32px;
 }
@@ -1093,7 +1096,7 @@ h1 .highlight::before {
   border-radius: 999px;
   box-shadow:
     inset 0 0 0 1px #ffffffaa,
-    0 2px 8px #d4b92355;
+    0 2px 8px color-mix(in srgb, var(--scroll-thumb) 32%, transparent);
 }
 .all-tools-scroll::-webkit-scrollbar-thumb:hover,
 .all-tools-scroll::-webkit-scrollbar-thumb:active {
@@ -1101,7 +1104,7 @@ h1 .highlight::before {
     180deg,
     color-mix(in srgb, var(--accent) 75%, white) 0%,
     var(--accent) 56%,
-    #e9cf24 100%
+    var(--scroll-thumb) 100%
   );
   background-clip: padding-box;
   border-width: 3px;
@@ -1422,8 +1425,19 @@ h1 .highlight::before {
   font-size: 0.85rem;
   font-weight: 600;
 }
-.browse-tools:hover {
-  background: #ffffffea;
+.home-shortcuts .browse-tools {
+  background-image: linear-gradient(160deg, #ffffffdf, #ffffff5e);
+  transition:
+    background-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+@media (hover: hover) {
+  .home-shortcuts .browse-tools:hover {
+    background-color: var(--wash);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--control-focus) 22%, transparent),
+      0 5px 13px #32316120;
+  }
 }
 .all-tools-scroll {
   position: relative;
@@ -1817,9 +1831,9 @@ h1 .highlight::before {
   position: fixed;
   z-index: 10;
   left: max(18px, env(safe-area-inset-left));
-  bottom: max(14px, env(safe-area-inset-bottom));
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 60px);
   width: min(440px, calc(100vw - 36px));
-  max-height: min(650px, calc(100dvh - 32px));
+  max-height: min(650px, calc(100dvh - 96px - env(safe-area-inset-bottom)));
   overflow: auto;
   padding: 25px;
   border: 1px solid #ffffffed;

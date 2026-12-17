@@ -160,10 +160,35 @@ test("centered planning can be closed before a late model response", async ({
     page.getByRole("switch", { name: "On-device AI" }),
   ).toBeChecked();
   await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByRole("button", { name: /Tool Suites/ }).click();
+  await page.getByRole("button", { name: "Use Student & Applicant" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "student");
   await page.getByLabel("File instructions").fill("Zip my files");
   await page.getByLabel("Plan request").click();
   const board = page.locator(".flow-board");
   await expect(board.getByRole("status")).toContainText("Matching");
+  expect(
+    await board
+      .locator("h2")
+      .evaluate((el) => getComputedStyle(el, "::before").backgroundColor),
+  ).toBe("rgb(255, 235, 85)");
+  await expect(page.locator(".assistant-heading img")).toHaveCSS(
+    "background-color",
+    "rgb(255, 235, 85)",
+  );
+  expect(
+    await board.locator(".workflow").evaluate((el) => {
+      const style = getComputedStyle(el);
+      const sample = document.createElement("span");
+      sample.style.color = "var(--scroll-thumb)";
+      el.append(sample);
+      const matches = style.scrollbarColor.startsWith(
+        getComputedStyle(sample).color,
+      );
+      sample.remove();
+      return matches;
+    }),
+  ).toBe(true);
   await page.waitForTimeout(1250);
   await page.screenshot({ path: test.info().outputPath("planning.png") });
   const title = await board.getByRole("heading").boundingBox();

@@ -296,6 +296,34 @@ function App() {
   const [bookmarkVisible, setBookmarkVisible] = useState(false);
   const bookmarkTrigger = useRef<HTMLButtonElement>(null);
   const bookmarkPopupRef = useRef<HTMLElement>(null);
+  const hoverTimer = useRef<number | undefined>(undefined);
+  const hoverOpened = useRef(false);
+  function cancelHover() {
+    window.clearTimeout(hoverTimer.current);
+  }
+  function hoverBookmarks() {
+    cancelHover();
+    if (
+      bookmarkPopup ||
+      !matchMedia("(min-width:601px) and (any-hover:hover)").matches
+    )
+      return;
+    hoverTimer.current = window.setTimeout(() => {
+      hoverOpened.current = true;
+      setBookmarkPopup(true);
+    }, 180);
+  }
+  function leaveBookmarks() {
+    cancelHover();
+    if (hoverOpened.current)
+      hoverTimer.current = window.setTimeout(() => {
+        if (
+          !bookmarkPopupRef.current?.contains(document.activeElement) &&
+          !document.querySelector(".bookmarks-popover [aria-expanded=true]")
+        )
+          setBookmarkPopup(false);
+      }, 260);
+  }
   function closeBookmarks() {
     setBookmarkPopup(false);
     bookmarkTrigger.current?.focus();
@@ -312,7 +340,7 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [bookmarkPopup]);
   useEffect(() => {
-    if (bookmarkPopup && bookmarkVisible) {
+    if (bookmarkPopup && bookmarkVisible && !hoverOpened.current) {
       bookmarkPopupRef.current
         ?.querySelector<HTMLButtonElement>(
           'button[aria-label="Close bookmarks"]',
@@ -351,8 +379,9 @@ function App() {
   }, [bookmarkPopup]);
   useEffect(() => {
     setBookmarkPopup(false);
-  }, [panel, modal]);
-  const [toolSearch, setToolSearch] = useState("");
+    hoverOpened.current = false;
+    return cancelHover;
+  }, [panel, modal, workflow, suites.show]);
   const [allSearch, setAllSearch] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
   function changeSearch(value: string) {
@@ -549,14 +578,17 @@ function App() {
       gridRef.current?.scrollTo(0, 0);
     }
   }, [suite, gridRef]);
+  const homeIds = new Set(suites.order);
   const homeGroups = Object.entries(groups)
-    .filter(
-      ([category]) =>
-        selectedCategories.length === 0 ||
-        selectedCategories.includes(category),
-    )
-    .map(([category, ids]) => [category, searchTools(ids, toolSearch)] as const)
-    .filter(([, tools]) => tools.length > 0);
+    .filter(([category]) => selectedCategories.includes(category))
+    .map(([category, ids]) => [category, ids.map(spec)] as const);
+  const homeCount = selectedCategories.length
+    ? homeGroups.reduce((count, [, tools]) => count + tools.length, 0)
+    : homeIds.size;
+  const homeCategories =
+    selectedCategories.length ||
+    Object.values(groups).filter((ids) => ids.some((id) => homeIds.has(id)))
+      .length;
   const allGroups = Object.entries(groups)
     .filter(
       ([category]) =>
@@ -570,7 +602,7 @@ function App() {
   );
   const toolsForHome = selectedCategories.length
     ? homeGroups
-    : [["", searchTools(suites.order, toolSearch)] as const];
+    : [["", suites.order.map(spec)] as const];
   function add(list: FileList | null) {
     if (!list?.length || busy || editing) return;
     const incoming = Array.from(list);
@@ -1458,9 +1490,9 @@ function App() {
               <span>Convert, compress and transform anything.</span>
               <span className="description-divider" aria-hidden="true" />
               <span role="status">
-                {allSearch.trim() || selectedCategories.length
-                  ? `${matchingCount} matching ${matchingCount === 1 ? "tool" : "tools"}`
-                  : `${catalog.length} tools · ${Object.keys(groups).length} categories`}
+                {selectedCategories.length
+                  ? `${homeCount} matching ${homeCount === 1 ? "tool" : "tools"}`
+                  : `${homeCount} ${homeCount === 1 ? "tool" : "tools"} · ${homeCategories} ${homeCategories === 1 ? "category" : "categories"}`}
               </span>
             </p>
             <div className="home-controls" data-view-entrance>
@@ -1622,9 +1654,6 @@ function App() {
               Choose Tool Suites to add tools, or browse All tools.
             </p>
           )}
-          {homeGroups.length === 0 && (
-            <p className="empty-tools">No tools match “{toolSearch}”.</p>
-          )}
         </div>
       )}
       {panel === "tools" && !modal && !agentOpen && (
@@ -1783,6 +1812,12 @@ function App() {
       {(panel === "bookmarks" || bookmarkVisible) && (
         <section
           ref={bookmarkPopupRef}
+          onPointerEnter={cancelHover}
+          onPointerLeave={leaveBookmarks}
+          onPointerDown={() => {
+            hoverOpened.current = false;
+            cancelHover();
+          }}
           id="bookmarks-panel"
           role={panel === "bookmarks" ? undefined : "dialog"}
           aria-label="Bookmarks"
@@ -1875,11 +1910,18 @@ function App() {
         (panel === "" || panel === "tools" || panel === "bookmarks") && (
           <button
             ref={bookmarkTrigger}
+            onPointerEnter={(e) => {
+              if (e.pointerType === "mouse") hoverBookmarks();
+            }}
+            onPointerLeave={leaveBookmarks}
             className="bookmarks-shortcut glass"
             onClick={() => {
+              cancelHover();
+              const hovering = hoverOpened.current;
+              hoverOpened.current = false;
               if (matchMedia("(max-width: 600px)").matches)
                 navigate("bookmarks");
-              else setBookmarkPopup((open) => !open);
+              else setBookmarkPopup((open) => hovering || !open);
             }}
             aria-label="Bookmarks"
             aria-expanded={panel === "bookmarks" || bookmarkPopup}

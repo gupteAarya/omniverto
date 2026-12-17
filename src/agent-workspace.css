@@ -146,7 +146,7 @@ main:has(.agent-stage) .home-overlay {
   box-shadow: none;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: #e5cd25 transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 .flow-board article {
   padding: clamp(16px, 2vw, 32px);
@@ -431,7 +431,7 @@ main:has(.agent-stage) .home-overlay {
   width: 62px;
   height: 62px;
   border-radius: 16px;
-  background: var(--accent) url("/omniverto.svg") center/58% no-repeat;
+  background: var(--brand-yellow) url("/omniverto.svg") center/58% no-repeat;
   box-shadow:
     -7px 5px 0 #fff,
     -8px 6px 0 #e2e5ed,
@@ -581,7 +581,7 @@ main:has(.agent-stage) .home-overlay {
 .assistant-heading img {
   width: 24px;
   height: 24px;
-  background: var(--accent);
+  background: var(--brand-yellow);
   padding: 5px;
   border-radius: 8px;
   box-shadow: -2px 2px #dedff0;

@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { useState, useLayoutEffect, useMemo } from "react";
 import { catalog } from "./tools";
 import { groups } from "./directory";
@@ -164,14 +165,44 @@ export function useSuites() {
   }, [active.theme, theme]);
   function persist(active: string, saved = state.saved) {
     const next = { active, saved };
-    set(next);
+    const root = document.documentElement;
+    const switching = active !== state.active || saved !== state.saved;
+    if (!switching || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShow(false);
+      set(next);
+    } else if (document.startViewTransition) {
+      // Close the picker before capturing the previous workspace.
+      flushSync(() => setShow(false));
+      root.classList.add("switching-suite");
+      const transition = document.startViewTransition(() =>
+        flushSync(() => set(next)),
+      );
+      transition.finished.finally(() =>
+        root.classList.remove("switching-suite"),
+      );
+    } else {
+      flushSync(() => {
+        setShow(false);
+        set(next);
+      });
+      document
+        .querySelectorAll(".home-tools .grid, .home-shortcuts")
+        .forEach((el) =>
+          el.animate(
+            [
+              { opacity: 0, translate: "0 10px" },
+              { opacity: 1, translate: "0 0" },
+            ],
+            { duration: 420, easing: "cubic-bezier(.22,.61,.36,1)" },
+          ),
+        );
+    }
     try {
       localStorage.setItem(storage, JSON.stringify(next));
       warn(false);
     } catch {
       warn(true);
     }
-    setShow(false);
   }
   function save(s: Suite) {
     const saved = state.saved.filter((t) => t.id !== s.id);
