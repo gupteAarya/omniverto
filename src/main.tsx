@@ -229,11 +229,25 @@ function ToolCard({
     </button>
   );
 }
+import { ExtensionGuide } from "./extension/Guide";
+import { receiveFile } from "./extension/transfer";
 import { useSuites } from "./suites";
 import { SuiteMenu, SuiteButton } from "./SuiteMenu";
 function App() {
   const suites = useSuites();
   const suite = suites.active;
+  useEffect(() => {
+    if (location.protocol !== "chrome-extension:") return;
+    const id = new URLSearchParams(location.search).get("transfer");
+    if (!id) return;
+    window.history.replaceState(null, "", location.pathname);
+    receiveFile(id)
+      .then((file) => {
+        F([file]);
+        setPanel("tools");
+      })
+      .catch((error) => M(error.message));
+  }, []);
   const [bookmarks, setBookmarks] = useState<{ name: string; steps: Step[] }[]>(
     () => {
       try {
@@ -286,7 +300,9 @@ function App() {
     [results, R] = useState<File[]>([]),
     [history, H] = useState<RecentOutput[]>([]);
   const startPage = useStartPage();
-  const [panel, setPanel] = useState(startPage.startInTools ? "tools" : ""),
+  const [panel, setPanel] = useState(
+      startPage.startInTools && !location.hash ? "tools" : "",
+    ),
     [modal, setModal] = useState("");
   const [savedPlan, setSavedPlan] = useState<Step[] | null>(null);
   const [problem, setProblem] = useState<Clarification | null>(null);
@@ -1137,19 +1153,7 @@ function App() {
             </p>
           </>
         )}
-        {view === "extension" && (
-          <>
-            <p>
-              Run <code>npm run build</code>, open chrome://extensions, enable
-              Developer mode and load the unpacked <code>dist</code> folder.
-            </p>
-            <p>
-              Select file requirements on a page and click the extension icon to
-              open omniverto with those instructions. Check the plan, add files
-              and download your results.
-            </p>
-          </>
-        )}
+        {view === "extension" && <ExtensionGuide />}
         {agentOpen && view === "work" && !steps.length ? (
           <p className="awaiting-input">
             Confirm a suggestion or edit your request to choose your steps.
@@ -2004,8 +2008,20 @@ function App() {
       {editing && <VisualEditor editing={editing} finish={finishVisual} />}
       {!modal && dropTarget}
       <dialog
-        className={modal === "privacy" ? "device-panel" : undefined}
-        aria-label={modal === "privacy" ? "On-device processing" : undefined}
+        className={
+          modal === "extension"
+            ? "extension-guide"
+            : modal === "privacy"
+              ? "device-panel"
+              : undefined
+        }
+        aria-label={
+          modal === "extension"
+            ? "Chrome extension"
+            : modal === "privacy"
+              ? "On-device processing"
+              : undefined
+        }
         ref={dialog}
         onCancel={(e) => {
           e.preventDefault();

@@ -67,11 +67,21 @@ Try adding two PNGs and entering “Resize to 800 pixels wide, convert to JPG un
 
 ## Chrome extension
 
-Build the app, open `chrome://extensions`, enable Developer mode, and load the unpacked `dist/` directory. Select the relevant instructions on a webpage and click omniverto. The toolbar action reads selected text on that click and opens a new extension tab. Only select non-sensitive requirements. The text travels in the URL fragment, which the app clears on launch. The extension does not scan fields, attach documents or submit forms.
+On the website, choose **Chrome extension → Download ZIP**. Extract the archive into a permanent folder. Open `chrome://extensions`, enable Developer mode and choose **Load unpacked**. Select the extracted folder containing `manifest.json`. The animated **Install** and **Customise tools** guides cover setup and preferences.
+
+Each `npm run build` generates `dist/omniverto-chrome.zip` alongside the site. Deploy the entire `dist/` directory, including the ZIP. The development server builds the archive on demand. To update an unpacked installation, replace the contents of the same folder with a fresh extraction and click Reload on the Omniverto card in Chrome’s Extensions page.
+
+Use desktop Chrome 116 or later. Click the Omniverto icon on each webpage to open the side panel and grant temporary access. The extension has no permanent host access. Protected pages, cross-origin frames and restricted media may be unavailable.
+
+- Use **Settings** to pin, reorder or hide tools per suite and enable right-click actions. Alt+Shift+O opens the panel. Alt+Shift+1 through 3 open pinned tools. Check assignments in `chrome://extensions/shortcuts`. The panel shares suites with the bundled editor. A hosted website has separate browser storage.
+- **Before publishing**, replace `https://omniverto.example` in `src/extension/Panel.tsx` with the deployed website URL. You can also update the link locally under **Settings → Website address**.
+- Select an element to inspect it or press Escape to cancel. The ruler also accepts a drag. Capture uses rendered pixels for cross-origin images, so keep the whole element visible. Full-page screenshots scroll the main document and restore its position. Sticky elements can repeat. Limits are 60 tiles, 64 megapixels and 32,760 pixels per side. Palette sampling looks at computed styles for up to 5,000 elements. Responsive preview reloads the URL in a sized window. Table export uses visible cell text without expanding merged cells. SVG export strips scripts and styles.
+- Keep the panel open while recording. Microphone and tab audio use WebM up to ten minutes. GIF capture uses up to 640 pixels on the longer side at a target 8 fps for 15 seconds. Capture and microphone permissions are requested on use. Translation requires Chrome’s local Translator API and may download a language pack. OCR uses the bundled English model.
+- **Send to Omniverto** opens the bundled All Tools editor. A local, single-use cache entry transfers the file. Unclaimed entries expire after ten minutes and are cleaned up on the next transfer. The selection shortcut sends up to 2,000 characters as instructions in a local URL fragment cleared on launch. No files are sent to the website button’s address.
 
 ## Tests
 
-Build before running `npm test`. Playwright uses installed Google Chrome, a temporary profile and the production preview on 127.0.0.1:4174. To include video, GIF and audio tests, set the FFMPEG environment variable to the path of an installed FFmpeg executable. The application itself uses bundled WebAssembly. Test fixtures are generated locally. The language model contract test uses a stub. Run `npm test -- tests/expansion.spec.ts` to check the new exports. The PDF/A test saves a sample as `archive.pdf` in the Playwright test output. Use `verapdf --format text -f 2b path/to/archive.pdf` to validate it independently.
+Build before running `npm test`. Install the extension test browser once with `npx playwright install chromium --no-shell`. Playwright uses installed Google Chrome, a temporary profile and the production preview on 127.0.0.1:4174. To include video, GIF and audio tests, set the FFMPEG environment variable to the path of an installed FFmpeg executable. The application itself uses bundled WebAssembly. Test fixtures are generated locally. The language model contract test uses a stub. Run `npm test -- tests/expansion.spec.ts` to check the new exports. The PDF/A test saves a sample as `archive.pdf` in the Playwright test output. Use `verapdf --format text -f 2b path/to/archive.pdf` to validate it independently.
 
 ## Files and exports
 
@@ -95,7 +105,7 @@ The [feature checklist](docs/feature-audit.md) maps all 70 requested operations 
 - `src/tools.ts` registers 178 tools, including definitions in `src/directory.ts`, `src/expansion.ts` and `src/suite-catalog.ts`. `src/suites.ts` uses their IDs for workspace membership. All seven categories remain available in every suite.
 - `src/agent.ts` maps quick commands or Chrome LanguageModel JSON to registered steps. The model requires a compatible device and may need a download. Quick commands recognize a limited vocabulary and can omit unsupported requests. Always check the preview. No arbitrary code runs from model output.
 - `src/engine.ts` applies steps to a batch in order. Images, PDFs, documents, video, GIFs and audio have dedicated modules. Inspect checks common binary signatures. Downloads are created with object URLs.
-- `public/extension.js` is the Manifest V3 toolbar entry. Website and extension share one build.
+- `public/extension.js` handles Manifest V3 commands and context menus. `src/extension/` contains the side panel and capture logic. Website and extension share one build.
 - GSAP animates tool entry. Reduced-motion settings are respected.
 
 ## Prototype boundaries

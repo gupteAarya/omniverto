@@ -1,0 +1,415 @@
+/// <reference types="chrome" />
+// Everything passed to executeScript must be self-contained in the isolated world.
+export async function activeTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.id) throw Error("Open a webpage first.");
+  return { id: tab.id, windowId: tab.windowId, url: tab.url };
+}
+export type Tab = Awaited<ReturnType<typeof activeTab>>;
+export async function inject<A extends unknown[], R>(
+  tab: Tab,
+  func: (...args: A) => R,
+  args: A,
+) {
+  try {
+    const [frame] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func,
+      args,
+    });
+    if (!frame || frame.result === undefined) throw Error();
+    return frame.result as Awaited<R>;
+  } catch {
+    throw Error(
+      "Click the Omniverto toolbar icon on a regular webpage to grant access. Chrome internal pages are protected.",
+    );
+  }
+}
+export function inspect(tool: string) {
+  if (tool === "selection") return String(window.getSelection() || "");
+  if (tool === "links")
+    return [
+      ...new Set(
+        Array.from(document.links, (a) => a.href).filter((s) =>
+          /^https?:/i.test(s),
+        ),
+      ),
+    ].join("\n");
+  if (tool === "palette") {
+    const counts = new Map<string, number>();
+    for (const el of Array.from(document.querySelectorAll("*")).slice(
+      0,
+      5000,
+    )) {
+      const s = getComputedStyle(el);
+      for (const c of [
+        s.color,
+        s.backgroundColor,
+        s.borderTopStyle !== "none" ? s.borderTopColor : "",
+      ]) {
+        if (!c || c === "rgba(0, 0, 0, 0)") continue;
+        counts.set(c, (counts.get(c) || 0) + 1);
+      }
+    }
+    return [...counts]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 24)
+      .map(([c]) => c)
+      .join("\n");
+  }
+  const meta = (name: string) =>
+    document.querySelector<HTMLMetaElement>(
+      `meta[name="${name}"],meta[property="${name}"]`,
+    )?.content || "Missing";
+  return [
+    "Title: " + document.title,
+    "Description: " + meta("description"),
+    "Canonical: " +
+      (document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href ||
+        "Missing"),
+    "Language: " + (document.documentElement.lang || "Missing"),
+    "Robots: " + meta("robots"),
+    "Open Graph title: " + meta("og:title"),
+    "Social image: " + meta("og:image"),
+    "H1 headings: " + document.querySelectorAll("h1").length,
+    ...Array.from(document.querySelectorAll("h1"), (el) => el.textContent),
+    "Images missing alt: " + document.querySelectorAll("img:not([alt])").length,
+    "Links: " + document.links.length,
+  ].join("\n");
+}
+type Rect = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  vw: number;
+  vh: number;
+};
+type Pick = {
+  rect?: Rect;
+  text?: string;
+  rows?: string[][];
+  image?: string;
+  error?: string;
+};
+export function pick(tool: string, src: string): Promise<Pick> {
+  return new Promise((resolve) => {
+    const layer = document.createElement("div");
+    layer.style.cssText =
+      "position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;outline:2px solid #6651e5;background:#6651e51c";
+    const label = document.createElement("div");
+    label.style.cssText =
+      "position:fixed;left:12px;top:12px;border-radius:9px;color:white;background:#191923;padding:8px 12px;font:14px system-ui";
+    label.textContent = "Choose an element · Esc to cancel";
+    layer.append(label);
+    document.documentElement.append(layer);
+    const controller = new AbortController();
+    const options = { capture: true, signal: controller.signal };
+    const timeout = setTimeout(
+      () => finish({ error: "Selection timed out." }),
+      60000,
+    );
+    function finish(value: Pick) {
+      clearTimeout(timeout);
+      controller.abort();
+      layer.remove();
+      resolve(value);
+    }
+    function target(e: Event) {
+      const el = e.composedPath()[0] as Element;
+      return (
+        el.closest?.(
+          tool === "table"
+            ? "table"
+            : tool === "svg"
+              ? "svg"
+              : ["image", "sendImage", "ocr", "scan"].includes(tool)
+                ? "img"
+                : "*",
+        ) || el
+      );
+    }
+    let start: { x: number; y: number } | undefined;
+    if (tool === "ruler") {
+      window.addEventListener(
+        "pointerdown",
+        (e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          start = { x: e.clientX, y: e.clientY };
+        },
+        options,
+      );
+      window.addEventListener(
+        "pointerup",
+        (e) => {
+          if (!start) return;
+          const w = Math.abs(e.clientX - start.x),
+            h = Math.abs(e.clientY - start.y);
+          if (w + h < 3) {
+            start = undefined;
+            return;
+          }
+          // Suppress only the click generated by the measurement.
+          const block = (event: MouseEvent) => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          };
+          window.addEventListener("click", block, {
+            capture: true,
+            once: true,
+          });
+          setTimeout(
+            () => window.removeEventListener("click", block, true),
+            100,
+          );
+          finish({
+            text: `Width: ${w} px\nHeight: ${h} px\nDistance: ${Math.hypot(w, h).toFixed(1)} px`,
+          });
+        },
+        options,
+      );
+    }
+    window.addEventListener(
+      "pointermove",
+      (e) => {
+        const el = target(e);
+        if (!(el instanceof Element)) return;
+        const b = start
+          ? new DOMRect(
+              Math.min(start.x, e.clientX),
+              Math.min(start.y, e.clientY),
+              Math.abs(e.clientX - start.x),
+              Math.abs(e.clientY - start.y),
+            )
+          : el.getBoundingClientRect();
+        Object.assign(layer.style, {
+          left: b.left + "px",
+          top: b.top + "px",
+          width: b.width + "px",
+          height: b.height + "px",
+        });
+        label.textContent =
+          el.tagName.toLowerCase() +
+          " · " +
+          Math.round(b.width) +
+          " × " +
+          Math.round(b.height) +
+          " px · Esc to cancel";
+      },
+      options,
+    );
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key === "Escape") finish({ error: "Selection cancelled." });
+      },
+      options,
+    );
+    function take(el: Element) {
+      const b = el.getBoundingClientRect(),
+        s = getComputedStyle(el);
+      const rect = {
+        x: b.left,
+        y: b.top,
+        w: b.width,
+        h: b.height,
+        vw: innerWidth,
+        vh: innerHeight,
+      };
+      if (tool === "font")
+        return finish({
+          text: [
+            s.fontFamily,
+            s.fontSize + " · weight " + s.fontWeight,
+            s.fontStyle,
+            "Line height: " + s.lineHeight,
+            "Spacing: " + s.letterSpacing,
+            s.color,
+          ].join("\n"),
+        });
+      if (tool === "ruler")
+        return finish({
+          text: `Width: ${b.width.toFixed(1)} px\nHeight: ${b.height.toFixed(1)} px\nLeft: ${b.left + scrollX} px\nTop: ${b.top + scrollY} px\nPadding: ${s.padding}\nMargin: ${s.margin}`,
+        });
+      if (tool === "gradient") {
+        for (let n: Element | null = el; n; n = n.parentElement) {
+          const bg = getComputedStyle(n).backgroundImage;
+          if (bg.includes("gradient(")) return finish({ text: bg });
+        }
+        return finish({
+          error: "No CSS gradient on this element or its parents.",
+        });
+      }
+      if (tool === "svg") {
+        if (!(el instanceof SVGSVGElement))
+          return finish({ error: "Choose an inline SVG." });
+        return finish({ text: new XMLSerializer().serializeToString(el) });
+      }
+      if (tool === "table") {
+        if (!(el instanceof HTMLTableElement))
+          return finish({ error: "Click inside an HTML table." });
+        return finish({
+          rows: Array.from(el.rows, (r) =>
+            Array.from(r.cells, (c) => c.innerText.trim()),
+          ),
+        });
+      }
+      if (tool === "image") {
+        if (!(el instanceof HTMLImageElement))
+          return finish({ error: "Choose an image." });
+        return finish({
+          text: [
+            el.currentSrc,
+            `Original: ${el.naturalWidth} × ${el.naturalHeight}`,
+            `Displayed: ${Math.round(b.width)} × ${Math.round(b.height)}`,
+            "Alt: " + el.alt,
+          ].join("\n"),
+          rect,
+        });
+      }
+      if (
+        el instanceof HTMLImageElement &&
+        tool !== "element" &&
+        el.naturalWidth * el.naturalHeight <= 16000000
+      ) {
+        try {
+          const c = document.createElement("canvas");
+          c.width = el.naturalWidth;
+          c.height = el.naturalHeight;
+          c.getContext("2d")!.drawImage(el, 0, 0);
+          return finish({ image: c.toDataURL() });
+        } catch {
+          /* Cross-origin images can still be captured as rendered. */
+        }
+      }
+      finish({ rect });
+    }
+    window.addEventListener(
+      "click",
+      (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        take(target(e));
+      },
+      options,
+    );
+    if (src) {
+      const match = Array.from(document.images).find(
+        (i) =>
+          i.currentSrc === src &&
+          i.getBoundingClientRect().bottom > 0 &&
+          i.getBoundingClientRect().top < innerHeight,
+      );
+      if (match) take(match);
+      else finish({ error: "Image no longer visible. Select it again." });
+    }
+  });
+}
+export function png(canvas: HTMLCanvasElement, name: string) {
+  return new Promise<File>((resolve, reject) =>
+    canvas.toBlob((b) =>
+      b
+        ? resolve(new File([b], name, { type: b.type }))
+        : reject(Error("Image too large.")),
+    ),
+  );
+}
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+let lastShot = 0;
+async function shot(tab: Tab) {
+  await wait(Math.max(100, 560 - (Date.now() - lastShot)));
+  const check = async () => {
+    if ((await activeTab()).id !== tab.id)
+      throw Error("Keep the original tab active during capture.");
+  };
+  await check();
+  lastShot = Date.now();
+  const url = await chrome.tabs.captureVisibleTab(tab.windowId, {
+    format: "png",
+  });
+  await check();
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  return img;
+}
+export async function crop(tab: Tab, r: Rect) {
+  if (
+    r.x < -0.5 ||
+    r.y < -0.5 ||
+    r.x + r.w > r.vw + 0.5 ||
+    r.y + r.h > r.vh + 0.5
+  )
+    throw Error("Bring the whole element into view or zoom out first.");
+  const img = await shot(tab);
+  const scale = img.width / r.vw;
+  const c = document.createElement("canvas");
+  c.width = Math.round(r.w * scale);
+  c.height = Math.round(r.h * scale);
+  c.getContext("2d")!.drawImage(img, -r.x * scale, -r.y * scale);
+  return png(c, "element.png");
+}
+export async function fullPage(tab: Tab, status: (s: string) => void) {
+  const start = await inject(
+    tab,
+    () => ({
+      x: scrollX,
+      y: scrollY,
+      w: document.documentElement.scrollWidth,
+      h: document.documentElement.scrollHeight,
+      vw: document.documentElement.clientWidth,
+      vh: document.documentElement.clientHeight,
+      dpr: devicePixelRatio,
+    }),
+    [],
+  );
+  const { w, h, vw, vh, dpr } = start;
+  if (
+    !vw ||
+    !vh ||
+    Math.ceil(w / vw) * Math.ceil(h / vh) > 60 ||
+    w * h * dpr * dpr > 64000000 ||
+    Math.max(w, h) * dpr > 32760
+  )
+    throw Error("Page too large. Zoom out before capturing.");
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext("2d")!;
+  const move = (x: number, y: number) =>
+    inject(
+      tab,
+      (left: number, top: number) => {
+        scrollTo({ left, top, behavior: "instant" });
+        return { x: scrollX, y: scrollY };
+      },
+      [x, y],
+    );
+  try {
+    for (let y = 0; y < h; y += vh)
+      for (let x = 0; x < w; x += vw) {
+        status(
+          "Capturing " + Math.floor((100 * y) / h) + "% · Keep this tab open",
+        );
+        const at = await move(x, y);
+        const img = await shot(tab);
+        const width = Math.round(Math.min(vw, w - x) * dpr),
+          height = Math.round(Math.min(vh, h - y) * dpr);
+        ctx.drawImage(
+          img,
+          Math.round((x - at.x) * dpr),
+          Math.round((y - at.y) * dpr),
+          width,
+          height,
+          Math.round(x * dpr),
+          Math.round(y * dpr),
+          width,
+          height,
+        );
+      }
+    return await png(canvas, "full-page.png");
+  } finally {
+    await move(start.x, start.y).catch(() => {});
+  }
+}

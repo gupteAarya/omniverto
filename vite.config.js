@@ -1,4 +1,17 @@
-import { copyFileSync, mkdirSync, readdirSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  readdirSync,
+  statSync,
+  readFileSync,
+  writeFileSync,
+  mkdtempSync,
+  rmSync,
+} from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { zipSync } from "fflate";
+import { build } from "vite";
 mkdirSync("public/ocr", { recursive: true });
 for (const path of [
   "tesseract.js/dist/worker.min.js",
@@ -8,8 +21,85 @@ for (const path of [
     .map((x) => "tesseract.js-core/" + x),
 ])
   copyFileSync("node_modules/" + path, "public/ocr/" + path.split("/").pop());
+const options = {
+  rollupOptions: { input: ["index.html", "panel.html"] },
+  chunkSizeWarningLimit: 1600,
+};
+const archive = "omniverto-chrome.zip";
 export default {
   base: "./",
   optimizeDeps: { exclude: ["@ffmpeg/ffmpeg", "libraw-wasm"] },
-  build: { chunkSizeWarningLimit: 1600 },
+  build: options,
+  plugins: [
+    {
+      name: "omniverto-extension",
+      writeBundle({ dir }) {
+        writeFileSync(join(dir, archive), packageExtension(dir));
+      },
+      configureServer(server) {
+        let pending;
+        server.middlewares.use("/" + archive, async (req, res, next) => {
+          if (req.method !== "GET") return next();
+          try {
+            pending ??= devArchive().finally(() => {
+              pending = undefined;
+            });
+            const bytes = await pending;
+            res.writeHead(200, {
+              "Content-Type": "application/zip",
+              "Content-Disposition": 'attachment; filename="' + archive + '"',
+              "Cache-Control": "no-store",
+            });
+            res.end(bytes);
+          } catch (error) {
+            next(error);
+          }
+        });
+      },
+    },
+  ],
 };
+
+async function devArchive() {
+  const folder = mkdtempSync(join(tmpdir(), "omniverto-"));
+  try {
+    await build({
+      configFile: false,
+      base: "./",
+      build: { ...options, outDir: folder },
+      logLevel: "error",
+    });
+    return packageExtension(folder);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+// Package the built app, including its local OCR and media engines. Only ship
+// the extension entry points and their assets, never a previous ZIP or sources.
+function packageExtension(folder) {
+  const entries = {};
+  function collect(name) {
+    const path = join(folder, name);
+    if (statSync(path).isDirectory()) {
+      for (const child of readdirSync(path))
+        if (!child.startsWith(".")) collect(name + "/" + child);
+    } else entries[name] = readFileSync(path);
+  }
+  for (const item of [
+    "assets",
+    "ocr",
+    "extension.js",
+    "index.html",
+    "panel.html",
+    "manifest.json",
+    "omniverto.svg",
+    "favicon.svg",
+    "inter-license.txt",
+    ...Object.values(
+      JSON.parse(readFileSync(join(folder, "manifest.json"), "utf8")).icons,
+    ),
+  ])
+    collect(item);
+  return zipSync(entries, { level: 1 });
+}

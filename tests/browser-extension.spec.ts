@@ -1,0 +1,278 @@
+import { unzipSync } from "fflate";
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import QRCode from "qrcode";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { chromium, test, expect } from "@playwright/test";
+import { resolve } from "node:path";
+import { tools } from "../src/extension/catalog";
+import { convert, colour, contrast } from "../src/extension/utilities";
+import { inspect, pick } from "../src/extension/page";
+test("29 distinct extension tools and local text conversions", () => {
+  expect(new Set(tools.map((t) => t[0])).size).toBe(29);
+  expect(contrast("#000000", "#ffffff")).toContain("21.00");
+  expect(colour("#00ff00")).toContain("hsl(120, 100%, 50%)");
+  for (const id of ["url", "base64"])
+    expect(convert(id, convert(id, "🧩 €", "Encode"), "Decode")).toBe("🧩 €");
+  expect(convert("time", "1700000000", "")).toContain("2023-11-14");
+  expect(convert("case", "Hello world", "Title")).toBe("Hello World");
+  expect(convert("format", " a\na\n b ", "Unique lines")).toBe("a\nb");
+  expect(convert("count", "hello there", "")).toContain("2 words");
+  expect(() => convert("json", "{", "")).toThrow();
+});
+test("page inspectors read the chosen table, font, palette and links", async ({
+  page,
+}) => {
+  await page.setContent(
+    '<table><tr><td style="font-family:Arial;color:rgb(1,2,3)">Test</td></tr></table><a href="https://example.org">Test</a>',
+  );
+  expect(await page.evaluate(inspect, "links")).toContain(
+    "https://example.org",
+  );
+  expect(await page.evaluate(inspect, "palette")).toContain("rgb(1, 2, 3)");
+  for (const tool of ["table", "font", "ruler", "element"]) {
+    const pending = page.evaluate(pick, tool);
+    await page.getByText(/Choose an element/).waitFor();
+    await page.locator("td").click();
+    const data = await pending;
+    if (tool === "table") expect(data.rows).toEqual([["Test"]]);
+    if (tool === "font") expect(data.text).toContain("Arial");
+    if (tool === "ruler") expect(data.text).toContain("Width");
+    if (tool === "element") expect(data.rect?.w).toBeGreaterThan(0);
+  }
+});
+test("unpacked extension saves suite shortcuts and transfers a generated file locally", async ({
+  page: website,
+}, info) => {
+  await website.goto("/");
+  await website.getByRole("button", { name: "Chrome extension" }).click();
+  const download = website.waitForEvent("download");
+  await website.getByRole("link", { name: "Download ZIP" }).click();
+  const zip = await download;
+  expect(zip.suggestedFilename()).toBe("omniverto-chrome.zip");
+  const path = info.outputPath("omniverto-chrome");
+  const entries = unzipSync(readFileSync(await zip.path()));
+  expect(entries["manifest.json"]).toBeDefined();
+  expect(entries["omniverto-chrome.zip"]).toBeUndefined();
+  for (const [name, data] of Object.entries(entries)) {
+    const dest = join(path, name);
+    expect(dest.startsWith(path + "/")).toBe(true);
+    mkdirSync(dirname(dest), { recursive: true });
+    writeFileSync(dest, data);
+  }
+  const context = await chromium.launchPersistentContext(
+    info.outputPath("profile"),
+    {
+      channel: "chromium",
+      headless: true,
+      args: [
+        "--disable-extensions-except=" + path,
+        "--load-extension=" + path,
+        "--use-fake-device-for-media-stream",
+        "--use-fake-ui-for-media-stream",
+      ],
+    },
+  );
+  try {
+    const sw =
+      context.serviceWorkers()[0] ??
+      (await context.waitForEvent("serviceworker", { timeout: 7000 }));
+    const page = await context.newPage();
+    page.on("pageerror", (e) => console.log(e.message));
+    await page.setViewportSize({ width: 360, height: 820 });
+    await page.goto(new URL("panel.html", sw.url()).href);
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    await expect(page.locator("section:not(.quick) .tool")).toHaveCount(29);
+    await page.screenshot({
+      path: info.outputPath("panel.png"),
+      animations: "disabled",
+    });
+    await page.getByLabel("Tool suite").selectOption("developer");
+    await button("Settings").click();
+    await button("Hide Colour picker").click();
+    await button("Move CSS gradient up").click();
+    await page.reload();
+    await expect(page.locator(".quick .tool").first()).toHaveText(
+      "CSS gradient",
+    );
+    await expect(button("Colour picker")).toHaveCount(0);
+    await page.getByLabel("Tool suite").selectOption("general");
+    await expect(page.locator(".quick")).toContainText("Colour picker");
+    await button("JSON formatter").click();
+    await page.getByLabel("Input").fill('{"hello":1}');
+    await button("Validate & format").click();
+    await expect(page.locator("pre")).toContainText('"hello": 1');
+    await button("Back").click();
+    await button("Microphone recorder").click();
+    await button("Start recording").click();
+    await expect(button("Stop recording")).toBeVisible();
+    await page.waitForTimeout(500);
+    await button("Stop recording").click();
+    await expect(page.locator("audio")).toBeVisible();
+    await button("Back").click();
+    await button("Text QR code").click();
+    await page.getByLabel("Input").fill("Omniverto");
+    await button("Create QR code").click();
+    await page.evaluate(() => localStorage.removeItem("omniverto.suites.v1"));
+    const next = context.waitForEvent("page");
+    await button("Send to Omniverto").click();
+    const app = await next;
+    await expect(app.getByLabel("Remove qr-code.png")).toBeVisible();
+    await expect(app.getByRole("dialog")).toHaveCount(0);
+    await expect(app.locator("[data-tool=crop]")).toHaveCount(1);
+    await expect(app.locator("[data-tool=trim]")).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("built panel inspects only a local fixture and exports a spreadsheet", async ({}, info) => {
+  // Give a disposable test build access to just the fixture in place of the physical toolbar click.
+  const path = info.outputPath("fixture-extension");
+  cpSync(resolve("dist"), path, { recursive: true });
+  const manifest = JSON.parse(readFileSync(path + "/manifest.json", "utf8"));
+  expect(manifest.host_permissions).toBeUndefined();
+  manifest.host_permissions = ["http://127.0.0.1/*"];
+  writeFileSync(path + "/manifest.json", JSON.stringify(manifest));
+  const context = await chromium.launchPersistentContext(
+    info.outputPath("profile"),
+    {
+      channel: "chromium",
+      headless: true,
+      args: ["--disable-extensions-except=" + path, "--load-extension=" + path],
+    },
+  );
+  try {
+    const sw =
+      context.serviceWorkers()[0] ??
+      (await context.waitForEvent("serviceworker", { timeout: 7000 }));
+    const panel = await context.newPage();
+    await panel.goto(new URL("panel.html", sw.url()).href);
+    await panel.locator(".tool").first().waitFor();
+    const site = await context.newPage();
+    await site.route("http://127.0.0.1:4174/fixture", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<title>Local example</title><table><tr><td>First</td><td>Second</td></tr></table>",
+      }),
+    );
+    await site.goto("http://127.0.0.1:4174/fixture");
+    await site.bringToFront();
+    await panel
+      .getByRole("button", { name: "Page metadata & SEO" })
+      .evaluate((el) => (el as HTMLButtonElement).click());
+    await expect(panel.locator("pre")).toContainText("Local example");
+    await panel
+      .getByLabel("Back", { exact: true })
+      .evaluate((el) => (el as HTMLButtonElement).click());
+    await panel
+      .getByRole("button", { name: "Extract table" })
+      .evaluate((el) => (el as HTMLButtonElement).click());
+    await site
+      .getByText("Choose an element", { exact: false })
+      .waitFor({ timeout: 5000 });
+    await site.locator("td").first().click();
+    await expect(panel.getByText("table.csv")).toBeVisible();
+    await expect(panel.getByText("table.xlsx")).toBeVisible();
+    await site.evaluate(
+      (url) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 600;
+        canvas.height = 100;
+        const c = canvas.getContext("2d")!;
+        c.fillStyle = "white";
+        c.fillRect(0, 0, 600, 100);
+        c.fillStyle = "black";
+        c.font = "56px Arial";
+        c.fillText("SAMPLE TEXT", 15, 70);
+        for (const src of [url, canvas.toDataURL()]) {
+          const image = new Image();
+          image.src = src;
+          document.body.append(image);
+        }
+      },
+      await QRCode.toDataURL("test-code", { width: 240 }),
+    );
+    for (const [i, name, expected] of [
+      [0, "Scan QR code", "test-code"],
+      [1, "Image to text", "SAMPLE"],
+    ] as const) {
+      await panel
+        .getByLabel("Back", { exact: true })
+        .evaluate((el) => (el as HTMLButtonElement).click());
+      await panel
+        .getByRole("button", { name, exact: true })
+        .evaluate((el) => (el as HTMLButtonElement).click());
+      await site
+        .getByText("Choose an element", { exact: false })
+        .waitFor({ timeout: 5000 });
+      await site.locator("img").nth(i).click();
+      await expect(panel.locator("pre")).toContainText(expected, {
+        timeout: 10000,
+      });
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+for (const width of [360, 1280])
+  test(
+    "extension guide cursor and navigation at " + width,
+    async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/");
+      await page.getByRole("button", { name: "Chrome extension" }).click();
+      const dialog = page.getByRole("dialog", { name: "Chrome extension" });
+      for (let i = 0; i < 11; i++) {
+        await expect(dialog.getByLabel("Replay animation")).toBeVisible();
+        const stage = dialog.locator(".guide-stage");
+        await expect(stage.locator(".guide-pointer")).toBeVisible();
+        expect(
+          await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        ).toBe(true);
+        if (i !== 9)
+          expect(
+            await stage.evaluate((el) => {
+              const cursor = el
+                .querySelector(".guide-pointer")!
+                .getBoundingClientRect();
+              const target = Array.from(el.querySelectorAll("[data-hit]"))
+                .at(-1)!
+                .getBoundingClientRect();
+              return (
+                Math.abs(
+                  cursor.x +
+                    cursor.width * 0.125 -
+                    target.x -
+                    target.width * 0.56,
+                ) < 3 &&
+                Math.abs(
+                  cursor.y +
+                    cursor.height * 0.125 -
+                    target.y -
+                    target.height * 0.56,
+                ) < 3
+              );
+            }),
+          ).toBe(true);
+        if ([0, 3, 4, 7].includes(i))
+          await dialog.screenshot({
+            path: info.outputPath("step-" + i + ".png"),
+          });
+        if (i < 10)
+          await dialog
+            .getByRole("button", {
+              name: i === 5 ? "Customise" : "Next",
+              exact: true,
+            })
+            .click();
+      }
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await dialog.getByLabel("Pause animation").click();
+      await dialog.getByLabel("Resume animation").click();
+      await expect(dialog.getByLabel("Replay animation")).toBeVisible();
+    },
+  );

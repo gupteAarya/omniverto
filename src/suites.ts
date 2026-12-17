@@ -1,5 +1,5 @@
 import { flushSync } from "react-dom";
-import { useState, useLayoutEffect, useMemo } from "react";
+import { useEffect, useState, useLayoutEffect, useMemo } from "react";
 import { catalog } from "./tools";
 import { groups } from "./directory";
 import { specialties } from "./suite-catalog";
@@ -146,7 +146,24 @@ function load(): State {
 }
 export function useSuites() {
   const [state, set] = useState(load);
-  const [show, setShow] = useState(!state.active);
+  const [show, setShow] = useState(
+    !state.active &&
+      !(
+        location.protocol === "chrome-extension:" &&
+        (location.hash || new URLSearchParams(location.search).has("transfer"))
+      ),
+  );
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.key === storage) {
+        set(load());
+        setShow(false);
+      }
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+
   const [failed, warn] = useState(false);
   const all = useMemo(
     () => [
