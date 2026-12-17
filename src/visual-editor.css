@@ -43,7 +43,7 @@
   font-size: 1.32rem;
 }
 .visual-dialog > p {
-  background: #fff7b7;
+  background: color-mix(in srgb, var(--accent) 42%, white);
   padding: 9px 22px;
   margin: 0;
   font-size: 0.9rem;
@@ -101,7 +101,7 @@
 }
 .crop-box {
   position: absolute;
-  border: 2px solid #ffea33;
+  border: 2px solid var(--accent);
   box-shadow:
     0 0 0 2000px #11142c91,
     inset 0 0 0 1px #0006;
@@ -208,7 +208,7 @@
   overflow-wrap: anywhere;
 }
 .input-sequence button[aria-pressed="true"] {
-  background: #fff5a4;
+  background: color-mix(in srgb, var(--accent) 54%, white);
 }
 .edit-content input[type="range"],
 .basic-fields input[type="range"] {
@@ -314,7 +314,7 @@
 .trim-window {
   position: absolute;
   inset-block: 0;
-  border-block: 3px solid #ffe330;
+  border-block: 3px solid var(--accent);
 
   pointer-events: none;
 }
@@ -338,7 +338,7 @@
   position: absolute;
   top: -4px;
   bottom: -4px;
-  background: #ffe330;
+  background: var(--accent);
   display: grid;
   place-items: center;
   width: 16px;
@@ -415,7 +415,7 @@
   height: 100%;
 }
 .seek-audio:focus-within {
-  outline: 2px solid #6551bc;
+  outline: 2px solid var(--control-focus);
 }
 .size-control {
   display: flex;
@@ -500,7 +500,7 @@
   background: white;
 }
 .frame-strip button[aria-pressed="true"] {
-  background: #fff4a1;
+  background: color-mix(in srgb, var(--accent) 55%, white);
 }
 .frame-strip img {
   display: block;

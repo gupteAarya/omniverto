@@ -10,6 +10,6 @@ for (const path of [
   copyFileSync("node_modules/" + path, "public/ocr/" + path.split("/").pop());
 export default {
   base: "./",
-  optimizeDeps: { exclude: ["@ffmpeg/ffmpeg"] },
+  optimizeDeps: { exclude: ["@ffmpeg/ffmpeg", "libraw-wasm"] },
   build: { chunkSizeWarningLimit: 1600 },
 };

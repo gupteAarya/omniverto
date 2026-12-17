@@ -1,3 +1,4 @@
+import { generates } from "./suite-catalog";
 import { spec, type Step } from "./tools";
 import { extensionKind, fileKind, supportsInput } from "./workflow";
 
@@ -35,11 +36,19 @@ const defaults: Record<string, string[]> = {
   "video+srt": ["vSub"],
   video: ["vCompress", "trim", "vConvert"],
   audio: ["aConvert", "aTrim", "aCompress"],
+  tiff: ["cmyk", "base64"],
+  raw: ["rawPhoto"],
+  hdr: ["hdr"],
+  svg: ["svgOpt", "base64"],
+  srt: ["subEdit"],
+  css: ["minify"],
+  js: ["minify"],
   gif: ["gCompress", "gResize", "gVideo"],
   docx: ["wordPDF"],
-  xlsx: ["excelPDF", "excelCsv"],
-  csv: ["csvExcel", "csvJson"],
-  json: ["jsonCsv"],
+  xlsx: ["excelPDF", "excelCsv", "sheetViewer"],
+  csv: ["csvExcel", "csvJson", "sheetViewer"],
+  json: ["jsonCsv", "jsonFormat"],
+  text: ["regex", "urlCodec", "timestamp"],
   md: ["mdPDF"],
   html: ["htmlPDF", "htmlImage"],
   pptx: ["slidesPDF"],
@@ -57,17 +66,51 @@ const batchTools: Record<string, string> = {
 function available(id: string, kind: string, count: number) {
   if (["vMix", "vReplace"].includes(id)) return kind === "video+audio";
   if (id === "vSub") return kind === "video+srt";
-  if (id === "qr" || !supportsInput(id, kind)) return false;
+  if (generates(id) || !supportsInput(id, kind)) return false;
   if (["vMerge", "aMerge"].includes(id)) return count >= 2 && count <= 20;
-  if (["compareImages", "pdfCompare"].includes(id)) return count === 2;
-  if (["collage", "duplicates", "makeWebp", "makeApng"].includes(id))
+  if (["compareImages", "pdfCompare", "docDiff"].includes(id))
+    return count === 2;
+  if (
+    [
+      "collage",
+      "duplicates",
+      "makeWebp",
+      "makeApng",
+      "stitch",
+      "sprite",
+    ].includes(id)
+  )
     return count > 1;
   if (id === "gif") return count >= 2 && count <= 40;
   if (["combine", "merge"].includes(id)) return count >= 2;
   return true;
 }
 
-export function quickTools(files: File[], history: RecentOutput[]) {
+export function suiteCandidates(
+  priority: string[],
+  kind: string,
+  count: number,
+) {
+  return priority.filter(
+    (id) =>
+      available(id, kind, count) &&
+      ![
+        "inspect",
+        "zip",
+        "rename",
+        "fileInfo",
+        "checksum",
+        "duplicates",
+        "typeDetect",
+        "secureZip",
+      ].includes(id),
+  );
+}
+export function quickTools(
+  files: File[],
+  history: RecentOutput[],
+  priority: string[] = [],
+) {
   if (!files.length) return [];
   const kind = selectionKind(files);
   const uses = new Map<string, number>();
@@ -82,6 +125,7 @@ export function quickTools(files: File[], history: RecentOutput[]) {
   const batch = files.length > 1 && batchTools[kind];
   const candidates = new Set([
     ...preferred,
+    ...suiteCandidates(priority, kind, files.length),
     ...(batch ? [batch] : []),
     ...(defaults[kind] ?? []),
     "zip",

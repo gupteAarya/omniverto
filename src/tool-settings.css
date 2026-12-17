@@ -145,7 +145,7 @@ main[data-studio] > :is(.home-overlay, .app-header) {
 }
 .studio-main > :is([role="alert"], [role="status"]) {
   padding: 10px var(--gutter);
-  background: #fff6c6;
+  background: color-mix(in srgb, var(--accent) 34%, white);
   margin: 0;
   max-height: 18vh;
   overflow: auto;
@@ -164,7 +164,7 @@ main[data-studio] > :is(.home-overlay, .app-header) {
   gap: 6px;
 }
 .studio-drop svg {
-  background: #ffef7b;
+  background: var(--accent);
   color: #1f1f26;
   box-sizing: content-box;
   padding: 12px;
@@ -187,7 +187,7 @@ main[data-studio] > :is(.home-overlay, .app-header) {
   display: none;
 }
 .studio-shell :is(button):focus-visible {
-  outline: 2px solid #6551bc;
+  outline: 2px solid var(--control-focus);
   outline-offset: 1px;
 }
 .studio-scroll p,
@@ -310,7 +310,7 @@ main[data-studio] > :is(.home-overlay, .app-header) {
 }
 .step-map .step:has([aria-current]) {
   border-color: #e0c232;
-  background: #fffbe1;
+  background: color-mix(in srgb, var(--accent) 18%, white);
 }
 .choose-step {
   text-align: left;

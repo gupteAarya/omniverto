@@ -28,10 +28,10 @@ body {
   z-index: -1;
   background: linear-gradient(
     100deg,
-    #ffed00bb,
-    #ffea00 25%,
-    #fff22e 85%,
-    #ffea00bc
+    color-mix(in srgb, var(--accent) 73%, transparent),
+    var(--accent) 25%,
+    var(--accent) 85%,
+    color-mix(in srgb, var(--accent) 74%, transparent)
   );
   transform: rotate(-1deg);
   clip-path: polygon(
@@ -92,8 +92,8 @@ body {
 .main-menu .menu-indicator,
 .home-filters button[aria-pressed="true"],
 .catalog-filters button[aria-pressed="true"] {
-  background: linear-gradient(130deg, #fff956, #ffe700);
-  border-color: #fff58a;
+  background: linear-gradient(130deg, var(--accent), var(--accent));
+  border-color: color-mix(in srgb, var(--accent) 69%, white);
 }
 .home-overlay h1 {
   font-size: clamp(2rem, 4.25vw, 4.8rem);
@@ -114,7 +114,7 @@ body {
 .home-controls .dock {
   width: min(100%, 1000px);
   margin: auto;
-  border: 1px solid #fff4ac;
+  border: 1px solid color-mix(in srgb, var(--accent) 49%, white);
 }
 .home-controls .dock:not(:focus-within) {
   box-shadow:
@@ -265,7 +265,10 @@ body {
   translate: -20% 3%;
 }
 [data-tool="convert"] .front svg {
-  background: linear-gradient(#ff93ac, #ffdfaf);
+  background: linear-gradient(
+    #ff93ac,
+    color-mix(in srgb, var(--accent) 47%, white)
+  );
 }
 :is([data-tool="resize"], [data-tool="upscale"]) .sheet {
   rotate: 0deg;
@@ -905,7 +908,7 @@ body {
   background: #929aab;
 }
 .setting-row input:checked {
-  background: #ffdf20;
+  background: var(--accent);
   box-shadow: inset 0 0 0 1px #b39b3055;
 }
 .setting-row input:checked:after {

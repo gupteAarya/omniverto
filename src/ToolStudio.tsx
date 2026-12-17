@@ -1,3 +1,4 @@
+import { generates } from "./suite-catalog";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown,
@@ -44,7 +45,7 @@ export function ToolStudio({
   const current = steps[index];
   const tool = spec(current.id);
   const multi = steps.length > 1;
-  const needsFiles = steps[0].id !== "qr";
+  const needsFiles = !generates(steps[0].id);
   const mismatch = conflict(files, steps);
   const active = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);

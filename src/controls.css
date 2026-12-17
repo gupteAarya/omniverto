@@ -4,12 +4,12 @@
   --field-line: #dce0ea;
   --control-ink: #191b28;
   --control-muted: #596176;
-  --control-mark: #fff6b8;
+  --control-mark: color-mix(in srgb, var(--accent) 42%, white);
   --control-focus: #806900;
   --control-fade: 160ms cubic-bezier(0.22, 0.68, 0.35, 1);
 }
 ::selection {
-  background: #ffed71;
+  background: var(--accent);
   color: var(--control-ink);
 }
 .control-text,
@@ -113,7 +113,7 @@
   outline: 0;
   background: white;
   border-color: var(--control-focus);
-  box-shadow: 0 0 0 3px #ffe52e52;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 32%, transparent);
 }
 .control-menu {
   position: fixed;
@@ -176,7 +176,7 @@
   font-weight: 650;
 }
 .control-menu [role="option"][aria-selected="true"][data-active="true"] {
-  background: #ffef82;
+  background: color-mix(in srgb, var(--accent) 74%, white);
 }
 .control-group,
 .control-menu [role="status"] {
@@ -284,7 +284,7 @@ input.control-slider {
 }
 :is(.studio-actions, .flow-board .actions)
   .add-next:is(:hover, [aria-expanded="true"]) {
-  background: #fffbe1;
+  background: color-mix(in srgb, var(--accent) 18%, white);
   border-color: #d2b42c;
 }
 :is(.studio-actions, .flow-board .actions, .edit-bar, .studio-shell .actions)
@@ -341,7 +341,7 @@ input.control-slider {
 .flow-board .step:is(:focus-within, .running),
 .step-map .step:has([aria-current]) {
   border-color: #d0b41a;
-  box-shadow: 0 0 0 2px #ffeb5533;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 .flow-board .step-index {
   font-size: inherit;

@@ -11,10 +11,12 @@ import {
   PanelRightClose,
   PanelRightOpen,
 } from "lucide-react";
-import { step, type Step } from "./tools";
-import { fileKind, outputKind } from "./workflow";
+import { spec, step, type Step } from "./tools";
+import { fileKind, outputKind, integrate, conflict } from "./workflow";
+import { suiteCandidates } from "./quick-tools";
 
 export type AssistantProps = {
+  preferred: string[];
   files: File[];
   results: File[];
   steps: Step[];
@@ -90,6 +92,7 @@ function Inputs({ files }: { files: File[] }) {
   );
 }
 function Options({
+  preferred,
   steps,
   files,
   onAsk,
@@ -183,6 +186,17 @@ function Options({
     (kind, s) => (s.id === "zip" ? kind : outputKind(s, kind)),
     kinds.size === 1 ? fileKind(files[0]) : "unknown",
   );
+  // After a conversion, suggest tools that accept the intermediate result.
+  const nextIdea =
+    kind !== "unknown" && steps.length < 12
+      ? suiteCandidates(preferred, kind, 1)
+          .filter((id) => !steps.some((s) => s.id === id))
+          .map((id) => ({
+            tool: spec(id),
+            steps: integrate(steps, [step(id)], ""),
+          }))
+          .find((next) => !conflict(files, next.steps))
+      : undefined;
   const ideas: string[] = [];
   if (
     ["image", "video", "gif"].includes(kind) &&
@@ -200,9 +214,18 @@ function Options({
     ideas.push("Mute video");
   if (!steps.some((s) => s.id === "zip")) ideas.push("Zip everything");
   else if (steps.length > 1) ideas.push("Remove ZIP");
-  if (!ideas.length) return null;
+  if (!ideas.length && !nextIdea) return null;
   return (
     <div className="quick-edits">
+      {nextIdea && (
+        <button
+          onClick={() =>
+            onUpdate(nextIdea.steps, "Added " + nextIdea.tool.label + ".")
+          }
+        >
+          {nextIdea.tool.label}
+        </button>
+      )}
       {ideas.map((idea) => (
         <button key={idea} onClick={() => onAsk(idea)}>
           {idea}

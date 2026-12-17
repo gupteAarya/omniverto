@@ -1,5 +1,14 @@
 import { spec, step, type Step } from "./tools";
 
+export const privateField = (id: string, key: string) =>
+  /password|^(values|data|cues|phone|email|ssid|seller|buyer|items)$/i.test(
+    key,
+  ) ||
+  (id === "vcard" && key === "name");
+export const planningFields = (t: ReturnType<typeof spec>) =>
+  t.fields
+    .filter(([key]) => !privateField(t.id, key))
+    .map(([key, , value, choices]) => [key, choices ?? value]);
 export const plannerURL = import.meta.env?.VITE_PLANNER_URL;
 export function validatePlan(data: unknown): Step[] {
   if (!Array.isArray(data) || !data.length || data.length > 12)
@@ -14,7 +23,7 @@ export function validatePlan(data: unknown): Step[] {
         ([key, value]) =>
           typeof value !== "string" ||
           !fields.some(([name]) => name === key) ||
-          /password|^values$/i.test(key),
+          privateField(item.id, key),
       )
     )
       throw Error("The suggested settings are invalid. Try another request.");
@@ -25,13 +34,18 @@ export async function remotePlan(
   prompt: string,
   kinds: string[],
   signal: AbortSignal,
+  preferred: string[] = [],
 ) {
   const response = await fetch(plannerURL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "omit",
     referrerPolicy: "no-referrer",
-    body: JSON.stringify({ prompt, kinds }),
+    body: JSON.stringify({
+      prompt,
+      kinds,
+      ...(preferred.length ? { preferred: preferred.slice(0, 24) } : {}),
+    }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
   });
   if (!response.ok)

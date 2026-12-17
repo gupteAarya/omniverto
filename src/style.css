@@ -255,7 +255,7 @@ footer {
 }
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid #9c8200;
+  outline: 2px solid var(--control-focus);
   outline-offset: 3px;
 }
 footer > .pill {
@@ -1084,9 +1084,9 @@ h1 .highlight::before {
 .all-tools-scroll::-webkit-scrollbar-thumb {
   background: linear-gradient(
     180deg,
-    #fff36a 0%,
+    var(--accent) 0%,
     var(--accent) 56%,
-    #f3dc32 100%
+    var(--accent) 100%
   );
   background-clip: padding-box;
   border: 4px solid transparent;
@@ -1097,7 +1097,12 @@ h1 .highlight::before {
 }
 .all-tools-scroll::-webkit-scrollbar-thumb:hover,
 .all-tools-scroll::-webkit-scrollbar-thumb:active {
-  background: linear-gradient(180deg, #fff77f 0%, #ffe942 56%, #e9cf24 100%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 75%, white) 0%,
+    var(--accent) 56%,
+    #e9cf24 100%
+  );
   background-clip: padding-box;
   border-width: 3px;
   box-shadow:
@@ -1281,7 +1286,12 @@ h1 .highlight::before {
 .main-menu {
   position: relative;
   isolation: isolate;
-  background: linear-gradient(125deg, #ffffffdd, #eaf2ffb8 55%, #fff8e1d9);
+  background: linear-gradient(
+    125deg,
+    #ffffffdd,
+    #eaf2ffb8 55%,
+    color-mix(in srgb, var(--accent) 85%, transparent)
+  );
   border-color: #ffffffee;
   box-shadow:
     0 8px 28px #52688d20,
@@ -1296,7 +1306,12 @@ h1 .highlight::before {
   pointer-events: none;
   opacity: 0;
   border-radius: 28px;
-  background: linear-gradient(145deg, #fff8b8ef, #ffe96cdb 55%, #ffd98ac9);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent) 94%, transparent),
+    color-mix(in srgb, var(--accent) 86%, transparent) 55%,
+    color-mix(in srgb, var(--accent) 79%, transparent)
+  );
   box-shadow:
     0 3px 9px #ad93522e,
     inset 0 1px 2px #fff;
@@ -1326,11 +1341,15 @@ h1 .highlight::before {
 .all-filters button.selected,
 .home-filters button[aria-pressed="true"],
 .all-filters button[aria-pressed="true"] {
-  background: linear-gradient(145deg, #fff7b1ed, #ffe766e8);
-  border-color: #fff8c2;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent) 93%, transparent),
+    color-mix(in srgb, var(--accent) 91%, transparent)
+  );
+  border-color: color-mix(in srgb, var(--accent) 36%, white);
   box-shadow:
     0 4px 12px #b8993f30,
-    inset 0 1px 3px #fffbe3;
+    inset 0 1px 3px color-mix(in srgb, var(--accent) 16%, white);
 }
 .home-filters button:hover,
 .all-filters button:hover {
@@ -1340,7 +1359,12 @@ h1 .highlight::before {
 }
 .dock,
 .search-tools {
-  background: linear-gradient(125deg, #ffffffda, #e7f0ffb3 48%, #fff4e7b8);
+  background: linear-gradient(
+    125deg,
+    #ffffffda,
+    #e7f0ffb3 48%,
+    color-mix(in srgb, var(--accent) 72%, transparent)
+  );
   border: 1px solid #fffffff2;
   box-shadow:
     0 12px 30px #49608720,
@@ -1388,7 +1412,7 @@ h1 .highlight::before {
   font-weight: 550;
 }
 .main-menu .menu-indicator {
-  background: #ffec78;
+  background: var(--accent);
   box-shadow: inset 0 1px 2px #ffffffbd;
 }
 .browse-tools {
@@ -1490,13 +1514,13 @@ h1 .highlight::before {
     inset 0 1px 3px white;
 }
 .search-tools:focus-within {
-  border-color: #cfac35;
+  border-color: var(--control-focus);
   box-shadow:
-    0 0 0 3px #ffeb5559,
+    0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent),
     0 8px 25px #54648a26;
 }
 .main-menu button:focus-visible {
-  outline: 2px solid #775f12;
+  outline: 2px solid var(--control-focus);
   outline-offset: -3px;
 }
 .dock.composer-resizing {
@@ -1572,8 +1596,8 @@ h1 .highlight::before {
     box-shadow 0.25s;
 }
 .catalog-search:focus-within {
-  border-color: #b6a042;
-  box-shadow: 0 0 0 3px #ffeb5540;
+  border-color: var(--control-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 .catalog-search input {
   flex: 1;
@@ -1680,7 +1704,7 @@ h1 .highlight::before {
   margin-right: 7px;
 }
 .outlined-category legend small {
-  background: #fff9cc;
+  background: color-mix(in srgb, var(--accent) 30%, white);
   border-radius: 7px;
   padding: 2px 6px;
   color: #60552b;
@@ -1740,9 +1764,9 @@ h1 .highlight::before {
   padding-inline: 18px;
 }
 .catalog-search:focus-within {
-  border-color: #ab8e2c;
+  border-color: var(--control-focus);
   box-shadow:
-    0 0 0 3px #ffe95838,
+    0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent),
     inset 0 1px 3px white;
 }
 [data-glow="off"] .dock::before {
@@ -1800,7 +1824,12 @@ h1 .highlight::before {
   padding: 25px;
   border: 1px solid #ffffffed;
   border-radius: 28px;
-  background: linear-gradient(145deg, #fffffff5, #f5f7ffed 75%, #fff9e3ed);
+  background: linear-gradient(
+    145deg,
+    #fffffff5,
+    #f5f7ffed 75%,
+    color-mix(in srgb, var(--accent) 93%, transparent)
+  );
   backdrop-filter: blur(30px) saturate(140%);
   box-shadow:
     0 18px 56px #29364a38,
@@ -1877,7 +1906,7 @@ h1 .highlight::before {
   padding: 32px 18px;
 }
 .bookmarks-page .history-mark {
-  background: #fff2a1;
+  background: color-mix(in srgb, var(--accent) 55%, white);
   transform: none;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1891,7 +1920,7 @@ h1 .highlight::before {
 }
 .bookmarks-shortcut:hover,
 .extension-shortcut:hover {
-  background: #fff8c9;
+  background: color-mix(in srgb, var(--accent) 32%, white);
 }
 .drop-hint {
   position: fixed;
@@ -1917,7 +1946,7 @@ h1 .highlight::before {
   height: 19px;
 }
 .bookmarks-shortcut small {
-  background: #ffeb78;
+  background: var(--accent);
   border-radius: 999px;
   padding: 2px 6px;
 }
@@ -1963,7 +1992,7 @@ h1 .highlight::before {
   width: 42px;
   height: 42px;
   border-radius: 13px;
-  background: #fff6bc;
+  background: color-mix(in srgb, var(--accent) 39%, white);
   color: #776009;
 }
 .workspace footer {
@@ -2020,7 +2049,11 @@ h1 .highlight::before {
   display: grid;
   place-items: center;
   color: #705b08;
-  background: linear-gradient(135deg, #fffbe5, #ffe65b);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 15%, white),
+    var(--accent)
+  );
   border-radius: 21px;
   transform: rotate(-5deg);
 }

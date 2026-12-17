@@ -1,8 +1,10 @@
 import { groups } from "./directory";
 import { spec, step, type Step } from "./tools";
 
+import { specialty, generates } from "./suite-catalog";
 const extensions: Record<string, string> = {
-  image: "jpg jpeg webp png bmp avif heic tif tiff",
+  image: "jpg jpeg webp png bmp avif heic",
+  tiff: "tif tiff",
   video: "mp4 mov mkv webm avi m4v",
   audio: "wav mp3 aac m4a flac ogg opus",
   gif: "gif",
@@ -17,6 +19,12 @@ const extensions: Record<string, string> = {
   md: "md markdown",
   html: "htm html",
   srt: "srt",
+  text: "txt log b64 base64",
+  svg: "svg",
+  css: "css",
+  js: "js mjs cjs",
+  raw: "raw nef dng cr2 cr3 arw raf orf rw2 pef srw",
+  hdr: "hdr",
 };
 export function extensionKind(file: File) {
   const dot = file.name.lastIndexOf(".");
@@ -27,6 +35,10 @@ export function extensionKind(file: File) {
   );
 }
 export function fileKind(file: File) {
+  const ext = extensionKind(file);
+  if (ext && ["raw", "hdr", "svg", "srt"].includes(ext)) return ext;
+  if (file.type === "image/tiff" || ext === "tiff") return "tiff";
+  if (file.type === "image/svg+xml") return "svg";
   if (file.type === "image/gif") return "gif";
   if (file.type === "application/pdf") return "pdf";
   const type = file.type.split("/")[0];
@@ -118,6 +130,8 @@ const families = {
   GIFs: "gif",
 };
 function allowed(id: string) {
+  const tool = specialty.get(id);
+  if (tool) return tool.inputs;
   if (accepts[id]) return accepts[id];
   for (const [group, kind] of Object.entries(families))
     if (groups[group].includes(id)) return [kind];
@@ -128,6 +142,13 @@ export function supportsInput(id: string, kind: string) {
   return !kinds.length || kinds.includes(kind);
 }
 export function outputKind(s: Step, kind: string): string {
+  const tool = specialty.get(s.id);
+  if (tool) {
+    if (s.id === "cmyk" && s.p.mode === "CMYK TIFF") return "tiff";
+    if (s.id === "minify")
+      return s.p.language === "Auto" ? kind : s.p.language.toLowerCase();
+    return tool.output;
+  }
   if (s.id === "archive") return s.p.format.toLowerCase();
   return (
     outputs[s.id] ??
@@ -159,6 +180,11 @@ export function conflict(files: File[], steps: Step[]): Conflict | undefined {
     };
   let kinds = new Set(files.length ? files.map(fileKind) : ["unknown"]);
   for (const [index, s] of steps.entries()) {
+    if (index && generates(s.id))
+      return {
+        reason:
+          spec(s.id).label + " creates a new file. Move it to the first step.",
+      };
     const bad = [...kinds].find(
       (k) => k !== "unknown" && !supportsInput(s.id, k),
     );
@@ -438,7 +464,9 @@ export function summary(previous: Step[], next: Step[]) {
           Object.keys(s.p).find(
             (key) =>
               before.p[key] !== s.p[key] &&
-              !/password|text|pattern|name|^values$/i.test(key),
+              !/password|text|pattern|name|^(values|data|cues|phone|email|ssid|seller|buyer|items)$/i.test(
+                key,
+              ),
           );
         const key =
           changedKey ||

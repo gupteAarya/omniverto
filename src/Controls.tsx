@@ -1,3 +1,4 @@
+import { generates } from "./suite-catalog";
 import {
   useId,
   useLayoutEffect,
@@ -354,7 +355,7 @@ const tools = Object.entries(groups).flatMap(([group, ids]) =>
     return { label, value, group, Icon };
   }),
 );
-const nextTools = tools.filter((o) => o.value !== "qr");
+const nextTools = tools.filter((o) => !generates(o.value));
 
 export function ToolPicker({
   onSelect,

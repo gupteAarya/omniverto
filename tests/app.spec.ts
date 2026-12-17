@@ -1,3 +1,4 @@
+import { catalog } from "../src/tools";
 import { test, expect } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import { zipSync, unzipSync } from "fflate";
@@ -444,7 +445,7 @@ for (const id of newIds)
 test("complete directory, clipboard and original preview", async ({ page }) => {
   await expect(page.locator(".brand")).toHaveText("omniverto");
 
-  await expect(page.locator(".tile")).toHaveCount(129);
+  await expect(page.locator(".tile")).toHaveCount(catalog.length);
   const png = await fixture(page);
   await page.evaluate((b64) => {
     const data = Uint8Array.from(atob(b64), (v) => v.charCodeAt(0)),

@@ -21,3 +21,12 @@ declare module "gifenc" {
     palette: number[][],
   ): Uint8Array;
 }
+declare module "csso" {
+  export function minify(css: string): { css: string };
+}
+declare module "parse-hdr" {
+  export default function parse(buffer: Uint8Array): {
+    shape: [number, number];
+    data: Float32Array;
+  };
+}

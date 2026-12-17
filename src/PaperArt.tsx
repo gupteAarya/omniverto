@@ -1,4 +1,5 @@
 import { memo, type CSSProperties } from "react";
+import { specialty } from "./suite-catalog";
 import { extraById } from "./expansion";
 import { scenes } from "./paper-scenes";
 import parts from "./paper-parts.svg";
@@ -49,7 +50,7 @@ export const PaperArt = memo(function PaperArt({
   tool: (typeof catalog)[number];
 }) {
   const { id, Icon } = tool;
-  const extra = extraById.get(id);
+  const extra = extraById.get(id) ?? specialty.get(id);
   if (extra)
     return (
       <div

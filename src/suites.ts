@@ -1,0 +1,223 @@
+import { useState, useLayoutEffect, useMemo } from "react";
+import { catalog } from "./tools";
+import { groups } from "./directory";
+import { specialties } from "./suite-catalog";
+import {
+  Layers3,
+  CodeXml,
+  GraduationCap,
+  Clapperboard,
+  Aperture,
+  BriefcaseBusiness,
+} from "lucide-react";
+export const themes = {
+  general: {
+    name: "General",
+    Icon: Layers3,
+    color: "#ffeb55",
+    focus: "#745c00",
+    description: "Everyday file essentials across all categories.",
+    defaults: "convert compress merge",
+  },
+  developer: {
+    name: "Developer",
+    Icon: CodeXml,
+    color: "#69e3ca",
+    focus: "#006555",
+    description: "Prepare web assets, format data and test code.",
+    defaults:
+      "jsonFormat favicon base64 checksum typeDetect resize compress convert tiles zip",
+  },
+  student: {
+    name: "Student & Applicant",
+    Icon: GraduationCap,
+    color: "#91cdff",
+    focus: "#114e93",
+    description: "Prepare application photos, scans and printouts.",
+    defaults:
+      "examPhoto examSign merge passport compress pdf pdfCompress sign scan text searchable wordPDF",
+  },
+  creator: {
+    name: "Creator",
+    Icon: Clapperboard,
+    color: "#ffa6cd",
+    focus: "#98265a",
+    description: "Create posts, thumbnails, clips and captions.",
+    defaults:
+      "social carousel youtube trim vConvert vSub gif vFrames aFade watermark",
+  },
+  design: {
+    name: "Photography & Design",
+    Icon: Aperture,
+    color: "#c6b0ff",
+    focus: "#543598",
+    description: "Develop photos, manage colour and make artwork.",
+    defaults:
+      "rawPhoto profile palette editor crop resize collage compareImages exif histogram vector dpi",
+  },
+  business: {
+    name: "Business & Office",
+    Icon: BriefcaseBusiness,
+    color: "#9ab5fa",
+    focus: "#263f8b",
+    description: "Check documents, review data and issue invoices.",
+    defaults:
+      "invoice sheetViewer verifyPdf merge split sign pdfCompare wordPDF excelPDF csvExcel fill secureZip",
+  },
+};
+export type Theme = keyof typeof themes;
+export const keys = Object.keys(themes) as Theme[];
+export type Suite = {
+  id: string;
+  name: string;
+  theme: Theme;
+  tools: string[];
+  quick: string[];
+  pins: string[];
+};
+const ids = new Set(catalog.map((t) => t.id));
+function clean(list: unknown, within = ids) {
+  return Array.isArray(list)
+    ? [
+        ...new Set(
+          list.filter(
+            (x): x is string => typeof x === "string" && within.has(x),
+          ),
+        ),
+      ]
+    : [];
+}
+export function defaults(id: Theme): Suite {
+  const { name, defaults } = themes[id],
+    first = clean(defaults.split(" "));
+  const tools =
+    id === "general"
+      ? Object.values(groups).flat()
+      : clean([
+          ...first,
+          ...specialties.filter((t) => t.suite === id).map((t) => t.id),
+        ]);
+  return { id, name, theme: id, tools, quick: first.slice(0, 3), pins: [] };
+}
+export function personal(id: string, name: string): Suite {
+  return { id, name, theme: "general", tools: [], quick: [], pins: [] };
+}
+const storage = "omniverto.suites.v1";
+type State = { active: string; saved: Suite[] };
+function load(): State {
+  try {
+    const raw = JSON.parse(localStorage.getItem(storage) ?? "null");
+    const saved: Suite[] = [];
+    for (const item of raw?.saved ?? []) {
+      if (
+        !item ||
+        typeof item.id !== "string" ||
+        !(keys.includes(item.id) || /^custom-[\w-]+$/.test(item.id)) ||
+        !keys.includes(item.theme) ||
+        typeof item.name !== "string" ||
+        !item.name.trim() ||
+        saved.some((s) => s.id === item.id)
+      )
+        continue;
+      const tools = clean(item.tools),
+        include = new Set(tools);
+      saved.push({
+        id: item.id,
+        name: keys.includes(item.id)
+          ? themes[item.id as Theme].name
+          : item.name.slice(0, 36),
+        theme: item.theme,
+        tools,
+        quick: clean(item.quick, include).slice(0, 3),
+        pins: clean(item.pins, include),
+      });
+    }
+    return {
+      active:
+        keys.includes(raw?.active) || saved.some((s) => s.id === raw?.active)
+          ? raw.active
+          : "",
+      saved,
+    };
+  } catch {
+    return { active: "", saved: [] };
+  }
+}
+export function useSuites() {
+  const [state, set] = useState(load);
+  const [show, setShow] = useState(!state.active);
+  const [failed, warn] = useState(false);
+  const all = useMemo(
+    () => [
+      ...keys.map((id) => state.saved.find((s) => s.id === id) ?? defaults(id)),
+      ...state.saved.filter((s) => s.id.startsWith("custom-")),
+    ],
+    [state.saved],
+  );
+  const active = all.find((s) => s.id === state.active) ?? all[0];
+  const theme = themes[active.theme];
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = active.theme;
+    root.style.setProperty("--accent", theme.color);
+    root.style.setProperty("--control-focus", theme.focus);
+  }, [active.theme, theme]);
+  function persist(active: string, saved = state.saved) {
+    const next = { active, saved };
+    set(next);
+    try {
+      localStorage.setItem(storage, JSON.stringify(next));
+      warn(false);
+    } catch {
+      warn(true);
+    }
+    setShow(false);
+  }
+  function save(s: Suite) {
+    const saved = state.saved.filter((t) => t.id !== s.id);
+    const preset = keys.includes(s.id as Theme)
+      ? defaults(s.id as Theme)
+      : null;
+    if (
+      !preset ||
+      s.theme !== preset.theme ||
+      s.pins.length ||
+      s.tools.join() !== preset.tools.join() ||
+      s.quick.join() !== preset.quick.join()
+    )
+      saved.push(s);
+    persist(s.id, saved);
+  }
+  function remove(id: string) {
+    persist(
+      state.active === id ? "general" : state.active || "general",
+      state.saved.filter((s) => s.id !== id),
+    );
+  }
+  const order = useMemo(
+    () => [
+      ...active.pins,
+      ...active.tools.filter((id) => !active.pins.includes(id)),
+    ],
+    [active],
+  );
+  const priority =
+    active.id === "general" && !state.saved.includes(active)
+      ? []
+      : [...new Set([...active.pins, ...active.quick, ...order])];
+  return {
+    active,
+    all,
+    order,
+    priority,
+    failed,
+    show,
+    first: !state.active,
+    open: () => setShow(true),
+    close: () => (state.active ? setShow(false) : persist("general")),
+    select: (id: string) => persist(id),
+    remove,
+    save,
+  };
+}
+export type Suites = ReturnType<typeof useSuites>;

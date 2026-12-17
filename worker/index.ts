@@ -1,17 +1,11 @@
 import { catalog } from "../src/tools";
-import { validatePlan } from "../src/remote-plan";
+import { validatePlan, planningFields } from "../src/remote-plan";
 
 type Env = {
   APP_ORIGIN: string;
   AI: { run: (id: string, data: unknown) => Promise<{ response: unknown }> };
 };
-const schema = catalog.map((t) => [
-  t.id,
-  t.label,
-  t.fields
-    .filter(([key]) => !/password|^values$/i.test(key))
-    .map(([key, , value, choices]) => [key, choices ?? value]),
-]);
+const schema = catalog.map((t) => [t.id, t.label, planningFields(t)]);
 export default {
   async fetch(request: Request, env: Env) {
     if (!env.APP_ORIGIN || request.headers.get("Origin") !== env.APP_ORIGIN)
@@ -30,7 +24,8 @@ export default {
       Number(request.headers.get("Content-Length") ?? Infinity) > 12000
     )
       return new Response(null, { status: 400, headers });
-    const { prompt, kinds } = (await request.json().catch(() => null)) ?? {};
+    const { prompt, kinds, preferred } =
+      (await request.json().catch(() => null)) ?? {};
     if (
       typeof prompt !== "string" ||
       !prompt.trim() ||
@@ -47,7 +42,14 @@ export default {
             role: "system",
             content:
               "Return JSON {steps:[{id,p}]} for requested file operations only. Use string values in p. Return empty steps if unclear. Never include passwords. Tools [id,label,fields with defaults or choices]: " +
-              JSON.stringify(schema),
+              JSON.stringify(schema) +
+              (Array.isArray(preferred)
+                ? ". Prefer compatible tools among " +
+                  preferred
+                    .slice(0, 24)
+                    .filter((id) => catalog.some((t) => t.id === id))
+                    .join(",")
+                : ""),
           },
           { role: "user", content: JSON.stringify({ prompt, kinds }) },
         ],

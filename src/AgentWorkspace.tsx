@@ -163,8 +163,8 @@ export function AgentWorkspace({
               )}
               {onCloud && (
                 <small>
-                  Ask cloud AI sends the current prompt and file types to
-                  Cloudflare. Leave sensitive details out.
+                  Ask cloud AI sends the prompt, file types and preferred tool
+                  IDs to Cloudflare. Leave sensitive details out.
                 </small>
               )}
               <div className="reply-options">

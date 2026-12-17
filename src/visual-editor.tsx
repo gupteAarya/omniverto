@@ -18,6 +18,7 @@ import {
 } from "./tools";
 import { fileKind, supportsInput } from "./workflow";
 import { run } from "./engine";
+import { optional } from "./suite-catalog";
 import { read } from "./image";
 import "./visual-editor.css";
 
@@ -25,6 +26,16 @@ const crops = ["crop", "vCrop", "gCrop", "pdfCrop", "redact"];
 const marks = ["watermark", "sign", "pdfMark", "vMark", "gText"];
 const trims = ["trim", "aTrim"];
 const effects = [
+  "signClear",
+  "stencil",
+  "pixelArt",
+  "social",
+  "youtube",
+  "meme",
+  "avatar",
+  "examPhoto",
+  "examSign",
+  "passport",
   "remove",
   "background",
   "padding",
@@ -46,6 +57,12 @@ const visualTools = new Set([
   ...marks,
   ...effects,
   "sample",
+  "videoThumb",
+  "vertical",
+  "videoSheet",
+  "subEdit",
+  "sheetViewer",
+  "perspective",
   "gEdit",
   "fill",
   "pdfEdit",
@@ -129,6 +146,7 @@ function StepFields({
       {spec(id).fields.map(([k, label, , options]) => {
         if (
           k === "inputOrder" ||
+          (visual && k === "cues") ||
           (k === "split" && p.mode !== "Split") ||
           k === "values"
         )
@@ -169,7 +187,15 @@ function StepFields({
           <div key={k} className="tool-field">
             <label>
               {label}
-              {options ? (
+              {["items", "cues", "data"].includes(k) ? (
+                <textarea
+                  className="control-text suite-text"
+                  rows={k === "items" ? 4 : 8}
+                  spellCheck={false}
+                  value={p[k]}
+                  onChange={(e) => edit(e.target.value)}
+                />
+              ) : options ? (
                 <Picker
                   label={label}
                   value={p[k]}
@@ -793,6 +819,7 @@ function Surface({
     async function render() {
       let out: Blob = file;
       if (
+        id !== "videoThumb" &&
         !overlay &&
         !sample &&
         id !== "fill" &&
@@ -918,6 +945,16 @@ function Surface({
       });
     }
   }
+  useEffect(() => {
+    if (
+      id === "videoThumb" &&
+      clip.current &&
+      duration &&
+      +p.time >= 0 &&
+      +p.time < duration
+    )
+      clip.current.currentTime = +p.time;
+  }, [id, p.time, duration]);
   const changePage = (n: number) =>
     p.page ? update({ page: String(n) }) : setPage(n);
   const valid =
@@ -1030,11 +1067,13 @@ function Surface({
           Choose a frame
           <Slider
             min={0}
-            max={duration}
+            max={id === "videoThumb" ? Math.max(0, duration - 0.01) : duration}
             step={0.01}
+            value={id === "videoThumb" ? p.time : undefined}
             defaultValue={0}
             onChange={(e) => {
               if (clip.current) clip.current.currentTime = +e.target.value;
+              if (id === "videoThumb") update({ time: e.target.value });
             }}
           />
         </label>
@@ -1188,7 +1227,9 @@ export function VisualEditor({
       warn(error.textContent || "Check the settings.");
       return;
     }
-    const missing = spec(s.id).fields.find(([key]) => !s.p[key]?.trim());
+    const missing = spec(s.id).fields.find(
+      ([key]) => !optional(s.id, key) && !s.p[key]?.trim(),
+    );
     if (missing) {
       warn(missing[1] + " is required.");
       return;
@@ -1258,7 +1299,7 @@ export function InlineEditor({
     error?: string;
   }>();
   useEffect(() => {
-    if (!visual || !index || !files.length) return;
+    if (!visual || !index) return;
     let stale = false;
     const timer = setTimeout(() => {
       run(files, JSON.parse(prefix), () => {}).then(
@@ -1281,7 +1322,6 @@ export function InlineEditor({
       : null;
   const batch = index ? result?.batch : files;
   if (
-    !files.length ||
     !visual ||
     !batch?.length ||
     !batch.every((file) => supportsInput(s.id, fileKind(file)))
@@ -1319,6 +1359,7 @@ function EditorBody({ files, s, update }: { files: File[] } & Edit) {
   }
   const fileKey = [index, file.name, file.size, file.lastModified].join("-");
   const playing =
+    s.id !== "videoThumb" &&
     ["audio", "video"].includes(kind) &&
     !crops.includes(s.id) &&
     s.id !== "vMark";
@@ -1341,7 +1382,22 @@ function EditorBody({ files, s, update }: { files: File[] } & Edit) {
         ) : (
           <strong>{file.name}</strong>
         )}
-        {["collage", "compareImages"].includes(s.id) && files.length >= 2 ? (
+        {s.id === "docDiff" ? (
+          <p>
+            Compare the first file with the second. Removed text appears in [−
+            −] and additions in [+ +].
+          </p>
+        ) : s.id === "perspective" ? (
+          <Corners file={file} s={s} update={update} />
+        ) : s.id === "sheetViewer" || s.id === "subEdit" ? (
+          <SourceEditor file={file} s={s} update={update} />
+        ) : [
+            "collage",
+            "compareImages",
+            "sprite",
+            "stitch",
+            "photoSheet",
+          ].includes(s.id) && files.length >= 2 ? (
           <Composite files={files} s={s} />
         ) : playing ? (
           <Playback key={fileKey} file={file} s={s} update={update} />
@@ -1593,5 +1649,143 @@ function FrameEditor({ file, s, update }: { file: File } & Edit) {
         Restore all frames
       </button>
     </div>
+  );
+}
+
+function Corners({ file, s, update }: Edit & { file: File }) {
+  const url = useURL(file);
+  const v = s.p.corners.split(",").map(Number);
+  const valid = v.length === 8 && v.every((x) => x >= 0 && x <= 100);
+  function move(i: number, x: number, y: number) {
+    const next = v.slice();
+    next.splice(
+      i * 2,
+      2,
+      clamp(Math.round(x), 0, 100),
+      clamp(Math.round(y), 0, 100),
+    );
+    update({ corners: next.join(",") });
+  }
+  return (
+    <div className="preview-pad">
+      <div className="corner-editor">
+        {url && <img src={url} alt="Document corners" draggable={false} />}
+        {valid && (
+          <>
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+              <polygon
+                points={s.p.corners}
+                fill="var(--accent)"
+                fillOpacity=".17"
+                stroke="var(--control-focus)"
+                strokeWidth="2"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+            {["Top left", "Top right", "Bottom right", "Bottom left"].map(
+              (name, i) => (
+                <button
+                  key={i}
+                  aria-label={name + " corner"}
+                  style={{ left: v[i * 2] + "%", top: v[i * 2 + 1] + "%" }}
+                  onPointerDown={(e) =>
+                    e.currentTarget.setPointerCapture(e.pointerId)
+                  }
+                  onPointerMove={(e) => {
+                    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                    const b =
+                      e.currentTarget.parentElement!.getBoundingClientRect();
+                    move(
+                      i,
+                      (100 * (e.clientX - b.x)) / b.width,
+                      (100 * (e.clientY - b.y)) / b.height,
+                    );
+                  }}
+                  onKeyDown={(e) => {
+                    if (!e.key.startsWith("Arrow")) return;
+                    e.preventDefault();
+                    move(
+                      i,
+                      v[i * 2] +
+                        (e.key === "ArrowLeft"
+                          ? -1
+                          : e.key === "ArrowRight"
+                            ? 1
+                            : 0),
+                      v[i * 2 + 1] +
+                        (e.key === "ArrowUp"
+                          ? -1
+                          : e.key === "ArrowDown"
+                            ? 1
+                            : 0),
+                    );
+                  }}
+                />
+              ),
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+function SourceEditor({ file, s, update }: Edit & { file: File }) {
+  const [rows, setRows] = useState<string[][]>([]),
+    [data, setData] = useState(""),
+    [error, fail] = useState("");
+  useEffect(() => {
+    let old = false;
+    async function load() {
+      if (s.id === "subEdit") {
+        const text = await file.text();
+        if (!old) setData(text);
+      } else {
+        const { sheetRows } = await import("./suite-documents");
+        const rows = await sheetRows(file, s.p.sheet);
+        if (!old) setRows(rows);
+      }
+      if (!old) fail("");
+    }
+    load().catch((e) => {
+      if (!old) fail(e.message);
+    });
+    return () => {
+      old = true;
+    };
+  }, [file, s.id, s.p.sheet]);
+  if (error) return <p role="status">{error}</p>;
+  if (s.id === "subEdit")
+    return (
+      <label>
+        Subtitle text and timing
+        <textarea
+          className="control-text suite-text"
+          rows={14}
+          value={s.p.cues === "\n" ? "" : s.p.cues || data}
+          // Empty means untouched in saved steps. A blank cue still needs validation.
+          onChange={(e) => update({ cues: e.target.value || "\n" })}
+        />
+      </label>
+    );
+  return (
+    <>
+      <p>{rows.length} rows · Previewing up to 200 rows and 40 columns</p>
+      <div className="suite-table" tabIndex={0}>
+        <table>
+          {
+            <tbody>
+              {rows.slice(0, 200).map((row, i) => (
+                <tr key={i}>
+                  <th>{i + 1}</th>
+                  {row.slice(0, 40).map((value, j) => (
+                    <td key={j}>{value}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          }
+        </table>
+      </div>
+    </>
   );
 }

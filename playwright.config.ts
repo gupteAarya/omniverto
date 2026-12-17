@@ -4,6 +4,21 @@ export default defineConfig({
   timeout: 35000,
   use: {
     channel: "chrome",
+    // Existing page tests represent returning General users. suites.spec.ts starts fresh.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: "http://127.0.0.1:4174",
+          localStorage: [
+            {
+              name: "omniverto.suites.v1",
+              value: JSON.stringify({ active: "general", saved: [] }),
+            },
+          ],
+        },
+      ],
+    },
     baseURL: "http://127.0.0.1:4174",
     acceptDownloads: true,
   },

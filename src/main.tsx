@@ -58,7 +58,7 @@ import {
   outputKind,
   summary,
 } from "./workflow";
-import { remotePlan, plannerURL } from "./remote-plan";
+import { remotePlan, plannerURL, privateField } from "./remote-plan";
 import { run } from "./engine";
 import { quickTools, recentOutputs, type RecentOutput } from "./quick-tools";
 import "@fontsource-variable/inter";
@@ -224,7 +224,11 @@ function ToolCard({
     </button>
   );
 }
+import { useSuites } from "./suites";
+import { SuiteMenu, SuiteButton } from "./SuiteMenu";
 function App() {
+  const suites = useSuites();
+  const suite = suites.active;
   const [bookmarks, setBookmarks] = useState<{ name: string; steps: Step[] }[]>(
     () => {
       try {
@@ -256,7 +260,7 @@ function App() {
         s.id,
         Object.fromEntries(
           Object.entries(s.p).filter(
-            ([key]) => !/password|^values$/i.test(key),
+            ([key]) => key !== "name" && !privateField(s.id, key),
           ),
         ),
       ),
@@ -412,7 +416,7 @@ function App() {
   }, [panel, gridRef]);
   useHomeDrift(
     gridRef,
-    !panel && !workflow && !modal && !drag && drift[0],
+    !panel && !workflow && !modal && !drag && !suites.show && drift[0],
     !!query.trim(),
   );
   const appRef = useRef<HTMLElement>(null);
@@ -539,6 +543,12 @@ function App() {
         : [...current, category],
     );
   }
+  useLayoutEffect(() => {
+    if (!panel) {
+      setSelectedCategories([]);
+      gridRef.current?.scrollTo(0, 0);
+    }
+  }, [suite, gridRef]);
   const homeGroups = Object.entries(groups)
     .filter(
       ([category]) =>
@@ -560,7 +570,7 @@ function App() {
   );
   const toolsForHome = selectedCategories.length
     ? homeGroups
-    : [["", homeGroups.flatMap(([, tools]) => tools)] as const];
+    : [["", searchTools(suites.order, toolSearch)] as const];
   function add(list: FileList | null) {
     if (!list?.length || busy || editing) return;
     const incoming = Array.from(list);
@@ -783,7 +793,17 @@ function App() {
       if (command.length > 2000)
         throw Error("Describe a task in up to 2,000 characters.");
       const edit = directEdit(command, base);
-      const local = () => plan(command, files, false, undefined, signal, kind);
+      const local = () =>
+        plan(
+          command,
+          files,
+          false,
+          undefined,
+          signal,
+          kind,
+          base,
+          suites.priority,
+        );
       const generate = async () => {
         if (edit) return { steps: edit, source: "Quick commands" };
         if (cloud)
@@ -791,6 +811,7 @@ function App() {
             command,
             kind === "unknown" ? kinds : [kind],
             signal,
+            suites.priority,
           );
         if (!useModel) return local();
         if (
@@ -816,6 +837,7 @@ function App() {
             signal,
             kind,
             base,
+            suites.priority,
           );
         } catch {
           if (signal.aborted) return;
@@ -857,7 +879,9 @@ function App() {
       show("work");
     } catch (e) {
       requestClarification(
-        cloud ? { reason: err(e) } : clarify(command, files, err(e)),
+        cloud
+          ? { reason: err(e) }
+          : clarify(command, files, err(e), suites.priority),
       );
     } finally {
       if (planner.current === controller) {
@@ -1059,8 +1083,8 @@ function App() {
             </label>
             {plannerURL && (
               <p>
-                Only “Ask cloud AI” sends your current instructions and file
-                types to Cloudflare. Your files stay here.
+                “Ask cloud AI” sends your current instructions, file types and
+                preferred tool IDs to Cloudflare. Your files stay here.
               </p>
             )}
             <p className="device-note">
@@ -1399,17 +1423,31 @@ function App() {
               Settings
             </button>
           </nav>
-          <button
-            className="privacy"
-            aria-haspopup="dialog"
-            onClick={() => show("privacy")}
-          >
-            <LockKeyhole size={16} />{" "}
-            {agentOpen && source === "Cloud AI"
-              ? "Files on device"
-              : "On device"}
-          </button>
+          <div className="header-actions">
+            <SuiteButton s={suites} />
+            <button
+              aria-label={
+                agentOpen && source === "Cloud AI"
+                  ? "Files on device"
+                  : "On device"
+              }
+              className="privacy"
+              aria-haspopup="dialog"
+              onClick={() => show("privacy")}
+            >
+              <LockKeyhole size={16} />{" "}
+              {agentOpen && source === "Cloud AI"
+                ? "Files on device"
+                : "On device"}
+            </button>
+          </div>
         </header>
+        {suites.show && <SuiteMenu s={suites} />}
+        {suites.failed && (
+          <span role="alert" className="suite-note">
+            Storage unavailable. Changes apply to this visit only.
+          </span>
+        )}
         {!panel && !workflow && (
           <>
             <h1 data-view-entrance>
@@ -1455,27 +1493,30 @@ function App() {
               {promptComposer}
               {message && !workflow && <p role="alert">{message}</p>}
               <div className="home-shortcuts">
-                {!workflow && files.length > 0 && (
+                {!workflow && (files.length > 0 || suite.quick.length > 0) && (
                   <div
                     role="group"
-                    aria-label="Quick tools"
+                    aria-label={
+                      files.length ? "Quick tools" : "Suite shortcuts"
+                    }
                     className="quick-tools"
                   >
-                    {quickTools(files, history).map(
-                      ({ id, label, color, Icon }) => (
-                        <button
-                          type="button"
-                          key={id}
-                          className={"glass browse-tools " + color}
-                          aria-label={label}
-                          onClick={() => choose(id)}
-                          disabled={!!busy}
-                        >
-                          <Icon size={17} aria-hidden="true" />
-                          {label.replace(/ formats$/, "")}
-                        </button>
-                      ),
-                    )}
+                    {(files.length
+                      ? quickTools(files, history, suites.priority)
+                      : suite.quick.map(spec)
+                    ).map(({ id, label, color, Icon }) => (
+                      <button
+                        type="button"
+                        key={id}
+                        className={"glass browse-tools " + color}
+                        aria-label={files.length ? label : "Open " + label}
+                        onClick={() => choose(id)}
+                        disabled={!!busy}
+                      >
+                        <Icon size={17} aria-hidden="true" />
+                        {label.replace(/ formats$/, "")}
+                      </button>
+                    ))}
                   </div>
                 )}
                 <button
@@ -1499,6 +1540,7 @@ function App() {
       {agentOpen && origin && (
         <AgentWorkspace
           origin={origin}
+          preferred={suites.priority}
           composer={promptComposer}
           steps={steps}
           files={files}
@@ -1575,6 +1617,11 @@ function App() {
               </div>
             </section>
           ))}
+          {!selectedCategories.length && !suite.tools.length && (
+            <p className="empty-tools">
+              Choose Tool Suites to add tools, or browse All tools.
+            </p>
+          )}
           {homeGroups.length === 0 && (
             <p className="empty-tools">No tools match “{toolSearch}”.</p>
           )}

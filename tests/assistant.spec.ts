@@ -242,3 +242,22 @@ test("new local commands build compatible steps and retain settings", () => {
   ]);
   expect(parse("extract embedded images", [pdf])).toEqual([step("embedded")]);
 });
+
+test("changing suites updates compatible next steps without replacing a plan", async ({
+  page,
+}) => {
+  await attach(page);
+  await ask(page, "resize to 400px");
+  const steps = page.locator(".flow-board summary");
+  await expect(steps).toHaveCount(1);
+  await page.getByRole("button", { name: /Tool Suites/ }).click();
+  await page.getByRole("button", { name: "Use Developer" }).click();
+  const ideas = page.locator(".request-rail .quick-edits");
+  await expect(ideas.getByRole("button").first()).toHaveText(
+    "Favicon generator",
+  );
+  await ideas.getByRole("button", { name: "Favicon generator" }).click();
+  await expect(steps).toHaveCount(2);
+  await expect(steps.first()).toContainText("400");
+  await expect(steps.last()).toContainText("Favicon generator");
+});

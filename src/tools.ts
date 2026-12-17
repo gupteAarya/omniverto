@@ -273,6 +273,7 @@ const summaries: Record<string, string> = {
   vCompress: "Shrink a video to a target size.",
   archive: "Switch between ZIP and TAR archives.",
 };
+import { specialties } from "./suite-catalog";
 import { expansion } from "./expansion";
 const colours: Record<string, string> = {
   Images: "green",
@@ -283,9 +284,17 @@ const colours: Record<string, string> = {
   Documents: "blue",
   "Files and utilities": "orange",
 };
-for (const { id, label, Icon, group, fields, hint } of expansion)
+for (const { id, label, Icon, group, fields, hint } of [
+  ...expansion,
+  ...specialties,
+])
   additions.push([id, label, Icon, colours[group], [...fields], hint]);
 export const orderedTools = [
+  "sprite",
+  "stitch",
+  "photoSheet",
+  "printSheet",
+  "docDiff",
   "collage",
   "compareImages",
   "makeWebp",
@@ -334,8 +343,9 @@ export const catalog = [...tools, ...additions].map(
     description: summaries[id] ?? hint.split(". ")[0].replace(/\.?$/, "."),
   }),
 );
+const byId = new Map(catalog.map((tool) => [tool.id, tool]));
 export function spec(id: string) {
-  const t = catalog.find((t) => t.id === id);
+  const t = byId.get(id);
   if (!t) throw Error("Unknown tool");
   return t;
 }
@@ -344,7 +354,12 @@ export function step(id: string, p: Params = {}): Step {
   for (const [key, , value, options] of spec(id).fields) {
     const v = Object.hasOwn(p, key) ? String(p[key]) : value;
     if (
-      v.length > (key === "values" ? 32000 : 2000) ||
+      v.length >
+        (["data", "cues"].includes(key)
+          ? 2000000
+          : key === "values"
+            ? 32000
+            : 2000) ||
       (options && !options.includes(v))
     )
       throw Error("Check " + key);
@@ -359,6 +374,42 @@ export function videoToGif() {
 
 const searchAliases: Record<string, string[]> = {
   text: ["extract text from pdf", "pdf to text"],
+  tiles: ["sprite sheet splitter", "split sprite sheet"],
+  favicon: ["favicon", "make favicon"],
+  uuid: ["uuid"],
+  base64: ["image to base64", "encode image to base64"],
+  examPhoto: ["exam photo", "resize exam photo"],
+  examSign: ["exam signature"],
+  passport: ["passport photo"],
+  social: ["resize for social media"],
+  invoice: ["invoice"],
+  barcode: ["barcode"],
+  avatar: ["profile picture"],
+  youtube: ["youtube thumbnail"],
+  pixelArt: ["pixel art"],
+  perspective: ["perspective correction"],
+  rawPhoto: ["convert raw photo"],
+  hdr: ["hdr to sdr"],
+  appIcons: [
+    "app icons",
+    "android and ios app icon generator",
+    "android app icon generator",
+    "ios app icon generator",
+  ],
+  svgOpt: ["svg optimizer"],
+  jsonFormat: ["format json", "validate json"],
+  minify: ["html/css/js minifier", "javascript minifier"],
+  urlCodec: ["url decoder", "url encoder", "encode url", "decode url"],
+  regex: ["regex tester"],
+  vcard: ["contact card qr generator", "digital contact card qr generator"],
+  videoSheet: ["video contact sheet generator"],
+  profile: ["color profile converter"],
+  cmyk: ["cmyk/rgb converter"],
+  handOCR: ["handwriting"],
+  vertical: ["vertical video formatter"],
+  from64: ["base64 decoder"],
+  wifi: ["wifi qr", "wifi qr code", "wi-fi qr code generator"],
+  responsive: ["responsive website image generator"],
   vector: ["raster to svg vectorisation", "vectorize image"],
   exif: ["exif"],
   pdfA: ["pdfa"],
@@ -381,6 +432,15 @@ function searchTerm(text: string) {
     .replaceAll("iser", "izer")
     .replaceAll("ise ", "ize ")
     .replaceAll("grey", "gray");
+}
+export function namedTool(name: string) {
+  const term = searchTerm(name);
+  return (
+    catalog.find((t) => searchTerm(t.label) === term) ??
+    catalog.find((t) =>
+      searchAliases[t.id]?.some((alias) => searchTerm(alias) === term),
+    )
+  );
 }
 export type DirectoryTool = ReturnType<typeof spec> & { preset?: () => Step[] };
 export function searchTools(ids: string[], query: string): DirectoryTool[] {

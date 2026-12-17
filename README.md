@@ -4,11 +4,28 @@ All the tools you could possibly need, in one place.
 
 A browser-local React and TypeScript file workspace. Choose a tool, drop files, or describe a workflow. Review each step and press **Run**. Use **Recent** to recover downloads until the tab reloads. Closing the tab discards session history.
 
+## Tool Suites
+
+Choose a workspace on the first visit or select **Skip for now** for General. Use the suite selector next to the main menu to switch at any time. Home shows the selected collection. Category filters and **All tools** still reach the complete catalogue.
+
+Select the sliders beside a suite to customise it. Add a tool, pin favourites, select up to three lightning shortcuts and drag rows or use the arrows to reorder them. **Reset** restores that collection. **Save & use** applies changes. **New suite** starts an empty collection with a name and theme of your choice. Only personal suites can be renamed or deleted. This browser stores each collection and the active choice locally.
+
+| Suite | Examples and limits |
+| --- | --- |
+| General | Starts with the full library. The default shortcuts convert images, compress images and merge PDFs. |
+| Developer | Use Image splitter for sprite sheets. App icons are PNG sizes. Favicons include a multi-size ICO. Base64 decoding exports a raster PNG. Use trusted SVGs. SVG optimisation strips scripts and rejects document types. Regular expressions have a two-second limit and return up to 1,000 matches. Choose the language for pasted minifier input. HTML minification is conservative. |
+| Student & Applicant | Enter the dimensions and size limit from your form. Photo presets do not certify acceptance. Adjust the scanner’s four corners by dragging or with arrow keys. Booklets and multiple pages per sheet rasterise PDFs onto A4. English OCR works best with clear block letters. Check handwritten results, especially cursive. |
+| Creator | Choose the crop position for social posts. Carousel slices are 1,080 pixels wide. Screenshot stitching uses a fixed vertical overlap. Edit one SRT at a time. Vertical video produces a cropped or padded MP4. |
+| Photography & Design | LibRaw support depends on the sensor and codec. Start with half size for large images. Output is limited to 24 MP. HDR accepts standard Radiance RGBE up to 12 MP. Colour conversion uses browser sRGB or Display P3. Generic CMYK separation writes an uncompressed TIFF. RGB export accepts browser-decodable JPEGs and single-strip little-endian 8-bit CMYK TIFFs. Use a calibrated print workflow for press-specific profiles. |
+| Business & Office | Scan supported linear barcodes from still images. QR codes expose their contents to anyone who scans them. PDF checks report detached CMS integrity and appended bytes only. They cannot establish signer identity, certificate trust or revocation. Document comparison uses extracted text. The spreadsheet viewer displays up to 200 rows and 40 columns, then exports the full selected sheet’s stored values to CSV. Invoices fit up to 17 line items. |
+
+Generators start a sequence. Try **Gradient generator → Social media image resizer → Image to Base64**. Other tools can consume compatible results from earlier steps across suites. Bookmarks omit pasted source, edited subtitles, passwords, contact information and invoice parties and items. Enter those values again after opening a bookmark.
+
 ## Quick tools
 
 After an upload, Home shows three shortcuts beside **View all tools**. They match the selected file types and batch size. A second PDF makes **Merge PDF** available. A video with an SRT file suggests **Add subtitles**. A video with an audio file suggests mixing or replacing its soundtrack. Other mixed batches get general file utilities.
 
-For each file type, shortcuts favor tools used most often in successful runs in **Recents**, with newer runs breaking ties. A batch counts once per tool. Clearing Recents or reloading the tab resets the ranking.
+For each file type, shortcuts favor tools used most often in successful runs in **Recents**, with newer runs breaking ties. Compatible tools from the active suite come next, followed by general suggestions. A batch counts once per tool. Clearing Recents or reloading the tab resets the ranking.
 
 ## Review a workflow
 
@@ -40,7 +57,7 @@ During an assistant run, untouched visual settings can pause processing for revi
 
 Cloud planning is off by default. To enable it for a web deployment, set `APP_ORIGIN` in `worker/wrangler.jsonc` to the exact web origin. Deploy the separate Worker with `npx wrangler deploy --config worker/wrangler.jsonc` from an authorized Cloudflare account. Set `VITE_PLANNER_URL` to the HTTPS Worker URL and rebuild the web app. Keep credentials out of Vite variables.
 
-For unresolved requests, **Ask cloud AI** sends only the current instructions and file kinds to the Worker. Omit sensitive details from the prompt. Files, previous messages and editor fields remain local. Requests use the operator’s Workers AI quota. Configure rate limits before public deployment. Origin checks alone do not prevent direct API calls.
+For unresolved requests, **Ask cloud AI** sends the current instructions, file kinds and up to 24 preferred tool IDs to the Worker. Suite names stay local. Omit sensitive details from the prompt. Files, previous messages and editor fields remain local. Requests use the operator’s Workers AI quota. Configure rate limits before public deployment. Origin checks alone do not prevent direct API calls.
 
 ## Run locally
 
@@ -75,7 +92,7 @@ The [feature checklist](docs/feature-audit.md) maps all 70 requested operations 
 
 ## Implementation
 
-- `src/tools.ts`, `src/directory.ts` and `src/expansion.ts` define 129 tools and their editable inputs. All seven categories appear on the homepage.
+- `src/tools.ts` registers 178 tools, including definitions in `src/directory.ts`, `src/expansion.ts` and `src/suite-catalog.ts`. `src/suites.ts` uses their IDs for workspace membership. All seven categories remain available in every suite.
 - `src/agent.ts` maps quick commands or Chrome LanguageModel JSON to registered steps. The model requires a compatible device and may need a download. Quick commands recognize a limited vocabulary and can omit unsupported requests. Always check the preview. No arbitrary code runs from model output.
 - `src/engine.ts` applies steps to a batch in order. Images, PDFs, documents, video, GIFs and audio have dedicated modules. Inspect checks common binary signatures. Downloads are created with object URLs.
 - `public/extension.js` is the Manifest V3 toolbar entry. Website and extension share one build.

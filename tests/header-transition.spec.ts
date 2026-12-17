@@ -1,3 +1,5 @@
+import { catalog } from "../src/tools";
+import { groups } from "../src/directory";
 import { expect, test } from "@playwright/test";
 
 test("header shields tools while scrolling stays available", async ({
@@ -32,9 +34,9 @@ for (const width of [375, 1280]) {
     await expect(home).toHaveText("");
     await page.getByRole("button", { name: "All tools", exact: true }).click();
     const cards = page.locator(".all-tools-directory .tile");
-    await expect(cards).toHaveCount(129);
+    await expect(cards).toHaveCount(catalog.length);
     expect(await cards.locator("small").allTextContents()).toEqual(
-      Array(129).fill(expect.stringMatching(/\S/)),
+      Array(catalog.length).fill(expect.stringMatching(/\S/)),
     );
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -44,7 +46,9 @@ for (const width of [375, 1280]) {
       page.getByRole("region", { name: "File editor" }),
     ).toBeVisible();
     await home.click();
-    await expect(page.locator(".home-tools .tile small")).toHaveCount(129);
+    await expect(page.locator(".home-tools .tile small")).toHaveCount(
+      catalog.length,
+    );
   });
 }
 
@@ -56,7 +60,9 @@ test("View all tools opens the complete catalog from a filtered Home", async ({
   await page
     .getByRole("button", { name: "View all tools", exact: true })
     .click();
-  await expect(page.locator(".all-tools-directory .tile")).toHaveCount(129);
+  await expect(page.locator(".all-tools-directory .tile")).toHaveCount(
+    catalog.length,
+  );
   await expect(
     page.getByRole("button", { name: "All tools", exact: true }),
   ).toHaveAttribute("aria-current", "page");
@@ -141,7 +147,9 @@ test("catalog search and category selection clear independently", async ({
   await expect(page.getByRole("status")).toHaveText("2 matching tools");
   await page.getByRole("button", { name: "Clear search" }).click();
   await expect(search).toBeFocused();
-  await expect(page.getByRole("status")).toHaveText("53 matching tools");
+  await expect(page.getByRole("status")).toHaveText(
+    groups.Images.length + groups.PDFs.length + " matching tools",
+  );
   await search.fill("compress");
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(search).toHaveValue("compress");

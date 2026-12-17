@@ -83,9 +83,32 @@ export async function unzip(f: File) {
   check(!pending, "Incomplete ZIP.");
   return files;
 }
-export async function extract(f: File, pdf: boolean) {
+// Isolate ink from a light sheet, including blue pen on faint ruled paper.
+function inkMask(ctx: CanvasRenderingContext2D, threshold: number) {
+  const { width, height } = ctx.canvas;
+  const frame = ctx.getImageData(0, 0, width, height),
+    pixels = frame.data;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const brightness =
+      255 -
+      ((255 - Math.min(pixels[i], pixels[i + 1], pixels[i + 2])) *
+        pixels[i + 3]) /
+        255;
+    pixels[i] =
+      pixels[i + 1] =
+      pixels[i + 2] =
+        brightness < threshold ? 0 : 255;
+    pixels[i + 3] = 255;
+  }
+  ctx.putImageData(frame, 0, 0);
+}
+export async function extract(
+  f: File,
+  pdf: boolean,
+  handwriting?: { layout: string; threshold: number },
+) {
   const pages = pdf
-    ? await (await import("./pdf")).render(f, 2, true)
+    ? await (await import("./pdf")).render(f, 2, !handwriting)
     : [{ ctx: await read(f), words: "" }];
   let worker: import("tesseract.js").Worker | undefined;
   const texts = [];
@@ -96,14 +119,25 @@ export async function extract(f: File, pdf: boolean) {
         continue;
       }
       const root = new URL("./ocr/", location.href).href;
-      worker ??= await (
-        await import("tesseract.js")
-      ).createWorker("eng", 1, {
-        workerPath: root + "worker.min.js",
-        corePath: root,
-        langPath: root,
-        workerBlobURL: false,
-      });
+      if (!worker) {
+        const { createWorker, PSM } = await import("tesseract.js");
+        worker = await createWorker("eng", 1, {
+          workerPath: root + "worker.min.js",
+          corePath: root,
+          langPath: root,
+          workerBlobURL: false,
+        });
+        if (handwriting)
+          await worker.setParameters({
+            tessedit_pageseg_mode:
+              handwriting.layout === "Single line"
+                ? PSM.SINGLE_LINE
+                : handwriting.layout === "Scattered notes"
+                  ? PSM.SPARSE_TEXT
+                  : PSM.SINGLE_BLOCK,
+          });
+      }
+      if (handwriting?.threshold) inkMask(a.ctx!, handwriting.threshold);
       texts.push((await worker.recognize(a.ctx!.canvas)).data.text);
     }
     const text = texts.join("\n\n").trim();
@@ -113,6 +147,7 @@ export async function extract(f: File, pdf: boolean) {
     await worker?.terminate();
   }
 }
+import { specialty, optional, generates } from "./suite-catalog";
 import { extraById } from "./expansion";
 async function execute(
   files: File[],
@@ -121,19 +156,30 @@ async function execute(
   report: (index: number, file: File) => void,
 ): Promise<File[]> {
   for (const [key, label] of spec(id).fields)
-    check(p[key].trim(), label + " is required.");
+    check(optional(id, key) || p[key].trim(), label + " is required.");
   if (id === "qr") {
     const url = await (
       await import("qrcode")
     ).toDataURL(p.text, { width: num(p.width, 128, 2048), margin: 4 });
     return [file(await (await fetch(url)).blob(), "qr.png")];
   }
-  check(files.length, "Add files first.");
+  const tool = specialty.get(id);
+  check(
+    files.length || generates(id) || tool?.fields.some(([k]) => k === "data"),
+    "Add files first.",
+  );
   if (p.inputOrder) {
     const order = inputOrder(p.inputOrder, files.length);
     if (!order) throw Error("Choose the file order again for this batch.");
     files = order.map((i) => files[i]);
   }
+  if (tool)
+    return (await import("./suite-engine")).processSuite(
+      files,
+      tool,
+      p,
+      report,
+    );
   const group = extraById.get(id)?.group;
   if (group === "Images")
     return (await import("./picture")).picture(files, id, p);

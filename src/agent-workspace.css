@@ -54,8 +54,8 @@ main:has(.agent-stage) .home-overlay {
   background: conic-gradient(
     from var(--flow-angle),
     transparent 0 56%,
-    #ffe523 75%,
-    #fff582 81%,
+    var(--accent) 75%,
+    color-mix(in srgb, var(--accent) 74%, white) 81%,
     transparent 88%
   );
   mask:
@@ -88,7 +88,7 @@ main:has(.agent-stage) .home-overlay {
   filter: drop-shadow(0 2px 2px #25255130);
 }
 .agent-pointer b {
-  background: #ffeb35;
+  background: var(--accent);
   padding: 3px 8px;
   border-radius: 20px;
   font-size: 12px;
@@ -217,7 +217,7 @@ main:has(.agent-stage) .home-overlay {
 .flow-board .step:focus-within,
 .flow-board .step.running {
   border-color: #dec318;
-  box-shadow: 0 0 0 3px #fff38466;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
 }
 .workflow .step[open] .step-tools {
   float: none;
@@ -399,8 +399,8 @@ main:has(.agent-stage) .home-overlay {
   box-shadow: 0 2px 5px #26365910;
 }
 .workflow-close:hover {
-  background: #ffef78;
-  border-color: #f1dd42;
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .flow-board article[data-phase="planning"] {
   display: flex;
@@ -431,7 +431,7 @@ main:has(.agent-stage) .home-overlay {
   width: 62px;
   height: 62px;
   border-radius: 16px;
-  background: #ffeb55 url("/omniverto.svg") center/58% no-repeat;
+  background: var(--accent) url("/omniverto.svg") center/58% no-repeat;
   box-shadow:
     -7px 5px 0 #fff,
     -8px 6px 0 #e2e5ed,
@@ -507,7 +507,7 @@ main:has(.agent-stage) .home-overlay {
   top: 26px;
 }
 .flow-board .step-tools button:hover:enabled {
-  background: #fff395;
+  background: color-mix(in srgb, var(--accent) 62%, white);
 }
 .flow-board .actions {
   position: sticky;
@@ -652,7 +652,11 @@ main:has(.agent-stage) .home-overlay {
   width: fit-content;
   max-width: 92%;
   border-radius: 17px 17px 4px 17px;
-  background: linear-gradient(120deg, #fff5b0, #ffef7e);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--accent) 46%, white),
+    color-mix(in srgb, var(--accent) 76%, white)
+  );
   line-height: inherit;
   font-size: inherit;
 }
@@ -699,14 +703,14 @@ main:has(.agent-stage) .home-overlay {
 .quick-edits button:hover:enabled,
 .compatibility button,
 .size-choice button:first-child {
-  background: #ffef83;
+  background: color-mix(in srgb, var(--accent) 73%, white);
   border-color: transparent;
 }
 .size-choice,
 .outcome,
 .compatibility {
   background: #fffdf3;
-  border: 1px solid #f2e8ac;
+  border: 1px solid color-mix(in srgb, var(--accent) 49%, white);
   border-radius: 16px;
   padding: 13px;
   line-height: 1.45;
@@ -735,7 +739,7 @@ main:has(.agent-stage) .home-overlay {
 .flow-board .step.changed {
   border-color: #ebc832;
   box-shadow:
-    0 0 0 3px #ffeb5570,
+    0 0 0 3px color-mix(in srgb, var(--accent) 44%, transparent),
     0 8px 28px #dfb41119;
   scroll-margin-block: 100px;
 }

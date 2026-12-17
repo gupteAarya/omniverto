@@ -112,6 +112,34 @@ export async function transcode(
       await ff.writeFile(input, new Uint8Array(await f.arrayBuffer()));
       const { w, h, a, duration, data } = await probe(input),
         name = f.name.replace(/\.[^.]+$/, "");
+      if (id === "videoThumb" || id === "videoSheet") {
+        const args: string[] = [];
+        if (id === "videoThumb")
+          args.push("-ss", String(value(p.time, 0, duration)), "-i", input);
+        else {
+          const x = num(p.cols, 1, 10),
+            y = num(p.rows, 1, 10);
+          args.push(
+            "-i",
+            input,
+            "-vf",
+            "fps=" +
+              (x * y) / duration +
+              ",scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2,tile=" +
+              x +
+              "x" +
+              y,
+          );
+        }
+        await exec([...args, "-frames:v", "1", "frame.png"]);
+        check(
+          (await ff.listDir("/")).some((entry) => entry.name === "frame.png"),
+          "No frame at this time. Select an earlier frame.",
+        );
+        outputs.push(await take("frame.png", name + "-" + id + ".png"));
+        await ff.deleteFile(input);
+        continue;
+      }
       if (id === "vInfo") {
         outputs.push(json(data, name + "-metadata"));
         await ff.deleteFile(input);
@@ -261,6 +289,21 @@ export async function transcode(
             await ff.deleteFile(path);
           continue;
         }
+      }
+      if (id === "vertical") {
+        const [x, y] = p.size.split("×");
+        vf =
+          "scale=" +
+          x +
+          ":" +
+          y +
+          ":force_original_aspect_ratio=" +
+          (p.fit === "Cover" ? "increase,crop=" : "decrease,pad=") +
+          x +
+          ":" +
+          y +
+          (p.fit === "Cover" ? "" : ":(ow-iw)/2:(oh-ih)/2") +
+          ",setsar=1";
       }
       if (id === "vLoop") {
         const times = num(p.times, 2, 30);

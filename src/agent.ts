@@ -1,12 +1,13 @@
 import { extraCommand } from "./extra-commands";
-import { catalog, step, videoToGif, type Step } from "./tools";
-import { validatePlan } from "./remote-plan";
+import { catalog, namedTool, step, videoToGif, type Step } from "./tools";
+import { validatePlan, planningFields, privateField } from "./remote-plan";
 import { check } from "./image";
 import { fileKind, normalize, limitOf, variant, outputKind } from "./workflow";
 export function parse(
   query: string,
   files: File[],
   kind = files[0] ? fileKind(files[0]) : "unknown",
+  preferred: string[] = [],
 ): Step[] {
   const qr = query
     .trim()
@@ -16,15 +17,21 @@ export function parse(
   query = normalize(query);
   const q = query.toLowerCase(),
     plan: Step[] = [];
-  const exact = catalog.find((t) => t.label.toLowerCase() === q);
-  if (exact && !(exact.id === "gif" && kind === "video"))
+  const task = q
+    .replace(/[.!?]$/, "")
+    .replace(/^(?:(?:generate|make|create|use) (?:an? )?)/, "");
+  const exact = namedTool(q) ?? namedTool(task);
+  if (exact && !(exact.id === "gif" && kind === "video")) {
+    if (exact.id === "urlCodec" && /^(?:decode url|url decoder)$/.test(task))
+      return [step("urlCodec", { mode: "Decode" })];
     return [step(exact.id)];
+  }
   const clauses = query.split(
     /(?:,?\s+(?:and then|then)\s+|(?:,\s*|\s+(?:and|&|\+)\s+)(?=(?:convert|resize|zip|rename|turn|rotate|flip|mute|trim|compress|crop|merge|extract|remove|save|export|make|add|change|split|combine|create)\b))/i,
   );
   if (clauses.length > 1) {
     for (const clause of clauses) {
-      const items = parse(clause, files, kind);
+      const items = parse(clause, files, kind, preferred);
       check(
         items.length,
         "I couldn’t match “" +
@@ -42,6 +49,28 @@ export function parse(
     const subject = q.split(/\b(?:into|to|as)\b/)[0];
     kind = subject.match(/\b(video|audio|gif|pdf|image)s?\b/)?.[1] ?? kind;
   }
+  if (
+    kind === "image" &&
+    /^resize(?: (?:this|my|the))?(?: (?:photo|it|picture))?$/.test(q)
+  ) {
+    const target = preferred.find((id) =>
+      ["resize", "examPhoto", "social"].includes(id),
+    );
+    if (target) return [step(target)];
+  }
+  if (
+    kind === "image" &&
+    /^(?:turn|convert|encode) (?:this|my|the)?\s*(?:image|photo|it)? (?:in)?to base64$/.test(
+      q,
+    )
+  )
+    return [step("base64")];
+  if (/^minify (?:this |my )?(?:css|js|javascript|html)$/.test(q))
+    return [
+      step("minify", {
+        language: q.split(" ").pop()!.toUpperCase().replace("JAVASCRIPT", "JS"),
+      }),
+    ];
   const extra = extraCommand(query, kind);
   if (extra) return [extra];
   if (
@@ -227,6 +256,7 @@ export async function plan(
   signal?: AbortSignal,
   kind?: string,
   current: Step[] = [],
+  preferred: string[] = [],
 ): Promise<{ steps: Step[]; source: string }> {
   check(
     query.trim() && query.length <= 2000,
@@ -239,14 +269,14 @@ export async function plan(
     const session = await api.create({ signal });
     try {
       signal?.throwIfAborted();
-      const schema = catalog.map((t) => [
-        t.id,
-        t.label,
-        t.fields.map(([k, , d, o]) => [k, o || d]),
-      ]);
+      const schema = catalog.map((t) => [t.id, t.label, planningFields(t)]);
       const instruction =
         "Plan a file operation. Return ONLY JSON array of {id,p} with string values in p. Use only these tools and parameter keys with defaults or choices: " +
         JSON.stringify(schema) +
+        (preferred.length
+          ? ". When ambiguous, prefer these tool IDs if compatible, but allow any tool: " +
+            preferred.slice(0, 24).join(",")
+          : "") +
         ". Return [] if impossible or ambiguous. Input types: " +
         files.map((f) => f.type).join(",") +
         ". Current input after earlier steps: " +
@@ -257,7 +287,8 @@ export async function plan(
             id: s.id,
             p: Object.fromEntries(
               Object.entries(s.p).filter(
-                ([k]) => !/password|name|text|pattern|^values$/i.test(k),
+                ([k]) =>
+                  !privateField(s.id, k) && !/name|text|pattern/i.test(k),
               ),
             ),
           })),
@@ -294,7 +325,7 @@ export async function plan(
       session.destroy();
     }
   }
-  const steps = parse(query, files, kind);
+  const steps = parse(query, files, kind, preferred);
   check(
     steps.length,
     "Try “Resize to 800px, convert to JPG and zip” or choose a tool.",
@@ -379,6 +410,7 @@ export function clarify(
   query: string,
   files: File[],
   error: string,
+  preferred: string[] = [],
 ): Clarification {
   const q = query.toLowerCase();
   const file = files[0];
@@ -431,6 +463,12 @@ export function clarify(
   const matches = catalog.filter((tool) =>
     words.some((word) => tool.label.toLowerCase().split(" ").includes(word)),
   );
+  const best = preferred.find((id) => matches.some((t) => t.id === id));
+  if (best && matches.length > 1)
+    return {
+      reason: "This tool in your suite might fit. Use it?",
+      suggestion: catalog.find((t) => t.id === best)!.label,
+    };
   if (matches.length === 1)
     return {
       reason: "I found one matching tool. Check that it covers your request.",
