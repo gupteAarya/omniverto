@@ -6,7 +6,7 @@ A browser-local React and TypeScript file workspace. Choose a tool, drop files, 
 
 ## Quick tools
 
-After an upload, Home shows three shortcuts beside **View all tools**. They match the selected file types and batch size. A second PDF makes **Merge PDF** available. Mixed file types get general file utilities.
+After an upload, Home shows three shortcuts beside **View all tools**. They match the selected file types and batch size. A second PDF makes **Merge PDF** available. A video with an SRT file suggests **Add subtitles**. A video with an audio file suggests mixing or replacing its soundtrack. Other mixed batches get general file utilities.
 
 For each file type, shortcuts favor tools used most often in successful runs in **Recents**, with newer runs breaking ties. A batch counts once per tool. Clearing Recents or reloading the tab resets the ranking.
 
@@ -14,7 +14,7 @@ For each file type, shortcuts favor tools used most often in successful runs in 
 
 Add files and describe the result. For example, start with **Compress these images under 500 KB each**, then try **Also resize them to 1080px and zip everything**. **Actually make that 200 KB** updates the size target. You can skip compression for files already within range. Those files keep their current format, even if it differs from the selected compression format.
 
-The assistant keeps a conversation for the open workflow. Try **Move step 2 before step 1**, **Remove ZIP**, **Step 2 quality to 75%** or **Start over, convert to WebP**. Undo and redo cover manual and prompted changes. On phones, use **Chat** and **Steps** to switch views. Review the settings before selecting **Run**. Results compare total input and output sizes. Bookmark a workflow to reuse its settings without its files or password fields.
+The assistant keeps a conversation for the open workflow. Try **Move step 2 before step 1**, **Remove ZIP**, **Step 2 quality to 75%** or **Start over, convert to WebP**. Undo and redo cover manual and prompted changes. On phones, use **Chat** and **Steps** to switch views. Review the settings before selecting **Run**. Results compare total input and output sizes. Bookmark a workflow to reuse its settings without its files, passwords or PDF form entries.
 
 Quick commands work locally without an account. Compatible Chrome installations can use the on-device model. The editor checks file types and suggests compatible alternatives. File extensions and reported types are hints. Invalid content, codecs and some incompatible settings are detected only during processing.
 
@@ -54,7 +54,7 @@ Build the app, open `chrome://extensions`, enable Developer mode, and load the u
 
 ## Tests
 
-Build before running `npm test`. Playwright uses installed Google Chrome, a temporary profile and the production preview on 127.0.0.1:4174. To include video, GIF and audio tests, set the FFMPEG environment variable to the path of an installed FFmpeg executable. The application itself uses bundled WebAssembly. Test fixtures are generated locally. The language model contract test uses a stub.
+Build before running `npm test`. Playwright uses installed Google Chrome, a temporary profile and the production preview on 127.0.0.1:4174. To include video, GIF and audio tests, set the FFMPEG environment variable to the path of an installed FFmpeg executable. The application itself uses bundled WebAssembly. Test fixtures are generated locally. The language model contract test uses a stub. Run `npm test -- tests/expansion.spec.ts` to check the new exports. The PDF/A test saves a sample as `archive.pdf` in the Playwright test output. Use `verapdf --format text -f 2b path/to/archive.pdf` to validate it independently.
 
 ## Files and exports
 
@@ -62,9 +62,20 @@ Drop files, paste clipboard files, or use **Add files**. Click an attachment to 
 
 DOCX, XLSX and PPTX export text or worksheet values into printable PDF pages. These conversions do not reproduce complex layouts, images, graphs or animations. PDF to Word produces editable paragraphs. PDF to Excel infers cells from extracted spacing. Review these outputs before use. Archive conversion accepts ZIP and regular uncompressed USTAR files and flattens directory structure.
 
+## Expanded tools
+
+The [feature checklist](docs/feature-audit.md) maps all 70 requested operations to their tools. Search **All tools** for a name, or try “Change to 300 DPI then invert colors”, “Make this PDF searchable” or “Video to GIF”. The last shortcut opens **Extract frames** and **Create GIF** together.
+
+- **Images** · Click the image to sample a colour. Compare two images side by side, with a split, or as a difference image. For a collage, choose columns, tile size, spacing and colour, then adjust the file order. SVG tracing samples up to 1,024 pixels on the longer edge and works best for simple graphics. Background replacement fills plain edge-connected backgrounds with a solid colour. DPI changes the PNG print resolution while preserving pixel dimensions.
+- **PDFs** · Drag a rectangle to crop or redact one page per step. Check the exported copy before sharing. Redaction, cropping, flattening, grayscale, comparison, resizing, repair and archival export rebuild pages from pixels. This discards original text, form controls and links. Repair requires readable pages. PowerPoint exports one page image per slide. Searchable PDF adds an English OCR layer. Form filling supports standard AcroForm text, checkboxes, radio buttons and lists. Rendering is limited to 60 pages and 40 megapixels per document. Validate PDF/A-2b exports with veraPDF before archival submission.
+- **Video and audio** · Add one SRT track to an MP4 or extract the first embedded text track as SRT. To mix or replace sound, select one video and one audio file. Reverse video processes short segments to limit memory use. Its limit depends on frame rate and dimensions, about 90 seconds at 1080p and 30 fps. For a one-sided audio fade, set the other duration to zero. Waveform export creates a PNG.
+- **Animation** · Use frame thumbnails or type an order such as 3,1,2,2. GIF editing and animated WebP and PNG creation allow up to 200 frames and 32 megapixels in total. New animations fit the images inside the first frame. GIF edits can change palette and timing.
+- **Documents** · Markdown and HTML under 2 MB render basic local text, headings and tables as page images. Scripts, supplied CSS and linked resources are excluded. Very wide or long layouts need splitting. CSV to JSON expects unique headers and equal column counts. JSON to CSV expects an array of objects. Excel to CSV reads stored values from one XLSX sheet. CSV exports escape formula-like values.
+- **Files** · Password-protected ZIP uses AES-256 and needs an AES-compatible extractor. Filenames remain visible. Duplicate detection groups matching SHA-256 hashes without modifying files. Type detection checks signatures and may report unknown. Metadata can include personal information such as GPS coordinates.
+
 ## Implementation
 
-- `src/tools.ts` and `src/directory.ts` define 62 tools and their editable inputs. All seven categories appear on the homepage.
+- `src/tools.ts`, `src/directory.ts` and `src/expansion.ts` define 129 tools and their editable inputs. All seven categories appear on the homepage.
 - `src/agent.ts` maps quick commands or Chrome LanguageModel JSON to registered steps. The model requires a compatible device and may need a download. Quick commands recognize a limited vocabulary and can omit unsupported requests. Always check the preview. No arbitrary code runs from model output.
 - `src/engine.ts` applies steps to a batch in order. Images, PDFs, documents, video, GIFs and audio have dedicated modules. Inspect checks common binary signatures. Downloads are created with object URLs.
 - `public/extension.js` is the Manifest V3 toolbar entry. Website and extension share one build.

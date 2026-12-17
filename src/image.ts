@@ -99,7 +99,7 @@ export function point(
         pos.startsWith("Top") ? m : h - m - b,
       ];
 }
-function clearBackground(
+export function clearBackground(
   data: Uint8ClampedArray,
   w: number,
   h: number,

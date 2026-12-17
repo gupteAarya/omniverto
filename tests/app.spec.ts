@@ -444,7 +444,7 @@ for (const id of newIds)
 test("complete directory, clipboard and original preview", async ({ page }) => {
   await expect(page.locator(".brand")).toHaveText("omniverto");
 
-  await expect(page.locator(".tile")).toHaveCount(62);
+  await expect(page.locator(".tile")).toHaveCount(129);
   const png = await fixture(page);
   await page.evaluate((b64) => {
     const data = Uint8Array.from(atob(b64), (v) => v.charCodeAt(0)),

@@ -32,7 +32,14 @@ import {
   Trash2,
   Bookmark,
 } from "lucide-react";
-import { catalog, spec, step, type Step } from "./tools";
+import {
+  catalog,
+  spec,
+  step,
+  searchTools,
+  type DirectoryTool,
+  type Step,
+} from "./tools";
 import {
   plan,
   clarify,
@@ -109,7 +116,7 @@ function Result({ f }: { f: File }) {
   }, [f]);
   return (
     <div className="output">
-      {/^image\/(png|jpeg|gif|webp)$/.test(f.type) && (
+      {/^image\/(png|jpeg|gif|webp|svg\+xml)$/.test(f.type) && (
         <img src={url} alt={"Preview of " + f.name} />
       )}
       {f.type === "application/pdf" && (
@@ -139,7 +146,7 @@ function Result({ f }: { f: File }) {
         </div>
       )}
       {text && <pre>{text}</pre>}
-      {!/^(image\/(png|jpeg|gif|webp)|video\/|audio\/|text\/|application\/(pdf|json))/.test(
+      {!/^(image\/(png|jpeg|gif|webp|svg\+xml)|video\/|audio\/|text\/|application\/(pdf|json))/.test(
         f.type,
       ) && (
         <p>
@@ -197,8 +204,8 @@ function ToolCard({
   tool,
   choose,
 }: {
-  tool: (typeof catalog)[number];
-  choose: (id: string) => void;
+  tool: DirectoryTool;
+  choose: (id: string, preset?: Step[]) => void;
 }) {
   const { id, label, color, description } = tool;
   return (
@@ -208,7 +215,7 @@ function ToolCard({
       className={"tile " + color}
       aria-label={label}
       aria-describedby={"description-" + id}
-      onClick={() => choose(id)}
+      onClick={() => choose(id, tool.preset?.())}
     >
       <PaperArt tool={tool} />
       <ArrowUpRight className="open-arrow" aria-hidden="true" />
@@ -248,7 +255,9 @@ function App() {
       step(
         s.id,
         Object.fromEntries(
-          Object.entries(s.p).filter(([key]) => !/password/i.test(key)),
+          Object.entries(s.p).filter(
+            ([key]) => !/password|^values$/i.test(key),
+          ),
         ),
       ),
     );
@@ -536,34 +545,14 @@ function App() {
         selectedCategories.length === 0 ||
         selectedCategories.includes(category),
     )
-    .map(
-      ([category, ids]) =>
-        [
-          category,
-          ids
-            .map(spec)
-            .filter((tool) =>
-              tool.label.toLowerCase().includes(toolSearch.toLowerCase()),
-            ),
-        ] as const,
-    )
+    .map(([category, ids]) => [category, searchTools(ids, toolSearch)] as const)
     .filter(([, tools]) => tools.length > 0);
   const allGroups = Object.entries(groups)
     .filter(
       ([category]) =>
         !selectedCategories.length || selectedCategories.includes(category),
     )
-    .map(
-      ([category, ids]) =>
-        [
-          category,
-          ids
-            .map(spec)
-            .filter((tool) =>
-              tool.label.toLowerCase().includes(allSearch.toLowerCase()),
-            ),
-        ] as const,
-    )
+    .map(([category, ids]) => [category, searchTools(ids, allSearch)] as const)
     .filter(([, tools]) => tools.length > 0);
   const matchingCount = allGroups.reduce(
     (sum, [, tools]) => sum + tools.length,
@@ -642,10 +631,10 @@ function App() {
     window.addEventListener("paste", paste);
     return () => window.removeEventListener("paste", paste);
   }, [busy, files, panel, workflow, editing]);
-  function choose(id: string) {
+  function choose(id: string, preset?: Step[]) {
     setProblem(null);
     setOrigin(null);
-    S([step(id)]);
+    S(preset ?? [step(id)]);
     A("");
     R([]);
     show("work");

@@ -273,7 +273,24 @@ const summaries: Record<string, string> = {
   vCompress: "Shrink a video to a target size.",
   archive: "Switch between ZIP and TAR archives.",
 };
+import { expansion } from "./expansion";
+const colours: Record<string, string> = {
+  Images: "green",
+  PDFs: "red",
+  Videos: "purple",
+  Audio: "teal",
+  GIFs: "pink",
+  Documents: "blue",
+  "Files and utilities": "orange",
+};
+for (const { id, label, Icon, group, fields, hint } of expansion)
+  additions.push([id, label, Icon, colours[group], [...fields], hint]);
 export const orderedTools = [
+  "collage",
+  "compareImages",
+  "makeWebp",
+  "makeApng",
+  "pdfCompare",
   "merge",
   "pdf",
   "gif",
@@ -326,9 +343,68 @@ export function step(id: string, p: Params = {}): Step {
   const params: Params = {};
   for (const [key, , value, options] of spec(id).fields) {
     const v = Object.hasOwn(p, key) ? String(p[key]) : value;
-    if (v.length > 2000 || (options && !options.includes(v)))
+    if (
+      v.length > (key === "values" ? 32000 : 2000) ||
+      (options && !options.includes(v))
+    )
       throw Error("Check " + key);
     params[key] = v;
   }
   return { id, p: params };
+}
+
+export function videoToGif() {
+  return [step("vFrames", { fps: "5" }), step("gif", { fps: "5" })];
+}
+
+const searchAliases: Record<string, string[]> = {
+  text: ["extract text from pdf", "pdf to text"],
+  vector: ["raster to svg vectorisation", "vectorize image"],
+  exif: ["exif"],
+  pdfA: ["pdfa"],
+  slides: ["pdf to pptx"],
+  vFrames: ["video to image sequence", "video to png"],
+  vBorder: ["add borders"],
+  aFade: ["fade in / fade out"],
+  gLoop: ["change loop count"],
+  makeApng: ["apng"],
+  csvExcel: ["csv to xlsx"],
+  excelCsv: ["xlsx to csv"],
+  checksum: ["sha-256"],
+};
+function searchTerm(text: string) {
+  return text
+    .trim()
+    .toLowerCase()
+    .replaceAll("colour", "color")
+    .replaceAll("isation", "ization")
+    .replaceAll("iser", "izer")
+    .replaceAll("ise ", "ize ")
+    .replaceAll("grey", "gray");
+}
+export type DirectoryTool = ReturnType<typeof spec> & { preset?: () => Step[] };
+export function searchTools(ids: string[], query: string): DirectoryTool[] {
+  const needle = searchTerm(query);
+  if (/^(video|mp4) to (animated )?gif$/.test(needle)) {
+    return ids.includes("vFrames")
+      ? [
+          {
+            ...spec("vFrames"),
+            label: "Video to GIF",
+            description: "Extract frames and turn them into a GIF.",
+            preset: videoToGif,
+          },
+        ]
+      : [];
+  }
+  return ids
+    .map(spec)
+    .filter(
+      (tool) =>
+        !needle ||
+        searchTerm(tool.label).includes(needle) ||
+        searchAliases[tool.id]?.some((name) =>
+          searchTerm(name).includes(needle),
+        ),
+    );
 }

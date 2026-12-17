@@ -8,6 +8,10 @@ function selectionKind(files: File[]) {
   const kinds = new Set(
     files.map((file) => extensionKind(file) ?? fileKind(file)),
   );
+  if (files.length === 2 && kinds.has("video")) {
+    if (kinds.has("audio")) return "video+audio";
+    if (kinds.has("srt")) return "video+srt";
+  }
   return kinds.size === 1 ? [...kinds][0] : "mixed";
 }
 
@@ -27,11 +31,17 @@ export function recentOutputs(
 const defaults: Record<string, string[]> = {
   image: ["convert", "compress", "resize"],
   pdf: ["pdfCompress", "split", "render"],
+  "video+audio": ["vMix", "vReplace"],
+  "video+srt": ["vSub"],
   video: ["vCompress", "trim", "vConvert"],
   audio: ["aConvert", "aTrim", "aCompress"],
   gif: ["gCompress", "gResize", "gVideo"],
   docx: ["wordPDF"],
-  xlsx: ["excelPDF"],
+  xlsx: ["excelPDF", "excelCsv"],
+  csv: ["csvExcel", "csvJson"],
+  json: ["jsonCsv"],
+  md: ["mdPDF"],
+  html: ["htmlPDF", "htmlImage"],
   pptx: ["slidesPDF"],
   zip: ["unzip", "archive"],
   tar: ["archive"],
@@ -45,8 +55,13 @@ const batchTools: Record<string, string> = {
 };
 
 function available(id: string, kind: string, count: number) {
+  if (["vMix", "vReplace"].includes(id)) return kind === "video+audio";
+  if (id === "vSub") return kind === "video+srt";
   if (id === "qr" || !supportsInput(id, kind)) return false;
   if (["vMerge", "aMerge"].includes(id)) return count >= 2 && count <= 20;
+  if (["compareImages", "pdfCompare"].includes(id)) return count === 2;
+  if (["collage", "duplicates", "makeWebp", "makeApng"].includes(id))
+    return count > 1;
   if (id === "gif") return count >= 2 && count <= 40;
   if (["combine", "merge"].includes(id)) return count >= 2;
   return true;

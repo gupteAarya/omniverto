@@ -12,6 +12,11 @@ const extensions: Record<string, string> = {
   docx: "docx",
   xlsx: "xlsx",
   pptx: "pptx",
+  csv: "csv",
+  json: "json",
+  md: "md markdown",
+  html: "htm html",
+  srt: "srt",
 };
 export function extensionKind(file: File) {
   const dot = file.name.lastIndexOf(".");
@@ -30,6 +35,18 @@ export function fileKind(file: File) {
 }
 
 const accepts: Record<string, string[]> = {
+  makeApng: ["image"],
+  makeWebp: ["image"],
+  mdPDF: ["md"],
+  htmlPDF: ["html"],
+  htmlImage: ["html"],
+  csvExcel: ["csv"],
+  excelCsv: ["xlsx"],
+  csvJson: ["csv"],
+  jsonCsv: ["json"],
+  vSub: ["video", "srt"],
+  vMix: ["video", "audio"],
+  vReplace: ["video", "audio"],
   pdf: ["image"],
   wordPDF: ["docx"],
   excelPDF: ["xlsx"],
@@ -47,6 +64,32 @@ const accepts: Record<string, string[]> = {
   archive: ["zip", "tar"],
 };
 const outputs: Record<string, string> = {
+  vector: "svg",
+  exif: "json",
+  sample: "json",
+  embedded: "image",
+  slides: "pptx",
+  vInfo: "json",
+  vSub: "video",
+  vMix: "video",
+  vReplace: "video",
+  vExtractSub: "srt",
+  aWave: "image",
+  gWebp: "image",
+  makeWebp: "image",
+  makeApng: "image",
+  mdPDF: "pdf",
+  htmlPDF: "pdf",
+  htmlImage: "image",
+  csvExcel: "xlsx",
+  excelCsv: "csv",
+  jsonCsv: "csv",
+  csvJson: "json",
+  secureZip: "zip",
+  checksum: "text",
+  typeDetect: "json",
+  duplicates: "json",
+  fileInfo: "json",
   pdf: "pdf",
   render: "image",
   wordPDF: "pdf",
@@ -92,9 +135,9 @@ export function outputKind(s: Step, kind: string): string {
   );
 }
 const variants = [
-  { image: "resize", video: "vResize", gif: "gResize" },
-  { image: "rotate", video: "vRotate", pdf: "pdfRotate" },
-  { image: "crop", video: "vCrop", gif: "gCrop" },
+  { image: "resize", video: "vResize", gif: "gResize", pdf: "pageSize" },
+  { image: "rotate", video: "vRotate", pdf: "pdfRotate", gif: "gRotate" },
+  { image: "crop", video: "vCrop", gif: "gCrop", pdf: "pdfCrop" },
   {
     image: "compress",
     video: "vCompress",
@@ -395,7 +438,7 @@ export function summary(previous: Step[], next: Step[]) {
           Object.keys(s.p).find(
             (key) =>
               before.p[key] !== s.p[key] &&
-              !/password|text|pattern|name/i.test(key),
+              !/password|text|pattern|name|^values$/i.test(key),
           );
         const key =
           changedKey ||

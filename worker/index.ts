@@ -9,7 +9,7 @@ const schema = catalog.map((t) => [
   t.id,
   t.label,
   t.fields
-    .filter(([key]) => !/password/i.test(key))
+    .filter(([key]) => !/password|^values$/i.test(key))
     .map(([key, , value, choices]) => [key, choices ?? value]),
 ]);
 export default {

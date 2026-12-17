@@ -1,4 +1,5 @@
 import { memo, type CSSProperties } from "react";
+import { extraById } from "./expansion";
 import { scenes } from "./paper-scenes";
 import parts from "./paper-parts.svg";
 import type { catalog } from "./tools";
@@ -48,6 +49,51 @@ export const PaperArt = memo(function PaperArt({
   tool: (typeof catalog)[number];
 }) {
   const { id, Icon } = tool;
+  const extra = extraById.get(id);
+  if (extra)
+    return (
+      <div
+        className="art paper-scene new-art"
+        data-motion={id}
+        aria-hidden="true"
+      >
+        <svg viewBox="-60 -48 120 96" focusable="false">
+          <g transform="translate(-6 -3) rotate(-10) scale(.95)">
+            <use
+              href={parts + "#" + extra.art}
+              style={
+                {
+                  "--move": "translate(-5px,-3px) rotate(-6deg)",
+                } as CSSProperties
+              }
+            />
+          </g>
+          <g transform="translate(24 18)">
+            <rect x="-21" y="-21" width="42" height="42" rx="12" fill="white" />
+            <Icon
+              x="-14"
+              y="-14"
+              width="28"
+              height="28"
+              strokeWidth="2.2"
+              color={
+                (
+                  {
+                    blue: "#276ac3",
+                    purple: "#7142cf",
+                    orange: "#bf6e08",
+                    red: "#db304b",
+                    teal: "#068993",
+                    green: "#098c58",
+                    pink: "#d62f7b",
+                  } as Record<string, string>
+                )[tool.color]
+              }
+            />
+          </g>
+        </svg>
+      </div>
+    );
   const scene = scenes[id];
   if (scene)
     return (

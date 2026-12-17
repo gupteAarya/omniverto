@@ -50,6 +50,8 @@ export const groups: Record<string, string[]> = {
     " ",
   ),
 };
+import { expansion } from "./expansion";
+for (const t of expansion) groups[t.group].push(t.id);
 const field = (
   k: string,
   l: string,

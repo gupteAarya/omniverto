@@ -16,7 +16,7 @@ for (const [width, height, columns] of [
           .getByRole("button", { name: "All tools", exact: true })
           .click();
       const cards = page.locator(".directory .tile");
-      await expect(cards.locator(".art[data-motion]")).toHaveCount(62);
+      await expect(cards.locator(".art[data-motion]")).toHaveCount(129);
       await page.screenshot({ path: test.info().outputPath(screen + ".png") });
       expect(
         await page
@@ -62,7 +62,7 @@ test("each non-image tool renders its own paper illustration with motion optiona
   await page.goto("/");
   await page.getByRole("button", { name: "All tools", exact: true }).click();
   const scenes = page.locator('.directory .paper-scene[aria-hidden="true"]');
-  await expect(scenes).toHaveCount(48);
+  await expect(scenes).toHaveCount(115);
   await expect
     .poll(() =>
       scenes.locator("use").evaluateAll((parts) =>
@@ -77,7 +77,7 @@ test("each non-image tool renders its own paper illustration with motion optiona
     await scenes.evaluateAll(
       (items) => new Set(items.map((item) => item.innerHTML)).size,
     ),
-  ).toBe(48);
+  ).toBe(115);
   await page.getByRole("button", { name: "PDFs", exact: true }).click();
   const merge = page.locator('[data-tool="merge"]');
   await merge.hover();

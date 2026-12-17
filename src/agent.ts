@@ -1,4 +1,5 @@
-import { catalog, step, type Step } from "./tools";
+import { extraCommand } from "./extra-commands";
+import { catalog, step, videoToGif, type Step } from "./tools";
 import { validatePlan } from "./remote-plan";
 import { check } from "./image";
 import { fileKind, normalize, limitOf, variant, outputKind } from "./workflow";
@@ -41,6 +42,8 @@ export function parse(
     const subject = q.split(/\b(?:into|to|as)\b/)[0];
     kind = subject.match(/\b(video|audio|gif|pdf|image)s?\b/)?.[1] ?? kind;
   }
+  const extra = extraCommand(query, kind);
+  if (extra) return [extra];
   if (
     /^(?:trim|cut|crop)(?: (?:the|this|my))?(?: (?:clip|video|audio|image|photo|gif|it))?$/.test(
       q,
@@ -70,7 +73,13 @@ export function parse(
     ];
   if (/\b(?:speed|playback|faster|slower)\b/.test(q)) {
     const rate = q.match(/\b(0\.5|0\.75|1\.25|1\.5|1|2)\s*[x×]?\b/)?.[1];
-    if (rate) return [step(kind === "audio" ? "aSpeed" : "vSpeed", { rate })];
+    if (rate)
+      return [
+        step(
+          kind === "gif" ? "gSpeed" : kind === "audio" ? "aSpeed" : "vSpeed",
+          { rate },
+        ),
+      ];
   }
 
   const limitKB = limitOf(q);
@@ -79,9 +88,7 @@ export function parse(
     /\b(?:to|into|as|create|make) (?:animated )?gif\b/.test(q) &&
     kind !== "gif"
   ) {
-    return kind === "video"
-      ? [step("vFrames", { fps: "5" }), step("gif", { fps: "5" })]
-      : [step("gif")];
+    return kind === "video" ? videoToGif() : [step("gif")];
   }
   if (/\b(?:trim|cut|clip)\b/.test(q)) {
     const range = q.match(
@@ -250,7 +257,7 @@ export async function plan(
             id: s.id,
             p: Object.fromEntries(
               Object.entries(s.p).filter(
-                ([k]) => !/password|name|text|pattern/i.test(k),
+                ([k]) => !/password|name|text|pattern|^values$/i.test(k),
               ),
             ),
           })),

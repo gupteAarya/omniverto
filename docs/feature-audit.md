@@ -1,109 +1,105 @@
-# Requested Feature Audit
+# Requested feature coverage
 
-Checked against the registered tools and processing code on 16 December 2026. The app currently registers 62 tools. This audit covers the 70 proposed additions, without adding new processing features.
+Omniverto has 129 tools. Of the 70 items in this checklist, 67 have dedicated new tools and three use earlier tools. This table shows what to select in **All tools** and the scope of each export. See the [README](../README.md) for limits.
 
-**Available** means an existing tool or supported chain provides the requested result. **Partial** means related functionality exists with significant limits. **Pending** means the requested feature has no current implementation exposed to users.
+The Chrome tests in [expansion.spec.ts](../tests/expansion.spec.ts) use generated files. Set FFMPEG to include the media cases.
 
 ## Images
 
-| Feature | Status | Current coverage |
+| Requested feature | Tool or steps | What it does |
 | --- | --- | --- |
-| Raster to SVG vectorisation | Pending | |
-| Replace background | Pending | Plain background removal exists, replacement does not. |
-| Image splitter | Pending | |
-| Collage maker | Partial | Combine images joins originals horizontally or vertically. No collage templates or positioning. |
-| Add border and padding | Partial | Resize with Contain can add white margins. No dedicated border or padding settings. |
-| Image comparison | Pending | |
-| Change DPI | Pending | |
-| Colour palette extractor | Pending | |
-| Image metadata viewer | Partial | Inspect reports name, bytes, detected/reported type and dimensions. No EXIF/IPTC viewer. |
-| Image colour picker | Pending | |
-| Colour inversion | Pending | |
-| Image histogram | Pending | |
+| Raster to SVG vectorisation | Raster to SVG | Trace an image into coloured vector paths. Best for logos and flat art. |
+| Replace background | Replace background | Replace a plain edge-connected background with a colour. |
+| Image splitter | Image splitter | Cut into equal tiles and save each as a PNG. |
+| Collage maker | Collage maker | Arrange photos in a square-tile grid. Each photo fills its tile. |
+| Add border and padding | Add border and padding | Frame your image with a border and inner padding. |
+| Image comparison | Image comparison | Compare two images in order. Black means identical in Difference view. |
+| Change DPI | Change DPI | Set PNG print resolution without resizing pixels. |
+| Colour palette extractor | Colour palette extractor | Save the dominant colours and their hex codes as a palette. |
+| Image metadata viewer | Image metadata viewer | Read EXIF, IPTC, GPS and image dimensions as JSON. |
+| Image colour picker | Image colour picker | Click a pixel to get its hex and RGBA values. |
+| Colour inversion | Colour inversion | Invert RGB colours and preserve transparency. |
+| Image histogram | Image histogram | Plot red, green and blue intensities as a PNG. |
 
 ## PDFs
 
-| Feature | Status | Current coverage |
+| Requested feature | Tool or steps | What it does |
 | --- | --- | --- |
-| Searchable PDF (OCR) | Pending | OCR exports text but does not add a searchable text layer to a PDF. |
-| Redact PDF | Pending | Text overlays do not remove underlying content. |
-| Crop PDF | Pending | |
-| Add page numbers | Pending | |
-| Extract embedded images | Pending | PDF to images renders pages, not embedded image objects. |
-| Extract text from PDF | Available | Extract text accepts PDFs and exports text, with OCR for scans. |
-| Fill PDF forms | Pending | |
-| Flatten PDF | Partial | Compression rasterises pages when needed. No explicit form-flattening tool. |
-| Compare PDFs | Pending | |
-| Remove blank pages | Pending | Manual page removal exists. No blank-page detection. |
-| PDF grayscale | Pending | |
-| Resize PDF pages | Pending | |
-| PDF metadata editor | Pending | |
-| PDF repair | Pending | |
-| PDF to PDF/A | Pending | |
-| PDF to PowerPoint | Pending | |
+| Searchable PDF (OCR) | Searchable PDF (OCR) | Add an invisible English text layer to scanned pages. |
+| Redact PDF | Redact PDF | Permanently black out a rectangle on one page. Rebuilds all pages as images. Check the result before sharing. |
+| Crop PDF | Crop PDF | Keep a rectangle on one page. Exports raster pages. |
+| Add page numbers | Add page numbers | Number pages along the bottom. |
+| Extract embedded images | Extract embedded images | Save embedded raster images as PNG files. |
+| Extract text from PDF | Extract text (OCR) | Export text from PDFs, with English OCR for scanned pages. |
+| Fill PDF forms | Fill PDF forms | Fill standard text, checkbox, dropdown and radio fields. |
+| Flatten PDF | Flatten PDF | Bake visible content into static pages. Text and forms become pixels. |
+| Compare PDFs | Compare PDFs | Highlight visible differences between two PDFs in pink. |
+| Remove blank pages | Remove blank pages | Drop pages with no pixels darker than the threshold. |
+| PDF grayscale | PDF grayscale | Render every page in shades of grey. |
+| Resize PDF pages | Resize PDF pages | Fit visible pages into a new paper size. Default is A4. |
+| PDF metadata editor | PDF metadata editor | Change document title, author and subject. |
+| PDF repair | PDF repair | Rebuild pages that can still be rendered. Text, links and forms become pixels. |
+| PDF to PDF/A | PDF to PDF/A | Create image-only PDF/A-2b with an embedded sRGB profile. Validate before archival submission. |
+| PDF to PowerPoint | PDF to PowerPoint | Export one image slide per page to PPTX. |
 
 ## Videos
 
-| Feature | Status | Current coverage |
+| Requested feature | Tool or steps | What it does |
 | --- | --- | --- |
-| Reverse video | Pending | |
-| Add subtitles | Pending | |
-| Extract subtitles | Pending | |
-| Add audio to video | Pending | |
-| Replace video audio | Pending | |
-| Video watermark | Pending | |
-| Loop video | Pending | |
-| Video to GIF | Available | Extract frames followed by Create GIF. Frame count and memory limits apply. |
-| Video to image sequence | Available | Extract frames exports PNGs at a chosen frame rate, up to 120 per input. |
-| Add borders | Pending | |
-| Video metadata viewer | Pending | Generic Inspect lacks video duration, streams, codec and container metadata. |
-| Video stabilisation | Pending | |
+| Reverse video | Reverse video | Reverse video and sound. Trim long clips first (about 90 seconds at 1080p, 30 fps). |
+| Add subtitles | Add subtitles | Add one SRT file to one video as a switchable MP4 subtitle track. |
+| Extract subtitles | Extract subtitles | Save the first embedded text subtitle track as SRT. |
+| Add audio to video | Add audio to video | Mix one audio file with a video’s original sound. |
+| Replace video audio | Replace video audio | Use one audio file as the new soundtrack. |
+| Video watermark | Video watermark | Position a text watermark over the video. |
+| Loop video | Loop video | Repeat a video and its sound in one MP4. |
+| Video to GIF | Extract frames → Create GIF | Set the same frame rate in both steps. The command “video to GIF” adds both at 5 fps. |
+| Video to image sequence | Extract frames | Export up to 120 PNGs per input at a chosen frame rate. |
+| Add borders | Add video borders | Add an equal border on all sides. |
+| Video metadata viewer | Video metadata viewer | Read duration, codec, streams, dimensions and tags as JSON. |
+| Video stabilisation | Video stabilisation | Reduce camera shake with motion estimation. |
 
 ## Audio
 
-| Feature | Status | Current coverage |
+| Requested feature | Tool or steps | What it does |
 | --- | --- | --- |
-| Fade in / fade out | Pending | |
-| Reverse audio | Pending | |
-| Normalise volume | Pending | Adjust volume changes gain without automatic normalisation. |
-| Remove silence | Pending | |
-| Audio equaliser | Pending | |
-| Stereo to mono | Pending | |
-| Change audio pitch | Pending | Playback speed preserves pitch. |
-| Audio metadata editor | Pending | |
-| Audio waveform generator | Partial | Waveforms appear in the audio editor for decodable inputs up to 15 MB. No waveform export. |
+| Fade in / fade out | Audio fade in and out | Ease into and out of a track. |
+| Reverse audio | Reverse audio | Play your track backwards. |
+| Normalise volume | Normalise volume | Balance loudness to a target level. |
+| Remove silence | Remove silence | Cut quiet gaps in a recording. |
+| Audio equaliser | Audio equaliser | Adjust low, middle and high frequencies. |
+| Stereo to mono | Stereo to mono | Mix the channels into a single channel. |
+| Change audio pitch | Change audio pitch | Shift pitch while keeping the original tempo. |
+| Audio metadata editor | Audio metadata editor | Write title, artist and album tags to MP3. |
+| Audio waveform generator | Audio waveform generator | Export a waveform as a wide PNG image. |
 
 ## GIFs and animation
 
-| Feature | Status |
-| --- | --- |
-| Reverse GIF | Pending |
-| Change GIF speed | Pending |
-| Rotate GIF | Pending |
-| Add text to GIF | Pending |
-| Edit GIF frames | Pending |
-| Change loop count | Pending |
-| GIF to animated WebP | Pending |
-| Animated WebP maker | Pending |
-| Animated PNG maker | Pending |
-
-Still-image tools do not count as animation tools because they do not preserve and process the full animation.
+| Requested feature | Tool or steps | What it does |
+| --- | --- | --- |
+| Reverse GIF | Reverse GIF | Play the frames backwards. |
+| Change GIF speed | Change GIF speed | Speed up or slow down the animation. |
+| Rotate GIF | Rotate GIF | Rotate every frame together. |
+| Add text to GIF | Add text to GIF | Position a caption across all frames. |
+| Edit GIF frames | Edit GIF frames | Reorder, repeat or omit frames. Enter numbers like 3,1,2. |
+| Change loop count | Change GIF loop count | Set the number of repeats after the first play. |
+| GIF to animated WebP | GIF to animated WebP | Save the animation as a smaller WebP where possible. |
+| Animated WebP maker | Animated WebP maker | Animate two or more images fitted to the first frame. |
+| Animated PNG maker | Animated PNG maker | Combine images into a lossless APNG. |
 
 ## Documents and files
 
-| Feature | Status | Current coverage |
+| Requested feature | Tool or steps | What it does |
 | --- | --- | --- |
-| Markdown to PDF | Pending | |
-| HTML to PDF | Pending | |
-| HTML to image | Pending | |
-| CSV to Excel | Pending | |
-| Excel to CSV | Pending | |
-| JSON to CSV | Pending | |
-| CSV to JSON | Pending | |
-| Password-protected ZIP | Pending | ZIP creation has no encryption option. |
-| File checksum generator | Pending | |
-| File type detector | Partial | Inspect detects signatures for PDF, ZIP, PNG, JPG, GIF, WebP and BMP. Other types return unknown. |
-| Find duplicate files | Pending | |
-| File metadata inspector | Partial | Inspect exports basic file properties, not rich format-specific metadata. |
-
-Of the 70 additions, 3 are available, 7 have partial coverage and 60 are pending.
+| Markdown to PDF | Markdown to PDF | Print formatted Markdown. Uses local text and tables. |
+| HTML to PDF | HTML to PDF | Print static, sanitised HTML without external resources. |
+| HTML to image | HTML to image | Save static HTML text and tables as PNG. |
+| CSV to Excel | CSV to Excel | Convert CSV rows to an XLSX worksheet. |
+| Excel to CSV | Excel to CSV | Export a worksheet’s stored values to CSV. |
+| JSON to CSV | JSON to CSV | Convert a JSON array of objects to a CSV table. |
+| CSV to JSON | CSV to JSON | Use a header row with distinct column names. |
+| Password-protected ZIP | Password-protected ZIP | Bundle files with AES-256 encryption. Use an AES-compatible extractor. |
+| File checksum generator | File checksum generator | Calculate a SHA checksum for each file. |
+| File type detector | File type detector | Identify formats by their contents, even after renaming. |
+| Find duplicate files | Find duplicate files | Group exact copies by SHA-256 without deleting files. |
+| File metadata inspector | File metadata inspector | Read file properties, signatures and available format details. |

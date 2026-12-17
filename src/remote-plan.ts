@@ -14,7 +14,7 @@ export function validatePlan(data: unknown): Step[] {
         ([key, value]) =>
           typeof value !== "string" ||
           !fields.some(([name]) => name === key) ||
-          /password/i.test(key),
+          /password|^values$/i.test(key),
       )
     )
       throw Error("The suggested settings are invalid. Try another request.");

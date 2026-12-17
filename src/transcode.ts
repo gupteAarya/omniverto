@@ -3,8 +3,26 @@ import coreURL from "@ffmpeg/core?url";
 import wasmURL from "@ffmpeg/core/wasm?url";
 import { check, num } from "./image";
 import type { Params } from "./tools";
-type Info = { duration: number; w: number; h: number; a: boolean };
+import { json, colour } from "./export-helpers";
+import { canvas, encode } from "./image";
+import { fileKind } from "./workflow";
+function value(s: string, min: number, max: number) {
+  const n = Number(s);
+  check(
+    Number.isFinite(n) && n >= min && n <= max,
+    "Choose a value between " + min + " and " + max + ".",
+  );
+  return n;
+}
+type Info = {
+  duration: number;
+  w: number;
+  h: number;
+  a: boolean;
+  data: Record<string, unknown>;
+};
 const mime: Record<string, string> = {
+  srt: "application/x-subrip",
   mp4: "video/mp4",
   webm: "video/webm",
   gif: "image/gif",
@@ -52,17 +70,38 @@ export async function transcode(
     const v = data.streams?.find((s: any) => s.codec_type === "video"),
       a = data.streams?.some((s: any) => s.codec_type === "audio") || false;
     const duration = Number(data.format?.duration || v?.duration);
-    check(
-      duration > 0 && duration <= 600 && (!v || v.width * v.height <= 8400000),
-      "Use media up to 10 minutes and 8 MP per frame.",
-    );
-    return { duration, w: v?.width || 0, h: v?.height || 0, a };
+    if (id !== "vInfo")
+      check(
+        duration > 0 &&
+          duration <= 600 &&
+          (!v || v.width * v.height <= 8400000),
+        "Use media up to 10 minutes and 8 MP per frame.",
+      );
+    return { data, duration, w: v?.width || 0, h: v?.height || 0, a };
   };
   try {
     await ff.load({
       coreURL: new URL(coreURL, location.href).href,
       wasmURL: new URL(wasmURL, location.href).href,
     });
+    const pair = ["vSub", "vMix", "vReplace"].includes(id);
+    if (pair) {
+      const video = files.find((f) => fileKind(f) === "video"),
+        second = files.find(
+          (f) => fileKind(f) === (id === "vSub" ? "srt" : "audio"),
+        );
+      check(
+        files.length === 2 && video && second,
+        id === "vSub"
+          ? "Choose one video and one .srt file."
+          : "Choose one video and one audio file.",
+      );
+      await ff.writeFile(
+        id === "vSub" ? "track.srt" : "track",
+        new Uint8Array(await second.arrayBuffer()),
+      );
+      files = [video];
+    }
     const merging = id === "aMerge" || id === "vMerge";
     if (merging)
       check(files.length >= 2 && files.length <= 20, "Choose 2–20 clips.");
@@ -71,8 +110,57 @@ export async function transcode(
       report(i, f);
       const input = "in" + i;
       await ff.writeFile(input, new Uint8Array(await f.arrayBuffer()));
-      const { w, h, a, duration } = await probe(input),
+      const { w, h, a, duration, data } = await probe(input),
         name = f.name.replace(/\.[^.]+$/, "");
+      if (id === "vInfo") {
+        outputs.push(json(data, name + "-metadata"));
+        await ff.deleteFile(input);
+        continue;
+      }
+      if (id === "vSub" || id === "vExtractSub" || id === "aWave") {
+        const ext = id === "vSub" ? "mp4" : id === "aWave" ? "png" : "srt";
+        if (id === "vExtractSub")
+          check(
+            (data.streams as { codec_type: string }[]).some(
+              (s) => s.codec_type === "subtitle",
+            ),
+            "This video has no embedded subtitle track.",
+          );
+        const args =
+          id === "vSub"
+            ? [
+                "-i",
+                "track.srt",
+                "-map",
+                "0:v:0",
+                "-map",
+                "0:a?",
+                "-map",
+                "1:s:0",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-c:a",
+                "aac",
+                "-c:s",
+                "mov_text",
+                "-disposition:s:0",
+                "default",
+              ]
+            : id === "aWave"
+              ? [
+                  "-filter_complex",
+                  "[0:a:0]showwavespic=s=1600x400:colors=0x128eac",
+                  "-frames:v",
+                  "1",
+                ]
+              : ["-map", "0:s:0", "-c:s", "srt"];
+        await exec(["-i", input, ...args, "out." + ext]);
+        outputs.push(await take("out." + ext, name + "." + ext));
+        await ff.deleteFile(input);
+        continue;
+      }
       const aud = id.startsWith("a") || id === "vAudio",
         gif = id.startsWith("g");
       check(
@@ -96,6 +184,171 @@ export async function transcode(
         max = 0;
       const before: string[] = [],
         after: string[] = [];
+      if (id === "vReverse") {
+        // The reverse filter buffers every decoded frame. Seek from the back
+        // in bounded slices, then reverse the soundtrack once to avoid seams.
+        const stream = (
+          data.streams as {
+            codec_type: string;
+            avg_frame_rate?: string;
+            duration?: string;
+          }[]
+        ).find((s) => s.codec_type === "video")!;
+        const [n, d] = (stream.avg_frame_rate ?? "0/0").split("/").map(Number);
+        const seconds = Number(stream.duration) || duration;
+        const count = Math.ceil((seconds * w * h * (n / d || 30)) / 48000000);
+        check(
+          count > 0 && count <= 120,
+          "Trim or resize this video before reversing. Try up to 90 seconds at 1080p and 30 fps.",
+        );
+        if (count === 1) {
+          vf = "reverse";
+          if (a) af = "areverse";
+        } else {
+          const slices: string[] = [];
+          for (let j = count - 1; j >= 0; j--) {
+            const path = "slice" + j + ".mp4";
+            await exec([
+              "-ss",
+              String((j * seconds) / count),
+              "-t",
+              String(seconds / count),
+              "-i",
+              input,
+              "-map",
+              "0:v:0",
+              "-vf",
+              "reverse,pad=ceil(iw/2)*2:ceil(ih/2)*2",
+              "-c:v",
+              "libx264",
+              "-preset",
+              "ultrafast",
+              "-pix_fmt",
+              "yuv420p",
+              path,
+            ]);
+            slices.push(path);
+          }
+          await ff.writeFile(
+            "slices.txt",
+            slices.map((path) => "file '" + path + "'").join("\n"),
+          );
+          await exec([
+            "-f",
+            "concat",
+            "-i",
+            "slices.txt",
+            ...(a
+              ? [
+                  "-i",
+                  input,
+                  "-map",
+                  "0:v:0",
+                  "-map",
+                  "1:a:0",
+                  "-af",
+                  "areverse",
+                  "-c:a",
+                  "aac",
+                ]
+              : []),
+            "-c:v",
+            "copy",
+            "reverse.mp4",
+          ]);
+          outputs.push(await take("reverse.mp4", name + ".mp4"));
+          for (const path of [...slices, "slices.txt", input])
+            await ff.deleteFile(path);
+          continue;
+        }
+      }
+      if (id === "vLoop") {
+        const times = num(p.times, 2, 30);
+        check(times * duration <= 600, "Limit the loop to 10 minutes.");
+        before.push("-stream_loop", String(times - 1));
+      }
+      if (id === "vSteady") vf = "deshake";
+      if (id === "vBorder") {
+        const n = num(p.border, 1, 1024);
+        check((w + n * 2) * (h + n * 2) <= 8400000, "Reduce the border size.");
+        vf =
+          "pad=iw+" +
+          n * 2 +
+          ":ih+" +
+          n * 2 +
+          ":" +
+          n +
+          ":" +
+          n +
+          ":0x" +
+          colour(p.colour).slice(1);
+      }
+      if (id === "vMark") {
+        const c = canvas(w, h);
+        (await import("./animation")).caption(c, p);
+        await ff.writeFile(
+          "label.png",
+          new Uint8Array(await (await encode(c)).arrayBuffer()),
+        );
+      }
+      if (id === "aFade") {
+        const start = value(p.fadeIn, 0, duration),
+          end = value(p.fadeOut, 0, duration);
+        check(start + end > 0, "Choose at least one fade.");
+        af = [
+          start ? "afade=t=in:st=0:d=" + start : "",
+          end ? "afade=t=out:st=" + (duration - end) + ":d=" + end : "",
+        ]
+          .filter(Boolean)
+          .join(",");
+      }
+      if (id === "aReverse") af = "areverse";
+      if (id === "aNormal")
+        af =
+          "loudnorm=I=" +
+          value(p.lufs, -60, -5) +
+          ":TP=-1.5:LRA=11,aresample=44100";
+      if (id === "aMono") after.push("-ac", "1");
+      if (id === "aPitch") {
+        const factor = 2 ** (value(p.pitch, -12, 12) / 12);
+        af =
+          "aresample=44100,asetrate=" +
+          Math.round(44100 * factor) +
+          ",aresample=44100,atempo=" +
+          1 / factor;
+      }
+      if (id === "aEq")
+        af = [
+          ["bass", 120],
+          ["mid", 1000],
+          ["treble", 8000],
+        ]
+          .map(
+            ([key, hz]) =>
+              "equalizer=f=" + hz + ":t=q:w=1:g=" + value(p[key], -20, 20),
+          )
+          .join(",");
+      if (id === "aTags")
+        after.push(
+          "-map_metadata",
+          "-1",
+          "-metadata",
+          "title=" + p.title,
+          "-metadata",
+          "artist=" + p.artist,
+          "-metadata",
+          "album=" + p.album,
+        );
+      if (id === "aSilence") {
+        const threshold = value(p.db, -100, -1) + "dB";
+        af =
+          "silenceremove=start_periods=1:start_threshold=" +
+          threshold +
+          ":stop_periods=-1:stop_duration=" +
+          value(p.seconds, 0.01, 60) +
+          ":stop_threshold=" +
+          threshold;
+      }
       if (["trim", "aTrim"].includes(id)) {
         const s = Number(p.start),
           e = Number(p.end);
@@ -193,14 +446,40 @@ export async function transcode(
         const args = [...before, "-i", input];
         if (id === "vMerge" && !a)
           args.push("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo");
-        if (aud) args.push("-vn", "-map", "0:a:0");
+        if (pair) {
+          args.push("-i", "track", "-map", "0:v:0");
+          const gain = id === "vMix" ? num(p.volume, 0, 400) / 100 : 1;
+          const mix =
+            id === "vMix" && a
+              ? "[new];[0:a:0][new]amix=inputs=2:duration=longest:normalize=0"
+              : "";
+          args.push(
+            "-filter_complex",
+            "[1:a:0]volume=" + gain + ",apad" + mix + "[sound]",
+            "-map",
+            "[sound]",
+            "-t",
+            String(duration),
+          );
+        } else if (id === "vMark") {
+          args.push(
+            "-i",
+            "label.png",
+            "-filter_complex",
+            "[0:v][1:v]overlay=0:0,pad=ceil(iw/2)*2:ceil(ih/2)*2[marked]",
+            "-map",
+            "[marked]",
+            "-map",
+            "0:a:0?",
+          );
+        } else if (aud) args.push("-vn", "-map", "0:a:0");
         else args.push("-map", "0:v:0");
         if (!aud && (gif || id === "vMute")) args.push("-an");
-        else if (!aud)
+        else if (!aud && !pair && id !== "vMark")
           args.push("-map", id === "vMerge" && !a ? "1:a:0" : "0:a:0?");
         if (format === "mp4")
           vf = [vf, "pad=ceil(iw/2)*2:ceil(ih/2)*2"].filter(Boolean).join(",");
-        if (vf) args.push("-vf", vf);
+        if (vf && id !== "vMark") args.push("-vf", vf);
         if (af && (a || aud)) args.push("-af", af);
         if (format === "mp4")
           args.push(

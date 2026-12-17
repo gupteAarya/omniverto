@@ -113,6 +113,7 @@ export async function extract(f: File, pdf: boolean) {
     await worker?.terminate();
   }
 }
+import { extraById } from "./expansion";
 async function execute(
   files: File[],
   { id, p }: Step,
@@ -133,6 +134,14 @@ async function execute(
     if (!order) throw Error("Choose the file order again for this batch.");
     files = order.map((i) => files[i]);
   }
+  const group = extraById.get(id)?.group;
+  if (group === "Images")
+    return (await import("./picture")).picture(files, id, p);
+  if (group === "PDFs") return (await import("./pages")).pages(files, id, p);
+  if (group === "GIFs")
+    return (await import("./animation")).animation(files, id, p);
+  if (group === "Documents" || group === "Files and utilities")
+    return (await import("./utilities")).utilities(files, id, p);
   if (id === "combine") {
     check(files.length >= 2, "Select at least two images.");
     const horizontal = p.layout === "Horizontal",

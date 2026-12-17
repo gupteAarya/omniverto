@@ -219,3 +219,26 @@ test("specific field edits keep other steps and settings unchanged", async ({
   await expect(page.getByLabel("Output format")).toHaveText("jpg");
   await expect(page.getByLabel("Width (px)")).toHaveValue("700");
 });
+test("new local commands build compatible steps and retain settings", () => {
+  const track = new File([], "music.mp3");
+  expect(parse("fade out over 2 seconds", [track])).toEqual([
+    step("aFade", { fadeIn: "0", fadeOut: "2" }),
+  ]);
+  const image = new File([], "example.png");
+  const pdf = new File([], "example.pdf");
+  const clip = new File([], "example.mp4");
+  expect(parse("change to 300 DPI then invert colors", [image])).toEqual([
+    step("dpi", { dpi: "300" }),
+    step("invert"),
+  ]);
+  expect(parse("make this PDF searchable", [pdf])).toEqual([
+    step("searchable"),
+  ]);
+  expect(parse("extract text from PDF", [pdf])).toEqual([step("text")]);
+  expect(parse("video to image sequence", [clip])).toEqual([step("vFrames")]);
+  expect(parse("convert this to PDF/A", [pdf])).toEqual([step("pdfA")]);
+  expect(parse("make a password-protected ZIP", [pdf])).toEqual([
+    step("secureZip"),
+  ]);
+  expect(parse("extract embedded images", [pdf])).toEqual([step("embedded")]);
+});

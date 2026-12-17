@@ -18,13 +18,19 @@ import {
 } from "./tools";
 import { fileKind, supportsInput } from "./workflow";
 import { run } from "./engine";
+import { read } from "./image";
 import "./visual-editor.css";
 
-const crops = ["crop", "vCrop", "gCrop"];
-const marks = ["watermark", "sign", "pdfMark"];
+const crops = ["crop", "vCrop", "gCrop", "pdfCrop", "redact"];
+const marks = ["watermark", "sign", "pdfMark", "vMark", "gText"];
 const trims = ["trim", "aTrim"];
 const effects = [
   "remove",
+  "background",
+  "padding",
+  "invert",
+  "histogram",
+  "palette",
   "editor",
   "obscure",
   "scan",
@@ -39,6 +45,9 @@ const visualTools = new Set([
   ...trims,
   ...marks,
   ...effects,
+  "sample",
+  "gEdit",
+  "fill",
   "pdfEdit",
   "split",
   "organise",
@@ -52,6 +61,19 @@ const visualTools = new Set([
   "vFrames",
 ]);
 const playbackTools = [
+  "aReverse",
+  "aFade",
+  "aNormal",
+  "aMono",
+  "aPitch",
+  "aSilence",
+  "aEq",
+  "aTags",
+  "aWave",
+  "vReverse",
+  "vBorder",
+  "vSteady",
+  "vLoop",
   "aConvert",
   "vConvert",
   "aCompress",
@@ -65,12 +87,25 @@ export function hasEditor(id: string) {
 export function needsReview(s: Step) {
   if (!visualTools.has(s.id)) return false;
   const defaults = step(s.id).p;
+  if (["vMark", "gText"].includes(s.id))
+    return s.p.leftPct === "50" && s.p.topPct === "80";
   if (marks.includes(s.id)) return s.p.position === defaults.position;
+  if (s.id === "redact" || s.id === "pdfCrop")
+    return ["x", "y", "width", "height"].every(
+      (key) => s.p[key] === defaults[key],
+    );
   if (crops.includes(s.id)) return s.p.x === "0" && s.p.y === "0";
   return Object.keys(defaults).every((k) => s.p[k] === defaults[k]);
 }
 type Edit = { s: Step; update: (patch: Params) => void };
 const limits: Record<string, [number, number]> = {
+  split: [0, 100],
+  pitch: [-12, 12],
+  bass: [-20, 20],
+  mid: [-20, 20],
+  treble: [-20, 20],
+  lufs: [-60, -5],
+  db: [-100, -1],
   brightness: [0, 300],
   contrast: [0, 300],
   saturation: [0, 300],
@@ -92,8 +127,17 @@ function StepFields({
   return (
     <div className="fields">
       {spec(id).fields.map(([k, label, , options]) => {
-        if (k === "inputOrder") return null;
-        if ((k === "leftPct" || k === "topPct") && p.position !== "Custom")
+        if (
+          k === "inputOrder" ||
+          (k === "split" && p.mode !== "Split") ||
+          k === "values"
+        )
+          return null;
+        if (
+          (k === "leftPct" || k === "topPct") &&
+          p.position &&
+          p.position !== "Custom"
+        )
           return null;
         const edit = (value: string) => update({ [k]: value });
         if (["rate", "degrees", "axis"].includes(k) && options)
@@ -164,6 +208,32 @@ function StepFields({
                 />
               )}
             </label>
+            {["colour", "stroke"].includes(k) && (
+              <div
+                className="colour-row"
+                role="group"
+                aria-label={label + " presets"}
+              >
+                {[
+                  "#ffffff",
+                  "#171717",
+                  "#ffe531",
+                  "#f65775",
+                  "#7550d9",
+                  "#3980ed",
+                  "#18a681",
+                ].map((value) => (
+                  <button
+                    type="button"
+                    aria-label={value}
+                    key={value}
+                    aria-pressed={p[k] === value}
+                    style={{ background: value }}
+                    onClick={() => edit(value)}
+                  />
+                ))}
+              </div>
+            )}
             {visual && limits[k] && (
               <Slider
                 aria-label={label + " slider"}
@@ -588,6 +658,34 @@ function Playback({ file, s, update }: { file: File } & Edit) {
   );
 }
 type PageInfo = Awaited<ReturnType<typeof import("./pdf").pagePreview>>;
+function CaptionPreview({ w, h, p }: { w: number; h: number; p: Params }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current!.getContext("2d")!;
+    c.clearRect(0, 0, w, h);
+    if (!p.text || w * h > 8400000) return;
+    let stale = false;
+    import("./animation")
+      .then((m) => {
+        if (!stale) m.caption(c, p);
+      })
+      .catch(() => {
+        /* Numeric fields may be temporarily incomplete. */
+      });
+    return () => {
+      stale = true;
+    };
+  }, [w, h, p]);
+  return (
+    <canvas
+      className="caption-preview"
+      aria-hidden="true"
+      ref={ref}
+      width={w}
+      height={h}
+    />
+  );
+}
 function Surface({
   file,
   index,
@@ -649,11 +747,55 @@ function Surface({
   const [placing, setPlacing] = useState<{ x: number; y: number } | null>(null);
   const number = p.page ? +p.page : page;
   const url = useURL(pdf ? info?.blob : (output ?? file));
+  const sample = id === "sample",
+    overlay = id === "gText" || id === "vMark";
+  const [sampled, setSampled] = useState("");
+  const [sampleCanvas, setSampleCanvas] = useState<CanvasRenderingContext2D>();
+  useEffect(() => {
+    if (!sample) return;
+    let gone = false;
+    read(file)
+      .then((c) => {
+        if (!gone) setSampleCanvas(c);
+      })
+      .catch(() => {
+        if (!gone) setError("Could not read this image.");
+      });
+    return () => {
+      gone = true;
+    };
+  }, [file, sample]);
+  useEffect(() => {
+    if (!sampleCanvas) return;
+    const x = Number(p.x),
+      y = Number(p.y);
+    if (
+      x < 0 ||
+      y < 0 ||
+      x >= sampleCanvas.canvas.width ||
+      y >= sampleCanvas.canvas.height ||
+      !Number.isInteger(x) ||
+      !Number.isInteger(y)
+    ) {
+      setSampled("");
+      return;
+    }
+    const data = sampleCanvas.getImageData(x, y, 1, 1).data;
+    setSampled(
+      "#" +
+        Array.from(data.slice(0, 3), (v) =>
+          v.toString(16).padStart(2, "0"),
+        ).join(""),
+    );
+  }, [sampleCanvas, p.x, p.y]);
   useEffect(() => {
     let gone = false;
     async function render() {
       let out: Blob = file;
       if (
+        !overlay &&
+        !sample &&
+        id !== "fill" &&
         !orderedTools.includes(id) &&
         !crop &&
         kind !== "gif" &&
@@ -701,6 +843,13 @@ function Surface({
     }
     const origin = drag.current;
     if (!origin) return;
+    if (sample && w && h) {
+      update({
+        x: String(Math.min(w - 1, Math.floor(x * w))),
+        y: String(Math.min(h - 1, Math.floor(y * h))),
+      });
+      return;
+    }
     if (place) setPlacing({ x, y });
     if (crop && w && h) {
       if (origin.move)
@@ -748,6 +897,11 @@ function Surface({
       const v = info.viewport;
       const [a, b] = v.convertToPdfPoint(x * v.width, y * v.height);
       update({ x: String(Math.floor(a)), y: String(Math.floor(b)) });
+    } else if (overlay) {
+      update({
+        leftPct: String(Math.round(x * 100)),
+        topPct: String(Math.round(y * 100)),
+      });
     } else if (place) {
       let a = x,
         b = y;
@@ -778,8 +932,8 @@ function Surface({
       <div className="preview-pad">
         <div
           className="visual-surface"
-          data-interactive={crop || place}
-          onPointerDown={crop || place ? pointer : undefined}
+          data-interactive={crop || place || sample}
+          onPointerDown={crop || place || sample ? pointer : undefined}
           onPointerMove={pointer}
           onLostPointerCapture={() => {
             drag.current = null;
@@ -821,13 +975,28 @@ function Surface({
                 alt="Image being edited"
                 onLoad={(e) =>
                   setDims([
-                    e.currentTarget.naturalWidth,
-                    e.currentTarget.naturalHeight,
+                    pdf && info
+                      ? Math.ceil(info.viewport.width)
+                      : e.currentTarget.naturalWidth,
+                    pdf && info
+                      ? Math.ceil(info.viewport.height)
+                      : e.currentTarget.naturalHeight,
                   ])
                 }
                 onError={() => setError("This browser can’t display the file.")}
               />
             ))}
+          {overlay && w > 0 && <CaptionPreview w={w} h={h} p={p} />}
+          {sample && sampled && (
+            <span
+              className="placement-target"
+              style={{
+                background: sampled,
+                left: ((+p.x + 0.5) * 100) / w + "%",
+                top: ((+p.y + 0.5) * 100) / h + "%",
+              }}
+            />
+          )}
           {placing && (
             <span
               className="placement-target"
@@ -920,14 +1089,22 @@ function Surface({
           )}
           <p>
             Drag a corner to resize, or drag inside to move. Source {w} × {h}{" "}
-            px.
+            {pdf ? "pt." : "px."}
           </p>
           {!valid && (
             <p data-field-error role="status">
-              Draw a crop inside the frame or choose Full frame.
+              {id === "redact"
+                ? "Draw a rectangle over the content to remove."
+                : "Draw a crop inside the frame or choose Full frame."}
             </p>
           )}
         </>
+      )}
+      {sample && (
+        <p className="sample-value">
+          <i style={{ background: sampled }} />
+          {sampled || "Choose a pixel inside the image"}
+        </p>
       )}
       {place && <p>Click or drag to position the text.</p>}
       {info && (
@@ -1141,7 +1318,10 @@ function EditorBody({ files, s, update }: { files: File[] } & Edit) {
     update({ inputOrder: copy.map((i) => i + 1).join(",") });
   }
   const fileKey = [index, file.name, file.size, file.lastModified].join("-");
-  const playing = ["audio", "video"].includes(kind) && !crops.includes(s.id);
+  const playing =
+    ["audio", "video"].includes(kind) &&
+    !crops.includes(s.id) &&
+    s.id !== "vMark";
   return (
     <div className="edit-content" data-tool-kind={s.id}>
       <div className="visual-preview">
@@ -1161,7 +1341,9 @@ function EditorBody({ files, s, update }: { files: File[] } & Edit) {
         ) : (
           <strong>{file.name}</strong>
         )}
-        {playing ? (
+        {["collage", "compareImages"].includes(s.id) && files.length >= 2 ? (
+          <Composite files={files} s={s} />
+        ) : playing ? (
           <Playback key={fileKey} file={file} s={s} update={update} />
         ) : (
           <Surface
@@ -1214,10 +1396,202 @@ function EditorBody({ files, s, update }: { files: File[] } & Edit) {
             </button>
           </>
         )}
+        {s.id === "fill" && <FormEditor file={file} s={s} update={update} />}
+        {s.id === "gEdit" && <FrameEditor file={file} s={s} update={update} />}
         <StepFields s={s} update={update} visual />
 
         <p>{spec(s.id).hint}</p>
       </div>
+    </div>
+  );
+}
+
+function Composite({ files, s }: { files: File[]; s: Step }) {
+  const [blob, set] = useState<File>();
+  const [error, fail] = useState("");
+  const url = useURL(blob);
+  useEffect(() => {
+    let stale = false;
+    const timer = setTimeout(
+      () =>
+        run(files, [s], () => {})
+          .then(([file]) => {
+            if (!stale) {
+              set(file);
+              fail("");
+            }
+          })
+          .catch((e) => {
+            if (!stale) fail(e.message);
+          }),
+      160,
+    );
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [files, s]);
+  return (
+    <div className="preview-pad">
+      {error ? (
+        <p role="status">{error}</p>
+      ) : url ? (
+        <img className="composite-image" src={url} alt="Combined result" />
+      ) : (
+        "Preparing images…"
+      )}
+    </div>
+  );
+}
+function FormEditor({ file, s, update }: { file: File } & Edit) {
+  const [fields, set] = useState<
+    Awaited<ReturnType<typeof import("./pages").formFields>>
+  >([]);
+  const [error, fail] = useState("");
+  useEffect(() => {
+    let stale = false;
+    import("./pages")
+      .then((m) => m.formFields(file))
+      .then((list) => {
+        if (!stale) {
+          set(list);
+          fail(list.length ? "" : "This PDF has no supported form fields.");
+        }
+      })
+      .catch(() => {
+        if (!stale) fail("Could not load this form.");
+      });
+    return () => {
+      stale = true;
+    };
+  }, [file]);
+  let values: Params = {};
+  try {
+    values = JSON.parse(s.p.values) ?? {};
+  } catch {
+    return <p role="alert">Check the field values.</p>;
+  }
+  return (
+    <div className="fields">
+      {error && <p>{error}</p>}
+      {fields.map((field) => {
+        const edit = (value: string) =>
+          update({
+            values: JSON.stringify({ ...values, [field.name]: value }),
+          });
+        const value = Object.hasOwn(values, field.name)
+          ? String(values[field.name])
+          : field.value;
+        return (
+          <div className="tool-field" key={field.name}>
+            <label>
+              {field.name}
+              {field.options.length ? (
+                <Picker
+                  label={field.name}
+                  value={value}
+                  options={field.options.map((v) => ({
+                    value: v,
+                    label:
+                      v === "true"
+                        ? "Checked"
+                        : v === "false"
+                          ? "Unchecked"
+                          : v,
+                  }))}
+                  onSelect={edit}
+                />
+              ) : (
+                <TextInput
+                  value={value}
+                  onChange={(e) => edit(e.target.value)}
+                />
+              )}
+            </label>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+function FrameEditor({ file, s, update }: { file: File } & Edit) {
+  const [frames, set] = useState<string[]>([]);
+  useEffect(() => {
+    let gone = false;
+    import("./animation")
+      .then((m) => m.decodeGif(file))
+      .then(({ frames }) => {
+        if (gone) return;
+        const c = document.createElement("canvas");
+        c.width = 84;
+        c.height = 60;
+        set(
+          frames.map(({ image }) => {
+            const g = c.getContext("2d")!;
+            g.clearRect(0, 0, 84, 60);
+            g.drawImage(image, 0, 0, 84, 60);
+            return c.toDataURL();
+          }),
+        );
+      })
+      .catch(() => {
+        if (!gone) set([]);
+      });
+    return () => {
+      gone = true;
+    };
+  }, [file]);
+  const order =
+    s.p.order === "all"
+      ? frames.map((_, i) => i + 1)
+      : s.p.order.split(",").map(Number);
+  return (
+    <div className="animation-editor">
+      <strong>Frames</strong>
+      <p>
+        Tap to include or exclude a frame. Drag to reorder, or use the numbers
+        below.
+      </p>
+      <p>
+        Export order · {order.filter(Boolean).join(" → ") || "Select a frame"}
+      </p>
+      <div className="frame-strip">
+        {frames.map((url, i) => (
+          <button
+            type="button"
+            key={i}
+            draggable
+            aria-pressed={order.includes(i + 1)}
+            onDragStart={(e) =>
+              e.dataTransfer.setData("text/plain", String(i + 1))
+            }
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const from = Number(e.dataTransfer.getData("text/plain"));
+              if (!order.includes(from) || from === i + 1) return;
+              const next = order.filter((n) => n !== from);
+              next.splice(order.indexOf(i + 1), 0, from);
+              update({ order: next.join(",") });
+            }}
+            onClick={() =>
+              update({
+                order: (order.includes(i + 1)
+                  ? order.filter((n) => n !== i + 1)
+                  : [...order.filter(Boolean), i + 1]
+                ).join(","),
+              })
+            }
+          >
+            <img draggable={false} src={url} alt="" />
+            {i + 1}
+            {order.includes(i + 1) ? " ✓" : ""}
+          </button>
+        ))}
+      </div>
+      <button onClick={() => update({ order: "all" })}>
+        Restore all frames
+      </button>
     </div>
   );
 }

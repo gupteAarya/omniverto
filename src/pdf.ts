@@ -3,7 +3,7 @@ import { read, encode, num, check, point, canvas } from "./image";
 import type { Params } from "./tools";
 const save = async (d: PDFDocument) =>
   new Blob([new Uint8Array(await d.save())], { type: "application/pdf" });
-async function openPdf(f: File) {
+export async function openPdf(f: File) {
   const pdf = await import("pdfjs-dist");
   pdf.GlobalWorkerOptions.workerSrc = (
     await import("pdfjs-dist/build/pdf.worker.min.mjs?url")

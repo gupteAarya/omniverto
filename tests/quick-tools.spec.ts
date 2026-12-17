@@ -39,6 +39,13 @@ test("quick tools follow extensions and only offer compatible batch actions", ()
   expect(ids("movie.MOV")[0]).toBe("vCompress");
   expect(ids("voice.MP3")[0]).toBe("aConvert");
   expect(ids("clip.GIF")[0]).toBe("gCompress");
+  expect(ids("movie.mp4", "track.srt")[0]).toBe("vSub");
+  expect(ids("music.mp3", "movie.mp4").slice(0, 2)).toEqual([
+    "vMix",
+    "vReplace",
+  ]);
+  expect(ids("movie.mp4", "movie2.mp4")).not.toContain("vMix");
+  expect(ids("list.csv").slice(0, 2)).toEqual(["csvExcel", "csvJson"]);
   expect(ids("deck.PPTX")[0]).toBe("slidesPDF");
   expect(ids("report.docx")[0]).toBe("wordPDF");
   expect(ids("data.xlsx")[0]).toBe("excelPDF");
