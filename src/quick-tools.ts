@@ -5,10 +5,10 @@ import { extensionKind, fileKind, supportsInput } from "./workflow";
 type RecentRun = { kind: string; ids: string[] };
 export type RecentOutput = { file: File; run: RecentRun };
 
-function selectionKind(files: File[]) {
-  const kinds = new Set(
-    files.map((file) => extensionKind(file) ?? fileKind(file)),
-  );
+function selectionKind(
+  files: File[],
+  kinds = new Set(files.map((file) => extensionKind(file) ?? fileKind(file))),
+) {
   if (files.length === 2 && kinds.has("video")) {
     if (kinds.has("audio")) return "video+audio";
     if (kinds.has("srt")) return "video+srt";
@@ -84,6 +84,19 @@ function available(id: string, kind: string, count: number) {
   if (id === "gif") return count >= 2 && count <= 40;
   if (["combine", "merge"].includes(id)) return count >= 2;
   return true;
+}
+
+export function fileToolFilter(files: File[]) {
+  const kinds = new Set(files.map(fileKind));
+  const kind = selectionKind(files, kinds);
+  return (id: string) => {
+    if (!files.length) return true;
+    if (["vMix", "vReplace", "vSub"].includes(id))
+      return available(id, kind, files.length);
+    for (const input of kinds)
+      if (!available(id, input, files.length)) return false;
+    return true;
+  };
 }
 
 export function suiteCandidates(

@@ -60,7 +60,12 @@ import {
 } from "./workflow";
 import { remotePlan, plannerURL, privateField } from "./remote-plan";
 import { run } from "./engine";
-import { quickTools, recentOutputs, type RecentOutput } from "./quick-tools";
+import {
+  fileToolFilter,
+  quickTools,
+  recentOutputs,
+  type RecentOutput,
+} from "./quick-tools";
 import "@fontsource-variable/inter";
 import "./style.css";
 import "./paper.css";
@@ -589,12 +594,16 @@ function App() {
     selectedCategories.length ||
     Object.values(groups).filter((ids) => ids.some((id) => homeIds.has(id)))
       .length;
+  const compatible = fileToolFilter(panel === "tools" ? files : []);
   const allGroups = Object.entries(groups)
     .filter(
       ([category]) =>
         !selectedCategories.length || selectedCategories.includes(category),
     )
-    .map(([category, ids]) => [category, searchTools(ids, allSearch)] as const)
+    .map(
+      ([category, ids]) =>
+        [category, searchTools(ids.filter(compatible), allSearch)] as const,
+    )
     .filter(([, tools]) => tools.length > 0);
   const matchingCount = allGroups.reduce(
     (sum, [, tools]) => sum + tools.length,
@@ -603,6 +612,9 @@ function App() {
   const toolsForHome = selectedCategories.length
     ? homeGroups
     : [["", suites.order.map(spec)] as const];
+  useLayoutEffect(() => {
+    if (panel === "tools") gridRef.current?.scrollTo(0, 0);
+  }, [files, panel, gridRef]);
   function add(list: FileList | null) {
     if (!list?.length || busy || editing) return;
     const incoming = Array.from(list);
@@ -644,7 +656,7 @@ function App() {
       if (busy || editing || !incoming?.length) return;
       add(incoming);
       setModal("");
-      if (libraryPage && !workflow) setPanel("");
+      if (libraryPage && panel !== "tools" && !workflow) setPanel("");
       if (workflow === "results") setWorkflow("work");
     };
     window.addEventListener("dragenter", enter);
@@ -1664,9 +1676,11 @@ function App() {
                 All <span className="highlight">tools</span>
               </h1>
               <span role="status">
-                {allSearch.trim() || selectedCategories.length
-                  ? `${matchingCount} matching ${matchingCount === 1 ? "tool" : "tools"}`
-                  : `${catalog.length} tools · ${Object.keys(groups).length} categories`}
+                {files.length && !allSearch.trim() && !selectedCategories.length
+                  ? `${matchingCount} compatible ${matchingCount === 1 ? "tool" : "tools"}`
+                  : allSearch.trim() || selectedCategories.length
+                    ? `${matchingCount} matching ${matchingCount === 1 ? "tool" : "tools"}`
+                    : `${catalog.length} tools · ${Object.keys(groups).length} categories`}
               </span>
               {startPage.suggest && (
                 <div
@@ -1685,28 +1699,64 @@ function App() {
               )}
             </div>
             <div className="catalog-panel">
-              <div className="catalog-search">
-                <Search size={24} aria-hidden="true" />
-                <TextInput
-                  ref={searchInput}
-                  aria-label="Search all tools"
-                  placeholder="Search all tools"
-                  value={allSearch}
-                  onChange={(event) => changeSearch(event.target.value)}
-                />
-                {allSearch && (
-                  <button
-                    type="button"
-                    aria-label="Clear search"
-                    onClick={() => {
-                      changeSearch("");
-                      searchInput.current?.focus();
-                    }}
-                  >
-                    <X size={16} />
-                  </button>
-                )}
+              <div className="catalog-inputs">
+                <div className="catalog-search">
+                  <Search size={24} aria-hidden="true" />
+                  <TextInput
+                    ref={searchInput}
+                    aria-label="Search all tools"
+                    placeholder="Search all tools"
+                    value={allSearch}
+                    onChange={(event) => changeSearch(event.target.value)}
+                  />
+                  {allSearch && (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => {
+                        changeSearch("");
+                        searchInput.current?.focus();
+                      }}
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
+                {upload}
               </div>
+              {files.length > 0 && (
+                <div
+                  className="catalog-files"
+                  role="group"
+                  aria-label="Selected files"
+                >
+                  {files.map((file, index) => (
+                    <button
+                      key={index}
+                      className="glass"
+                      title={file.name}
+                      aria-label={`Remove ${file.name}`}
+                      disabled={!!busy}
+                      onClick={() =>
+                        composerProps.onFilesChange(
+                          files.filter((_, i) => i !== index),
+                        )
+                      }
+                    >
+                      <span>{file.name}</span>
+                      <X size={15} aria-hidden="true" />
+                    </button>
+                  ))}
+                  {files.length > 1 && (
+                    <button
+                      disabled={!!busy}
+                      onClick={() => composerProps.onFilesChange([])}
+                    >
+                      Clear files
+                    </button>
+                  )}
+                </div>
+              )}
               <div
                 className="catalog-filters"
                 role="group"
@@ -1781,7 +1831,9 @@ function App() {
                 })}
                 {!allGroups.length && (
                   <p className="empty-tools" data-grid-motion="no-results">
-                    No tools match “{allSearch}”.
+                    {files.length
+                      ? "No compatible tools match these filters. Clear the search or filters, or remove a file."
+                      : `No tools match “${allSearch}”.`}
                   </p>
                 )}
               </div>

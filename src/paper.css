@@ -1251,3 +1251,49 @@ body {
     font-size: 0.82rem;
   }
 }
+
+.catalog-inputs,
+.catalog-files {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+.catalog-inputs .catalog-search {
+  flex: 1;
+  min-width: 0;
+}
+.catalog-files {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+  padding: 4px;
+}
+.catalog-files button {
+  flex: none;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.catalog-files span {
+  max-width: min(54vw, 18rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.catalog-files button:hover,
+.catalog-inputs .pill:hover {
+  background: var(--wash);
+}
+@media (max-width: 480px) {
+  .catalog-inputs .pill {
+    padding: 0 12px;
+    font-size: 0.87rem;
+  }
+  .catalog-inputs .catalog-search {
+    padding-inline: 10px;
+    gap: 5px;
+  }
+  .catalog-inputs input {
+    font-size: 1rem;
+  }
+}
