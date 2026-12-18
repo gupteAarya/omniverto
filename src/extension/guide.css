@@ -306,3 +306,17 @@ dialog.extension-guide {
     width: 17px;
   }
 }
+.guide-toolbar .guide-puzzle {
+  display: flex;
+  flex: none;
+  padding: 1cqw;
+}
+.guide-nav > div {
+  flex-wrap: wrap;
+}
+@media (max-width: 490px) {
+  .guide-nav > div button {
+    padding: 8px 5px;
+    font-size: 0.76rem;
+  }
+}

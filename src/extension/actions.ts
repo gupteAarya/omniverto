@@ -1,6 +1,12 @@
 import { activeTab, crop, fullPage, inject, inspect, pick, png } from "./page";
 import { colour, eye } from "./utilities";
-export type Output = { text?: string; files?: File[] };
+export type Output = {
+  pickId?: string;
+  samples?: string[];
+  rows?: string[][];
+  text?: string;
+  files?: File[];
+};
 export async function qr(text: string) {
   if (!text.trim()) throw Error("Enter text to encode.");
   const canvas = document.createElement("canvas");
@@ -12,7 +18,8 @@ export async function pageAction(
   status: (value: string) => void = () => {},
   src = "",
 ): Promise<Output> {
-  if (id === "colour") return { text: colour(await eye()) };
+  if (id === "colour")
+    return { text: colour(await eye()), pickId: crypto.randomUUID() };
   const tab = await activeTab();
   if (id === "pageQR") {
     if (!tab.url?.match(/^https?:\/\//))
@@ -43,7 +50,8 @@ export async function pageAction(
     });
     const { workbook } = await import("../workbook");
     return {
-      text: rows.length + " rows",
+      text: rows.map((row) => row.join("\t")).join("\n"),
+      rows: rows.slice(0, 8).map((row) => row.slice(0, 6)),
       files: [
         new File([csv], "table.csv", { type: "text/csv" }),
         new File([new Uint8Array(workbook(rows))], "table.xlsx", {
@@ -62,7 +70,15 @@ export async function pageAction(
       text: clean,
     };
   }
-  if (result.text) return { text: result.text };
+  if (result.text && id !== "image")
+    return { text: result.text, samples: result.samples };
+  if (id === "image" && !result.image && result.rect) {
+    try {
+      return { text: result.text, files: [await crop(tab, result.rect)] };
+    } catch {
+      return { text: result.text };
+    }
+  }
   const file = result.image
     ? new File([await (await fetch(result.image)).blob()], "image.png", {
         type: "image/png",
@@ -90,7 +106,7 @@ export async function pageAction(
     if (!data) throw Error("No QR code found. Try a larger image.");
     return { text: data.data, files: [file] };
   }
-  return { files: [file] };
+  return { text: result.text, files: [file] };
 }
 export async function preview(width: number, height: number) {
   const { url } = await activeTab();

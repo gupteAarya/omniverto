@@ -11,7 +11,6 @@ import {
   Eye,
   EyeOff,
   Download,
-  Copy,
   Square,
   ExternalLink,
   Plus,
@@ -22,6 +21,8 @@ import { useSuites, themes } from "../suites";
 import { groups, pins, tools } from "./catalog";
 import { pageAction, preview, qr, type Output } from "./actions";
 import { convert, translate, contrast, eye } from "./utilities";
+import { PermissionHelp } from "./Guide";
+import { Picker, ResultPreview, CopyButton } from "./Results";
 import { record } from "./record";
 import { sendFile } from "./transfer";
 import "@fontsource-variable/inter";
@@ -191,7 +192,7 @@ function Panel() {
       !tool ||
       tool === "settings" ||
       recorders.includes(tool) ||
-      ["contrast", "viewport"].includes(tool)
+      ["contrast", "viewport", "colour"].includes(tool)
     )
       return;
     if (tool === "plan") {
@@ -478,6 +479,7 @@ function Panel() {
             </div>
           ))}
           <h2>Browser integration</h2>
+          <PermissionHelp key={error} tool="settings" expanded={!!error} />
           <button
             className="secondary"
             aria-pressed={menu}
@@ -489,12 +491,16 @@ function Panel() {
                     permissions: ["contextMenus"],
                   });
                   setMenu(false);
-                } else
-                  setMenu(
-                    await chrome.permissions.request({
-                      permissions: ["contextMenus"],
-                    }),
-                  );
+                } else {
+                  const allowed = await chrome.permissions.request({
+                    permissions: ["contextMenus"],
+                  });
+                  setMenu(allowed);
+                  if (!allowed)
+                    throw Error(
+                      "Right-click tools are off. Enable them to grant menu access.",
+                    );
+                }
               })
             }
           >
@@ -571,7 +577,22 @@ function Panel() {
         </>
       ) : (
         <section className="editor">
-          {isRecording ? (
+          {!working &&
+            (isRecording ||
+              id === "format" ||
+              /access|permission|toolbar|cannot access|not allowed/i.test(
+                error,
+              )) && (
+              <PermissionHelp key={id + error} tool={id} expanded={!!error} />
+            )}
+          {id === "colour" ? (
+            <Picker
+              key={out.pickId}
+              pick={() => execute(id)}
+              initial={out.text?.split("\n")[0] ?? "#FFEB55"}
+              busy={busy}
+            />
+          ) : isRecording ? (
             <>
               <p>
                 {id === "gif"
@@ -623,7 +644,10 @@ function Panel() {
               <div className="sample" style={{ color: fg, background: bg }}>
                 Aa
               </div>
-              <strong>{contrast(fg, bg)}</strong>
+              <div className="row">
+                <strong>{contrast(fg, bg)}</strong>
+                <CopyButton value={[fg, bg, contrast(fg, bg)].join("\n")} />
+              </div>
             </>
           ) : id === "viewport" ? (
             <>
@@ -750,45 +774,11 @@ function Panel() {
               disabled={busy}
               onClick={() => execute(id)}
             >
-              {busy ? "In progress…" : "Run again"}
+              {busy ? "In progress…" : error ? "Try again" : "Run again"}
             </button>
           )}
-          {out.text !== undefined && (
-            <>
-              <div className="row">
-                <h2>Result</h2>
-                <button
-                  onClick={() =>
-                    void run(async () => {
-                      await navigator.clipboard.writeText(out.text!);
-                      message("Copied.");
-                    })
-                  }
-                >
-                  <Copy /> Copy
-                </button>
-              </div>
-              {id === "palette" ? (
-                <div className="swatches">
-                  {out.text.split("\n").map((c) => (
-                    <button
-                      key={c}
-                      onClick={() =>
-                        void run(async () => {
-                          await navigator.clipboard.writeText(c);
-                          message("Copied.");
-                        })
-                      }
-                    >
-                      <i style={{ background: c }} />
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <pre>{out.text}</pre>
-              )}
-            </>
+          {id !== "colour" && out.text !== undefined && (
+            <ResultPreview id={id} out={out} />
           )}
           {out.files?.map((file) => (
             <FileResult

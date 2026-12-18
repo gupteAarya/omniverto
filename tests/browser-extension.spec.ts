@@ -99,12 +99,54 @@ test("unpacked extension saves suite shortcuts and transfers a generated file lo
     await expect(button("Colour picker")).toHaveCount(0);
     await page.getByLabel("Tool suite").selectOption("general");
     await expect(page.locator(".quick")).toContainText("Colour picker");
+    await button("Colour picker").first().click();
+    await page.evaluate(() =>
+      Object.defineProperty(window, "EyeDropper", {
+        configurable: true,
+        value: class {
+          async open() {
+            return { sRGBHex: "#4169e1" };
+          }
+        },
+      }),
+    );
+    await button("Pick from screen").click();
+    await expect(page.locator(".colour-hero")).toContainText("Royal Blue");
+    await page.getByLabel("HEX colour").fill("#ff0000");
+    await expect(page.locator(".colour-hero")).toContainText("Red");
+    await page.getByLabel("Blue", { exact: true }).press("End");
+    await expect(page.getByLabel("HEX colour")).toHaveValue("#FF00FF");
+    await page.evaluate(() =>
+      Object.defineProperty(navigator.clipboard, "writeText", {
+        value: async (text: string) => {
+          document.documentElement.dataset.copied = text;
+        },
+      }),
+    );
+    await button("Copy all").click();
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-copied",
+      "#FF00FF\nrgb(255, 0, 255)\nhsl(300, 100%, 50%)",
+    );
+    await button("Pick from screen").click();
+    await expect(page.getByLabel("HEX colour")).toHaveValue("#4169E1");
+    await button("Choose #FFFFFF").click();
+    await expect(page.getByLabel("HEX colour")).toHaveValue("#FFFFFF");
+    await button("Reset colour").click();
+    await expect(page.getByLabel("HEX colour")).toHaveValue("#4169E1");
+    await page.screenshot({ path: info.outputPath("colour.png") });
+    await button("Back").click();
     await button("JSON formatter").click();
     await page.getByLabel("Input").fill('{"hello":1}');
     await button("Validate & format").click();
     await expect(page.locator("pre")).toContainText('"hello": 1');
     await button("Back").click();
     await button("Microphone recorder").click();
+    await button("How to allow access").click();
+    await expect(page.locator(".access-help")).toContainText(
+      "Use the microphone",
+    );
+    await expect(page.locator(".guide-pointer")).toBeVisible();
     await button("Start recording").click();
     await expect(button("Stop recording")).toBeVisible();
     await page.waitForTimeout(500);
@@ -120,6 +162,28 @@ test("unpacked extension saves suite shortcuts and transfers a generated file lo
     const app = await next;
     await expect(app.getByLabel("Remove qr-code.png")).toBeVisible();
     await expect(app.getByRole("dialog")).toHaveCount(0);
+    await expect(app.locator("link[rel=icon]")).toHaveAttribute(
+      "href",
+      /omniverto-32.png/,
+    );
+    expect(
+      await page.evaluate(async () => {
+        const img = new Image();
+        img.src = "./omniverto-32.png";
+        await img.decode();
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d")!;
+        ctx.drawImage(img, 0, 0);
+        const data = ctx.getImageData(0, 0, 32, 32).data;
+        return (
+          data[3] === 0 &&
+          data.some((v, i) => i % 4 === 3 && v === 255) &&
+          data.every(
+            (v, i) => i % 4 === 3 || !data[i - (i % 4) + 3] || v === 255,
+          )
+        );
+      }),
+    ).toBe(true);
     await expect(app.locator("[data-tool=crop]")).toHaveCount(1);
     await expect(app.locator("[data-tool=trim]")).toHaveCount(0);
   } finally {
@@ -162,7 +226,9 @@ test("built panel inspects only a local fixture and exports a spreadsheet", asyn
     await panel
       .getByRole("button", { name: "Page metadata & SEO" })
       .evaluate((el) => (el as HTMLButtonElement).click());
-    await expect(panel.locator("pre")).toContainText("Local example");
+    await expect(panel.locator(".result-preview")).toContainText(
+      "Local example",
+    );
     await panel
       .getByLabel("Back", { exact: true })
       .evaluate((el) => (el as HTMLButtonElement).click());
@@ -175,6 +241,18 @@ test("built panel inspects only a local fixture and exports a spreadsheet", asyn
     await site.locator("td").first().click();
     await expect(panel.getByText("table.csv")).toBeVisible();
     await expect(panel.getByText("table.xlsx")).toBeVisible();
+    await panel
+      .getByLabel("Back", { exact: true })
+      .evaluate((el) => (el as HTMLButtonElement).click());
+    await panel
+      .getByRole("button", { name: "Font inspector" })
+      .evaluate((el) => (el as HTMLButtonElement).click());
+    await site.getByText("Choose an element", { exact: false }).waitFor();
+    await site.locator("td").first().click();
+    await expect(panel.locator(".type-specimen img")).toHaveCount(3);
+    await expect(panel.locator(".type-specimen")).toContainText("Bold");
+    await panel.setViewportSize({ width: 350, height: 820 });
+    await panel.screenshot({ path: info.outputPath("font.png") });
     await site.evaluate(
       (url) => {
         const canvas = document.createElement("canvas");
@@ -208,7 +286,7 @@ test("built panel inspects only a local fixture and exports a spreadsheet", asyn
         .getByText("Choose an element", { exact: false })
         .waitFor({ timeout: 5000 });
       await site.locator("img").nth(i).click();
-      await expect(panel.locator("pre")).toContainText(expected, {
+      await expect(panel.locator(".result-preview")).toContainText(expected, {
         timeout: 10000,
       });
     }
@@ -226,7 +304,7 @@ for (const width of [360, 1280])
       await page.goto("/");
       await page.getByRole("button", { name: "Chrome extension" }).click();
       const dialog = page.getByRole("dialog", { name: "Chrome extension" });
-      for (let i = 0; i < 11; i++) {
+      for (let i = 0; i < 16; i++) {
         await expect(dialog.getByLabel("Replay animation")).toBeVisible();
         const stage = dialog.locator(".guide-stage");
         await expect(stage.locator(".guide-pointer")).toBeVisible();
@@ -258,14 +336,15 @@ for (const width of [360, 1280])
               );
             }),
           ).toBe(true);
-        if ([0, 3, 4, 7].includes(i))
+        if ([0, 3, 4, 7, 11, 12].includes(i))
           await dialog.screenshot({
             path: info.outputPath("step-" + i + ".png"),
           });
-        if (i < 10)
+        if (i < 15)
           await dialog
+            .locator(".guide-bottom")
             .getByRole("button", {
-              name: i === 5 ? "Customise" : "Next",
+              name: i === 5 ? "Customise" : i === 10 ? "Permissions" : "Next",
               exact: true,
             })
             .click();

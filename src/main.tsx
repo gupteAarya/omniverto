@@ -238,6 +238,11 @@ function App() {
   const suite = suites.active;
   useEffect(() => {
     if (location.protocol !== "chrome-extension:") return;
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (icon) {
+      icon.type = "image/png";
+      icon.href = "./omniverto-32.png";
+    }
     const id = new URLSearchParams(location.search).get("transfer");
     if (!id) return;
     window.history.replaceState(null, "", location.pathname);

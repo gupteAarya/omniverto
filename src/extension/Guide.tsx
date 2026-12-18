@@ -80,6 +80,31 @@ const chapters = [
       ],
     ],
   },
+  {
+    name: "Permissions",
+    steps: [
+      [
+        "Give access to a page",
+        "Open a regular website. Click Chrome’s puzzle icon, then Omniverto. This grants temporary access to that tab. Repeat on a new site. Chrome settings and store pages are protected.",
+      ],
+      [
+        "Record a tab",
+        "Open Omniverto from the toolbar on the tab you want to record. Choose Tab audio recorder or GIF recorder. Press Start recording and approve the tab capture request if Chrome asks.",
+      ],
+      [
+        "Use the microphone",
+        "Select Microphone recorder and press Start recording. Choose Allow in Chrome’s microphone prompt. If blocked, review the microphone settings in Chrome and your operating system.",
+      ],
+      [
+        "Enable right-click actions",
+        "Click Settings, then Right-click tools under Browser integration. Approve Chrome’s request if prompted. You can turn the option off in the same place.",
+      ],
+      [
+        "Paste from the clipboard",
+        "Choose Clipboard formatter, then Paste from clipboard. Allow clipboard access if prompted, or paste directly into the text field instead.",
+      ],
+    ],
+  },
 ];
 function Demo({ index }: { index: number }) {
   const logo = <img src="./omniverto.svg" alt="" />;
@@ -100,9 +125,47 @@ function Demo({ index }: { index: number }) {
           {index === 2 && <span data-reveal>{address}</span>}
         </b>
         {index === 5 && <span data-reveal>{logo}</span>}
-        <Puzzle />
+        {index === 11 ? (
+          <b className="guide-puzzle" data-hit="yes">
+            <Puzzle />
+          </b>
+        ) : (
+          <Puzzle />
+        )}
       </div>
       <div className="guide-page">
+        {index === 11 && (
+          <>
+            <strong>Extensions</strong>
+            <div className="guide-row" data-reveal data-hit="yes">
+              {logo}Omniverto <Pin />
+            </div>
+          </>
+        )}
+        {index >= 12 && (
+          <>
+            <strong>
+              {
+                [
+                  "Tab capture",
+                  "Microphone",
+                  "Browser integration",
+                  "Clipboard",
+                ][index - 12]
+              }
+            </strong>
+            <b data-hit="yes" className="guide-chip">
+              {index === 14
+                ? "Right-click tools"
+                : index === 15
+                  ? "Paste from clipboard"
+                  : "Start recording"}
+            </b>
+            <div data-reveal className="guide-row">
+              {logo}Chrome permission <b data-hit="yes">Allow</b>
+            </div>
+          </>
+        )}
         {index === 0 && (
           <>
             <strong>{logo} Omniverto</strong>
@@ -368,6 +431,56 @@ function Walkthrough({ index }: { index: number }) {
     </div>
   );
 }
+export function PermissionHelp({
+  tool,
+  expanded = false,
+}: {
+  tool: string;
+  expanded?: boolean;
+}) {
+  const first =
+    tool === "mic"
+      ? 2
+      : tool === "settings"
+        ? 3
+        : tool === "format"
+          ? 4
+          : tool === "audio" || tool === "gif"
+            ? 1
+            : 0;
+  const [step, setStep] = useState(first);
+  const [visible, show] = useState(expanded);
+  const [title, description] = chapters[2].steps[step];
+  return (
+    <section className="access-help">
+      <button aria-expanded={visible} onClick={() => show(!visible)}>
+        <Puzzle /> {visible ? "Hide access guide" : "How to allow access"}
+      </button>
+      {visible && (
+        <>
+          <Walkthrough index={11 + step} key={step} />
+          <h3>{title}</h3>
+          <p>{description}</p>
+          <div className="row">
+            <button
+              aria-label="Previous permission"
+              onClick={() => setStep((step + 4) % 5)}
+            >
+              <ArrowLeft />
+            </button>
+            <small>{step + 1} of 5</small>
+            <button
+              aria-label="Next permission"
+              onClick={() => setStep((step + 1) % 5)}
+            >
+              <ArrowRight />
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
 export function ExtensionGuide() {
   const installed = location.protocol === "chrome-extension:";
   const [chapter, change] = useState(installed ? 1 : 0);
@@ -375,7 +488,9 @@ export function ExtensionGuide() {
   const [copied, copy] = useState(false);
   const { steps } = chapters[chapter];
   const [title, description] = steps[step];
-  const index = chapter ? chapters[0].steps.length + step : step;
+  const index = chapters
+    .slice(0, chapter)
+    .reduce((sum, c) => sum + c.steps.length, step);
   function switchTo(n: number) {
     change(n);
     go(0);
@@ -454,9 +569,9 @@ export function ExtensionGuide() {
         ) : (
           <button
             className="guide-next"
-            onClick={() => switchTo(chapter ? 0 : 1)}
+            onClick={() => switchTo((chapter + 1) % chapters.length)}
           >
-            {chapter ? "Install" : "Customise"}
+            {["Customise", "Permissions", "Install"][chapter]}
             <ArrowRight size={16} />
           </button>
         )}

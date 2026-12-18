@@ -86,6 +86,7 @@ type Rect = {
   vh: number;
 };
 type Pick = {
+  samples?: string[];
   rect?: Rect;
   text?: string;
   rows?: string[][];
@@ -217,8 +218,27 @@ export function pick(tool: string, src: string): Promise<Pick> {
         vw: innerWidth,
         vh: innerHeight,
       };
-      if (tool === "font")
+      if (tool === "font") {
+        // Render where the inspected site's web fonts are already available.
+        const name = s.fontFamily.split(",")[0].replace(/["']/g, "");
+        const samples = [
+          ["300", 20],
+          ["400", 26],
+          ["700", 34],
+        ].map(([weight, size]) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 900;
+          canvas.height = 144;
+          const ctx = canvas.getContext("2d")!;
+          ctx.scale(3, 3);
+          ctx.font = weight + " " + size + "px " + s.fontFamily;
+          ctx.fillStyle = "#181922";
+          ctx.textBaseline = "middle";
+          ctx.fillText(name, 0, 24, 295);
+          return canvas.toDataURL();
+        });
         return finish({
+          samples,
           text: [
             s.fontFamily,
             s.fontSize + " · weight " + s.fontWeight,
@@ -228,6 +248,7 @@ export function pick(tool: string, src: string): Promise<Pick> {
             s.color,
           ].join("\n"),
         });
+      }
       if (tool === "ruler")
         return finish({
           text: `Width: ${b.width.toFixed(1)} px\nHeight: ${b.height.toFixed(1)} px\nLeft: ${b.left + scrollX} px\nTop: ${b.top + scrollY} px\nPadding: ${s.padding}\nMargin: ${s.margin}`,
@@ -255,18 +276,16 @@ export function pick(tool: string, src: string): Promise<Pick> {
           ),
         });
       }
+      let text: string | undefined;
       if (tool === "image") {
         if (!(el instanceof HTMLImageElement))
           return finish({ error: "Choose an image." });
-        return finish({
-          text: [
-            el.currentSrc,
-            `Original: ${el.naturalWidth} × ${el.naturalHeight}`,
-            `Displayed: ${Math.round(b.width)} × ${Math.round(b.height)}`,
-            "Alt: " + el.alt,
-          ].join("\n"),
-          rect,
-        });
+        text = [
+          el.currentSrc,
+          `Original: ${el.naturalWidth} × ${el.naturalHeight}`,
+          `Displayed: ${Math.round(b.width)} × ${Math.round(b.height)}`,
+          "Alt: " + el.alt,
+        ].join("\n");
       }
       if (
         el instanceof HTMLImageElement &&
@@ -278,12 +297,12 @@ export function pick(tool: string, src: string): Promise<Pick> {
           c.width = el.naturalWidth;
           c.height = el.naturalHeight;
           c.getContext("2d")!.drawImage(el, 0, 0);
-          return finish({ image: c.toDataURL() });
+          return finish({ text, image: c.toDataURL() });
         } catch {
           /* Cross-origin images can still be captured as rendered. */
         }
       }
-      finish({ rect });
+      finish({ text, rect });
     }
     window.addEventListener(
       "click",
