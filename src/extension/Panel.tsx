@@ -117,6 +117,9 @@ function Panel() {
   const [version, refresh] = useState(0);
   const prefs: Prefs =
     JSON.parse(localStorage.getItem(key) || "null") ?? defaults;
+  useEffect(() => {
+    void chrome.storage.local.set({ [key]: prefs.quick });
+  }, [key, version, suite.theme]);
   function save(next: Prefs) {
     localStorage.setItem(key, JSON.stringify(next));
     refresh(version + 1);
@@ -427,7 +430,7 @@ function Panel() {
             {(!search || "verto".includes(search.toLowerCase())) && (
               <button
                 className="secondary"
-                title="Alt + Shift + K"
+                title="Ask Verto or find a tool · Alt + Shift + K"
                 onClick={async () => {
                   warn("");
                   const response = await chrome.runtime.sendMessage({
@@ -476,7 +479,7 @@ function Panel() {
                 })
               }
             >
-              Use selection as file instructions <ArrowUpRight />
+              Send selection to Verto <ArrowUpRight />
             </button>
             <a href={site} target="_blank" rel="noreferrer">
               Visit Omniverto <ExternalLink />

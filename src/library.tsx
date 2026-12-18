@@ -137,7 +137,7 @@ export function SettingsPage({
       setting: startPage,
     },
     {
-      title: "On-device AI",
+      title: "On-device AI for Verto",
       description: modelMessages[status],
       icon: Sparkles,
       setting: ai,

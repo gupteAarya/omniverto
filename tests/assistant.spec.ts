@@ -61,9 +61,9 @@ test("follow-ups preserve manual edits, update the target and support undo and r
   await expect(nodes.first()).toContainText("Compress");
   await ask(page, "remove zip");
   await expect(nodes).toHaveCount(2);
-  await page.getByLabel("Collapse assistant").click();
+  await page.getByLabel("Collapse Verto").click();
   await expect(page.getByRole("log")).toBeHidden();
-  await page.getByLabel("Expand assistant").click();
+  await page.getByLabel("Expand Verto").click();
   await expect(page.getByRole("log")).toContainText("remove zip");
 });
 test("skip preserves the original bytes and the results show actual totals", async ({
@@ -110,12 +110,12 @@ test("phone conversation expands and returns to the editable board", async ({
   await page.setViewportSize({ width: 360, height: 720 });
   await attach(page);
   await ask(page, "resize to 420px");
-  await page.getByLabel("Expand assistant").click();
+  await page.getByLabel("Expand Verto").click();
   await ask(page, "add zip");
   await expect(page.getByRole("log")).toContainText("420px");
   await expect(page.getByRole("log")).toContainText("Added Create ZIP");
   await page.screenshot({ path: test.info().outputPath("mobile.png") });
-  await page.getByLabel("Collapse assistant").click();
+  await page.getByLabel("Collapse Verto").click();
   await expect(page.locator(".flow-board summary")).toHaveCount(2);
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360);
 });

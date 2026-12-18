@@ -11,6 +11,7 @@ test("prompt builds an editable, reorderable and reusable flow", async ({
   await page.screenshot({ path: test.info().outputPath("transition.png") });
   const nodes = page.locator(".flow-board summary");
   await expect(nodes).toHaveCount(3);
+  await expect(page.locator(".assistant-heading strong")).toHaveText("Verto");
   await page.waitForTimeout(650);
   await page.screenshot({ path: test.info().outputPath("ready.png") });
   await expect(page.locator(".flow-board details[open]")).toHaveCount(3);

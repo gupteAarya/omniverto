@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { FileUp, ListChecks } from "lucide-react";
 import { catalog } from "./src/tools";
 import { tools } from "./src/extension/catalog";
 import {
@@ -80,10 +83,31 @@ async function devArchive() {
 // Package the built app, including its local OCR and media engines. Only ship
 // the extension entry points and their assets, never a previous ZIP or sources.
 function packageExtension(folder) {
+  // Reuse each tool's actual icon in the isolated launcher.
+  const icon = (Icon) =>
+    "data:image/svg+xml;base64," +
+    Buffer.from(
+      renderToStaticMarkup(
+        createElement(Icon, { size: 20, color: "#252739", strokeWidth: 1.8 }),
+      ),
+    ).toString("base64");
   const items = [
-    ["smart", "Smart Upload", "Form"],
-    ...tools.map(([id, label]) => [id, label, "Browser"]),
-    ...catalog.map(({ id, label }) => [id, label, "File"]),
+    ["smart", "Smart Upload", "Form", icon(FileUp), 0],
+    ...tools.map(([id, label, Icon, group]) => [
+      id,
+      label,
+      "Browser",
+      icon(Icon),
+      group + 1,
+    ]),
+    ...catalog.map(({ id, label, Icon, color }) => [
+      id,
+      label,
+      "File",
+      icon(Icon),
+      ["blue", "purple", "orange", "green", "red", "teal"].indexOf(color) + 1,
+    ]),
+    ["ask", "Create steps with Verto", "Plan", icon(ListChecks), 0],
   ];
   writeFileSync(join(folder, "verto.json"), JSON.stringify(items));
   const entries = {};

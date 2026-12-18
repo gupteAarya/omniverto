@@ -140,7 +140,7 @@ export function AgentWorkspace({
         <div className="flow-board">{children}</div>
         <div className="agent-pointer" aria-hidden="true">
           <MousePointer2 fill="currentColor" />
-          <b>AI</b>
+          <b>Verto</b>
         </div>
       </div>
       <div className="rail-wrap">

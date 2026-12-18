@@ -151,6 +151,7 @@ export function useSuites() {
       !(
         location.protocol === "chrome-extension:" &&
         (location.hash ||
+          new URLSearchParams(location.search).has("verto") ||
           new URLSearchParams(location.search).has("tool") ||
           new URLSearchParams(location.search).has("transfer"))
       ),
@@ -182,6 +183,19 @@ export function useSuites() {
     root.style.setProperty("--accent", theme.color);
     root.style.setProperty("--control-focus", theme.focus);
   }, [active.theme, theme]);
+  // The extension service worker cannot read the app's localStorage.
+  useEffect(() => {
+    if (location.protocol === "chrome-extension:")
+      void chrome.storage.local.set({
+        vertoSuite: {
+          id: active.id,
+          quick: [...new Set([...active.pins, ...active.quick])],
+          name: active.name,
+          accent: theme.color,
+          focus: theme.focus,
+        },
+      });
+  }, [active, theme]);
   function persist(active: string, saved = state.saved) {
     const next = { active, saved };
     const root = document.documentElement;

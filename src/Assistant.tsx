@@ -264,7 +264,7 @@ export function Assistant(
       <div className="assistant-heading">
         <div>
           <img src="/omniverto.svg" alt="" />
-          <strong>Assistant</strong>
+          <strong>Verto</strong>
         </div>
         <button
           aria-label="Undo"
@@ -284,7 +284,7 @@ export function Assistant(
         </button>
         <button
           className="fold"
-          aria-label={folded ? "Expand assistant" : "Collapse assistant"}
+          aria-label={folded ? "Expand Verto" : "Collapse Verto"}
           aria-expanded={!folded}
           onClick={toggle}
         >

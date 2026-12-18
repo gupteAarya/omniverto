@@ -24,7 +24,13 @@ test("preferences survive reload and control motion and local AI", async ({
     page.getByRole("textbox", { name: "Search all tools" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Chrome extension" }).click();
-  await expect(page.getByRole("dialog")).toContainText("load the unpacked");
+  const guide = page.getByRole("dialog", { name: "Chrome extension" });
+  for (let i = 0; i < 4; i++)
+    await guide
+      .locator(".guide-bottom")
+      .getByRole("button", { name: "Next", exact: true })
+      .click();
+  await expect(guide).toContainText("Click Load unpacked");
 });
 
 test("home drift pauses over a card, resumes on leave and respects reduced motion", async ({

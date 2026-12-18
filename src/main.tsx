@@ -315,8 +315,14 @@ function App() {
     [results, R] = useState<File[]>([]),
     [history, H] = useState<RecentOutput[]>([]);
   const startPage = useStartPage();
+  const [vertoId] = useState(() =>
+    location.protocol === "chrome-extension:"
+      ? new URLSearchParams(location.search).get("verto")
+      : null,
+  );
+  const [incoming, setIncoming] = useState("");
   const [panel, setPanel] = useState(
-      startPage.startInTools && !location.hash ? "tools" : "",
+      startPage.startInTools && !location.hash && !vertoId ? "tools" : "",
     ),
     [modal, setModal] = useState("");
   const [savedPlan, setSavedPlan] = useState<Step[] | null>(null);
@@ -508,7 +514,31 @@ function App() {
   useEffect(() => {
     if (location.hash) window.history.replaceState(null, "", location.pathname);
     void checkModel().then(U);
+    if (vertoId) {
+      window.history.replaceState(null, "", location.pathname);
+      const key = "verto-" + vertoId;
+      void chrome.storage.session
+        .get(key)
+        .then(async (data) => {
+          await chrome.storage.session.remove(key);
+          const item = data[key] as
+            { prompt: string; created: number } | undefined;
+          if (
+            typeof item?.prompt !== "string" ||
+            Date.now() - item.created > 60000
+          )
+            throw Error();
+          setIncoming(item.prompt);
+        })
+        .catch(() => M("This Verto request expired. Enter it again."));
+    }
   }, []);
+  useEffect(() => {
+    if (!incoming || status === "checking") return;
+    setIncoming("");
+    Q(incoming);
+    if (!panel && !workflow && !busy && !query) void ask(incoming);
+  }, [incoming, status]);
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -1112,7 +1142,7 @@ function App() {
                   : "Your steps",
               extension: "Chrome extension",
               privacy: <span className="highlight">On-device processing</span>,
-              planning: "Preparing your steps",
+              planning: "Verto is preparing your steps",
               results: "Ready to download",
             }[view]
           }
@@ -1163,8 +1193,8 @@ function App() {
               </p>
             )}
             <p className="device-note">
-              Try “Resize to 800px, convert to JPG and zip” with or without AI.
-              Review the steps before running.
+              Ask Verto to “Resize to 800px, convert to JPG and zip”. Quick
+              commands work even with AI off. Review the steps before running.
             </p>
           </>
         )}
@@ -1360,8 +1390,8 @@ function App() {
         aria-label="File instructions"
         placeholder={
           agentOpen && steps.length
-            ? "Ask for a change…"
-            : "What would you like to do?"
+            ? "Ask Verto for a change…"
+            : "Ask Verto to resize, convert or compress…"
         }
         value={query}
         onChange={(e) => Q(e.target.value)}

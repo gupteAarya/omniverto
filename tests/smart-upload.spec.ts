@@ -67,6 +67,7 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
 <input type=file disabled></form>`,
       }),
     );
+    await site.emulateMedia({ reducedMotion: "reduce" });
     await site.goto("http://127.0.0.1:4174/fixture");
     await site.bringToFront();
     const click = (name: string) =>
@@ -82,6 +83,13 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
     await expect
       .poll(() => site.evaluate(() => document.activeElement?.tagName))
       .toBe("DIV");
+    await site.evaluate(() =>
+      Promise.all(document.getAnimations().map((a) => a.finished)),
+    );
+    await site.screenshot({
+      path: info.outputPath("verto.png"),
+      animations: "disabled",
+    });
     await site.keyboard.press("Enter");
 
     await expect(panel.getByLabel("Minimum KB")).toHaveValue("20");
@@ -141,6 +149,27 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
         ),
     ).toBe("%PDF-");
     await click("Back");
+    await click("Verto");
+    await expect
+      .poll(() => site.evaluate(() => document.activeElement?.tagName))
+      .toBe("DIV");
+    await site.keyboard.type("Resize to 800px, convert to JPG and zip");
+    const planned = context.waitForEvent("page");
+    await site.keyboard.press("Enter");
+    const app = await planned;
+    await expect(app.locator(".assistant-heading strong")).toHaveText("Verto");
+    await expect(app.locator(".flow-board summary")).toHaveCount(3);
+    await expect(app.locator(".flow-board summary").first()).toContainText(
+      "800",
+    );
+    await expect(
+      app.getByRole("button", { name: "Run all steps" }),
+    ).toBeVisible();
+    expect(new URL(app.url()).search).toBe("");
+    expect(new URL(app.url()).hash).toBe("");
+    await expect(app.locator("html")).toHaveAttribute("data-theme", "student");
+    await app.close();
+    await site.bringToFront();
     await click("Verto");
     await expect
       .poll(() => site.evaluate(() => document.activeElement?.tagName))
