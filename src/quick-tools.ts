@@ -1,8 +1,78 @@
 import { generates } from "./suite-catalog";
-import { spec, type Step } from "./tools";
+import { spec, step, type Step } from "./tools";
 import { extensionKind, fileKind, supportsInput } from "./workflow";
 
-type RecentRun = { kind: string; ids: string[] };
+type RecentRun = { kind: string; ids: string[]; presets: Map<string, Step> };
+
+// Never keep user text, credentials or file-specific content in a shortcut.
+const numericSettings = new Set([
+  "width",
+  "height",
+  "leftPct",
+  "topPct",
+  "maxKB",
+  "minKB",
+  "quality",
+  "degrees",
+  "scale",
+  "fps",
+  "speed",
+  "volume",
+  "threshold",
+  "tolerance",
+  "dpi",
+  "amount",
+  "padding",
+  "start",
+  "end",
+  "x",
+  "y",
+  "opacity",
+  "brightness",
+  "contrast",
+  "saturation",
+  "sharpness",
+]);
+function reusable(item: Step) {
+  const fields = spec(item.id).fields;
+  return (
+    fields.length > 0 &&
+    fields.every(([key, , , options]) =>
+      options
+        ? options.includes(item.p[key])
+        : numericSettings.has(key) && /^-?\d+(?:\.\d+)?$/.test(item.p[key]),
+    )
+  );
+}
+
+export function quickPreset(
+  id: string,
+  files: File[],
+  history: RecentOutput[],
+) {
+  const kind = selectionKind(files);
+  const previous = history
+    .find(({ run }) => run.kind === kind && run.presets.has(id))
+    ?.run.presets.get(id);
+  const item = step(id, previous?.p);
+  const needsSetup =
+    [
+      "sign",
+      "redact",
+      "fill",
+      "pdfEdit",
+      "protect",
+      "unlock",
+      "secureZip",
+      "watermark",
+      "pdfMark",
+      "vMark",
+      "gText",
+      "perspective",
+      "subEdit",
+    ].includes(id) || spec(id).fields.some(([key]) => !item.p[key]?.trim());
+  return { item, previous: !!previous, needsSetup };
+}
 export type RecentOutput = { file: File; run: RecentRun };
 
 function selectionKind(
@@ -25,6 +95,9 @@ export function recentOutputs(
   const run = {
     kind: selectionKind(inputs),
     ids: [...new Set(steps.map((s) => s.id))],
+    presets: new Map(
+      steps.filter(reusable).map((s) => [s.id, step(s.id, s.p)]),
+    ),
   };
   return outputs.map((file) => ({ file, run }));
 }

@@ -1297,3 +1297,98 @@ body {
     font-size: 1rem;
   }
 }
+
+.quick-dialog {
+  width: min(94vw, 460px);
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--accent) 18%, white),
+    #fafbff 48%
+  );
+}
+.quick-choice {
+  padding: clamp(16px, 5vw, 24px);
+}
+.quick-choice .top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.quick-choice .top span,
+.quick-choice .top button {
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  border-radius: 15px;
+  width: 46px;
+  height: 46px;
+}
+.quick-choice .top button {
+  border-radius: 50%;
+  background: #ffffffba;
+  width: 36px;
+  height: 36px;
+}
+.quick-choice h2 {
+  font-size: 1.3rem;
+}
+.quick-choice small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.quick-choice section {
+  background: #ffffffdc;
+  border: 1px solid #2020370e;
+  border-radius: 18px;
+  padding: 16px;
+  font-size: 0.9rem;
+}
+.quick-choice dl {
+  margin: 8px 0 0;
+}
+.quick-choice dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+}
+.quick-choice dt {
+  color: #555d70;
+}
+.quick-choice dd {
+  font-weight: 600;
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.quick-choice p {
+  font-size: 0.88rem;
+}
+.quick-choice [role="status"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.quick-choice [role="alert"] {
+  color: #a62035;
+}
+.quick-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.quick-actions button {
+  flex: 1 0 auto;
+  min-height: 46px;
+  font-weight: 650;
+  padding-inline: 14px;
+  font-size: 0.92rem;
+}
+.quick-choice > small {
+  margin-top: 12px;
+  text-align: center;
+  white-space: normal;
+}

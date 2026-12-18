@@ -27,6 +27,8 @@ After an upload, Home shows three shortcuts beside **View all tools**. They matc
 
 For each file type, shortcuts favor tools used most often in successful runs in **Recents**, with newer runs breaking ties. Compatible tools from the active suite come next, followed by general suggestions. A batch counts once per tool. Clearing Recents or reloading the tab resets the ranking.
 
+Choose **Download now** to run a suggested tool locally or **Build steps** to edit it and add more tools. The popup shows the last compatible settings from Recents when available, otherwise the defaults. Only supported numeric settings and fixed choices are reused. Tools requiring private details or manual setup open in the editor. Multiple outputs download in one ZIP and remain individually available in Recents.
+
 ## Review a workflow
 
 Add files and describe the result. For example, start with **Compress these images under 500 KB each**, then try **Also resize them to 1080px and zip everything**. **Actually make that 200 KB** updates the size target. You can skip compression for files already within range. Those files keep their current format, even if it differs from the selected compression format.

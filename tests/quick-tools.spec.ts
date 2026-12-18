@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
-import { quickTools, recentOutputs } from "../src/quick-tools";
+import { readFileSync } from "node:fs";
+import { unzipSync } from "fflate";
+import { quickTools, quickPreset, recentOutputs } from "../src/quick-tools";
 import { step } from "../src/tools";
 
 async function photo(page: Page) {
@@ -119,11 +121,13 @@ test("successful runs personalize home shortcuts and clearing Recents resets the
   await page.locator("input[type=file]").setInputFiles(await photo(page));
   const close = page.getByRole("button", { name: "Close", exact: true });
   await buttons(page).last().click();
+  await page.getByRole("button", { name: "Build steps" }).click();
   await expect(page.getByLabel("Width (px)")).toBeVisible();
   await close.click();
   await expect(buttons(page).first()).toHaveText("Convert image");
   for (const tool of ["Resize image", "Resize image", "Compress image"]) {
     await group(page).getByRole("button", { name: tool }).click();
+    await page.getByRole("button", { name: "Build steps" }).click();
     await page.getByRole("button", { name: "Run tool" }).click();
     await expect(page.locator("a[download]")).toBeVisible();
     await close.click();
@@ -168,3 +172,76 @@ for (const [width, height] of [
     },
   );
 }
+
+test("quick presets use the latest compatible settings without keeping private input", () => {
+  const image = new File([], "photo.png"),
+    pdf = new File([], "report.pdf");
+  const history = recentOutputs(
+    [image],
+    [step("resize", { width: "126" }), step("watermark", { text: "private" })],
+    [image],
+  );
+  expect(history[0].run.presets.has("watermark")).toBe(false);
+  expect(quickPreset("watermark", [image], history).needsSetup).toBe(true);
+  expect(quickPreset("resize", [image], history).item.p.width).toBe("126");
+  expect(quickPreset("resize", [pdf], history).previous).toBe(false);
+  expect(quickPreset("resize", [image], []).previous).toBe(false);
+});
+test("quick download repeats edited dimensions and keeps the original on Home", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await page.locator("input[type=file]").setInputFiles(await photo(page));
+  const resize = group(page).getByRole("button", { name: "Resize image" });
+  await resize.click();
+  const dialog = page.getByRole("dialog", { name: "Quick tool options" });
+  await expect(dialog).toContainText("Default settings");
+  await dialog.getByText("Build steps").click();
+  await page.getByLabel("Width (px)").fill("160");
+  await page.getByRole("button", { name: "Run tool" }).click();
+  await expect(page.locator("a[download]")).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await resize.click();
+  await expect(dialog).toContainText("Last used settings");
+  await expect(dialog).toContainText("160");
+  await dialog.screenshot({
+    path: info.outputPath("quick.png"),
+    animations: "disabled",
+  });
+  const pending = page.waitForEvent("download");
+  await dialog.getByText("Download now").click();
+  const bytes = readFileSync(await (await pending).path());
+  expect(bytes.readUInt32BE(16)).toBe(160);
+  expect(bytes.readUInt32BE(20)).toBe(120);
+  await expect(dialog).toBeHidden();
+  await expect(group(page)).toBeVisible();
+  await page.getByRole("button", { name: "Recents", exact: true }).click();
+  await expect(page.locator(".recent-row")).toHaveCount(2);
+});
+test("quick download bundles every batch result and allows cancelling on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  const file = await photo(page);
+  await page
+    .locator("input[type=file]")
+    .setInputFiles([file, { ...file, name: "B.png" }]);
+  const convert = group(page).getByRole("button", {
+    name: "Convert image formats",
+  });
+  await convert.click();
+  const dialog = page.getByRole("dialog", { name: "Quick tool options" });
+  await expect(dialog.getByText("Download now")).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await convert.click();
+  const pending = page.waitForEvent("download");
+  await dialog.getByText("Download now").click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("omniverto.zip");
+  const entries = Object.values(unzipSync(readFileSync(await download.path())));
+  expect(entries.length).toBe(2);
+  for (const entry of entries)
+    expect([...entry.slice(0, 2)]).toEqual([255, 216]);
+});

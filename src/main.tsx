@@ -59,10 +59,11 @@ import {
   summary,
 } from "./workflow";
 import { remotePlan, plannerURL, privateField } from "./remote-plan";
-import { run } from "./engine";
+import { archive, run } from "./engine";
 import {
   fileToolFilter,
   quickTools,
+  quickPreset,
   recentOutputs,
   type RecentOutput,
 } from "./quick-tools";
@@ -325,6 +326,7 @@ function App() {
       startPage.startInTools && !location.hash && !vertoId ? "tools" : "",
     ),
     [modal, setModal] = useState("");
+  const [quickId, setQuickId] = useState("");
   const [savedPlan, setSavedPlan] = useState<Step[] | null>(null);
   const [problem, setProblem] = useState<Clarification | null>(null);
   const [chat, setChat] = useState<{ request?: string; reply?: string }[]>([]);
@@ -737,7 +739,12 @@ function App() {
   }, [busy, panel, workflow, agentOpen, editing]);
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
-      if (!busy && !editing && e.clipboardData?.files.length) {
+      if (
+        modal !== "quick" &&
+        !busy &&
+        !editing &&
+        e.clipboardData?.files.length
+      ) {
         e.preventDefault();
         add(e.clipboardData.files);
         if (workflow === "results") V("work");
@@ -745,7 +752,7 @@ function App() {
     };
     window.addEventListener("paste", paste);
     return () => window.removeEventListener("paste", paste);
-  }, [busy, files, panel, workflow, editing]);
+  }, [busy, files, panel, workflow, editing, modal]);
   function choose(id: string, preset?: Step[]) {
     setProblem(null);
     setOrigin(null);
@@ -1007,13 +1014,14 @@ function App() {
     if (value) reviewed.current.add(value);
     editing.resume(value);
   }
-  async function process(zip = false, download = false) {
+  async function process(zip = false, download = false, quick?: Step) {
+    if (busy) return;
     setProblem(null);
     M("");
     B("Starting…");
     try {
       const inputs = zip ? results : files;
-      const operations = zip ? [step("zip")] : steps.slice();
+      const operations = quick ? [quick] : zip ? [step("zip")] : steps.slice();
       const out = await run(
         inputs,
         operations,
@@ -1046,15 +1054,18 @@ function App() {
         },
       );
       if (download) {
+        const product =
+          out.length > 1 ? await archive(out, "omniverto") : out[0];
         const link = document.createElement("a");
-        link.href = URL.createObjectURL(out[0]);
-        link.download = out[0].name;
+        link.href = URL.createObjectURL(product);
+        link.download = product.name;
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
       } else R(out);
       const recent = recentOutputs(inputs, operations, out);
       H((h) => [...recent, ...h].slice(0, 20));
-      V("results");
+      if (quick) setModal("");
+      else V("results");
     } catch (e) {
       M(err(e));
     } finally {
@@ -1127,6 +1138,81 @@ function App() {
           : "Bookmark steps"}
     </button>
   );
+  function quickChoice() {
+    const { item, previous, needsSetup } = quickPreset(quickId, files, history);
+    const { label, Icon, fields, hint } = spec(quickId);
+    return (
+      <article className="quick-choice">
+        <div className="top">
+          <span>
+            <Icon size={23} />
+          </span>
+          <div>
+            <h2>{label}</h2>
+            <small>
+              {files.length === 1 ? files[0].name : files.length + " files"}
+            </small>
+          </div>
+          <button aria-label="Close" disabled={!!busy} onClick={() => show("")}>
+            <X size={19} />
+          </button>
+        </div>
+        {fields.length > 0 && !needsSetup && (
+          <section>
+            <strong>
+              {previous ? "Last used settings" : "Default settings"}
+            </strong>
+            <dl>
+              {fields.map(([key, title]) => (
+                <div key={key}>
+                  <dt>{title}</dt>
+                  <dd>
+                    {["width", "height"].includes(key) && item.p[key] === "0"
+                      ? "Auto"
+                      : key === "format"
+                        ? item.p[key].toUpperCase()
+                        : item.p[key]}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+        <p>
+          {needsSetup ? "Open the editor to finish setting up this tool. " : ""}
+          {hint}
+        </p>
+        {message && <p role="alert">{message}</p>}
+        {busy ? (
+          <p role="status">
+            <LoaderCircle className="planning-spinner" size={18} /> {busy}
+          </p>
+        ) : (
+          <div className="quick-actions">
+            <button
+              className={needsSetup ? "primary" : "pill"}
+              onClick={() => choose(quickId, [item])}
+            >
+              <Plus size={17} />
+              Build steps
+            </button>
+            {!needsSetup && (
+              <button
+                className="primary"
+                onClick={() => void process(false, true, item)}
+              >
+                <Download size={17} />
+                Download now
+              </button>
+            )}
+          </div>
+        )}
+        {!needsSetup && (
+          <small>Multiple results download together as a ZIP.</small>
+        )}
+      </article>
+    );
+  }
   const content = (
     <article data-phase={view}>
       <div className="top">
@@ -1584,7 +1670,7 @@ function App() {
                 ))}
               </div>
               {promptComposer}
-              {message && !workflow && <p role="alert">{message}</p>}
+              {message && !workflow && !modal && <p role="alert">{message}</p>}
               <div className="home-shortcuts">
                 {!workflow && (files.length > 0 || suite.quick.length > 0) && (
                   <div
@@ -1603,7 +1689,12 @@ function App() {
                         key={id}
                         className={"glass browse-tools " + color}
                         aria-label={files.length ? label : "Open " + label}
-                        onClick={() => choose(id)}
+                        aria-haspopup={files.length ? "dialog" : undefined}
+                        onClick={() => {
+                          if (!files.length) return choose(id);
+                          setQuickId(id);
+                          show("quick");
+                        }}
                         disabled={!!busy}
                       >
                         <Icon size={17} aria-hidden="true" />
@@ -2054,18 +2145,22 @@ function App() {
       {!modal && dropTarget}
       <dialog
         className={
-          modal === "extension"
-            ? "extension-guide"
-            : modal === "privacy"
-              ? "device-panel"
-              : undefined
+          modal === "quick"
+            ? "quick-dialog"
+            : modal === "extension"
+              ? "extension-guide"
+              : modal === "privacy"
+                ? "device-panel"
+                : undefined
         }
         aria-label={
-          modal === "extension"
-            ? "Chrome extension"
-            : modal === "privacy"
-              ? "On-device processing"
-              : undefined
+          modal === "quick"
+            ? "Quick tool options"
+            : modal === "extension"
+              ? "Chrome extension"
+              : modal === "privacy"
+                ? "On-device processing"
+                : undefined
         }
         ref={dialog}
         onCancel={(e) => {
@@ -2076,7 +2171,7 @@ function App() {
           if (e.target === dialog.current && !busy) show("");
         }}
       >
-        {modal && content}
+        {modal === "quick" ? quickChoice() : modal && content}
         {modal && dropTarget}
       </dialog>
     </main>
