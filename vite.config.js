@@ -1,3 +1,5 @@
+import { catalog } from "./src/tools";
+import { tools } from "./src/extension/catalog";
 import {
   copyFileSync,
   mkdirSync,
@@ -78,6 +80,12 @@ async function devArchive() {
 // Package the built app, including its local OCR and media engines. Only ship
 // the extension entry points and their assets, never a previous ZIP or sources.
 function packageExtension(folder) {
+  const items = [
+    ["smart", "Smart Upload", "Form"],
+    ...tools.map(([id, label]) => [id, label, "Browser"]),
+    ...catalog.map(({ id, label }) => [id, label, "File"]),
+  ];
+  writeFileSync(join(folder, "verto.json"), JSON.stringify(items));
   const entries = {};
   function collect(name) {
     const path = join(folder, name);
@@ -90,6 +98,7 @@ function packageExtension(folder) {
     "assets",
     "ocr",
     "extension.js",
+    "verto.json",
     "index.html",
     "panel.html",
     "manifest.json",

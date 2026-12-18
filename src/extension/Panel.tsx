@@ -1,4 +1,6 @@
 import { useEffect, useState, useRef } from "react";
+import { SmartUpload } from "./SmartUpload";
+import { FileUp, Command } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowLeft,
@@ -190,6 +192,7 @@ function Panel() {
     setSearch("");
     if (
       !tool ||
+      tool === "smart" ||
       tool === "settings" ||
       recorders.includes(tool) ||
       ["contrast", "viewport", "colour"].includes(tool)
@@ -375,7 +378,12 @@ function Panel() {
               <ArrowLeft />
             </button>
             <h1>
-              {current?.[1] || (id === "settings" ? "Settings" : "Send image")}
+              {current?.[1] ||
+                (id === "smart"
+                  ? "Smart Upload"
+                  : id === "settings"
+                    ? "Settings"
+                    : "Send image")}
             </h1>
             {current && (
               <button
@@ -405,6 +413,34 @@ function Panel() {
       {status && <p role="status">{status}</p>}
       {!id ? (
         <>
+          <div className="launchers">
+            {(!search ||
+              "smart upload form".includes(search.toLowerCase())) && (
+              <button
+                className={suite.theme === "student" ? "primary" : "secondary"}
+                onClick={() => select("smart")}
+              >
+                <FileUp />
+                Smart Upload
+              </button>
+            )}
+            {(!search || "verto".includes(search.toLowerCase())) && (
+              <button
+                className="secondary"
+                title="Alt + Shift + K"
+                onClick={async () => {
+                  warn("");
+                  const response = await chrome.runtime.sendMessage({
+                    action: "verto",
+                  });
+                  if (response?.error) warn(response.error);
+                }}
+              >
+                <Command />
+                Verto
+              </button>
+            )}
+          </div>
           {!search && quick.length > 0 && (
             <section className="quick">
               <div className="row">
@@ -414,9 +450,12 @@ function Panel() {
               <div className="grid">{quick.map(card)}</div>
             </section>
           )}
-          {!visible.length && (
-            <p>No tools here. Check your search or visibility settings.</p>
-          )}
+          {!visible.length &&
+            !["smart upload form", "verto"].some((s) =>
+              s.includes(search.toLowerCase()),
+            ) && (
+              <p>No tools here. Check your search or visibility settings.</p>
+            )}
           {groups.map((title, i) => {
             const list = visible.filter((t) => t[3] === i);
             return list.length ? (
@@ -444,12 +483,14 @@ function Panel() {
             </a>
           </footer>
         </>
+      ) : id === "smart" ? (
+        <SmartUpload />
       ) : id === "settings" ? (
         <>
           <h2>Quick access</h2>
           <p>
-            Pin and reorder tools for {suite.name}. The first three slots use
-            Alt + Shift + 1, 2 and 3. Change shortcuts in
+            Pin and reorder tools for {suite.name}. Alt + Shift + K opens Verto.
+            Alt + Shift + 1 and 2 open pinned tools. Assign a third shortcut in
             chrome://extensions/shortcuts.
           </p>
           {quick.map(([k, name], i) => (

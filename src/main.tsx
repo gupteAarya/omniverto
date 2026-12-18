@@ -243,6 +243,16 @@ function App() {
       icon.type = "image/png";
       icon.href = "./omniverto-32.png";
     }
+    const tool = new URLSearchParams(location.search).get("tool");
+    if (
+      location.protocol === "chrome-extension:" &&
+      tool &&
+      catalog.some((t) => t.id === tool)
+    ) {
+      window.history.replaceState(null, "", location.pathname);
+      choose(tool);
+      return;
+    }
     const id = new URLSearchParams(location.search).get("transfer");
     if (!id) return;
     window.history.replaceState(null, "", location.pathname);

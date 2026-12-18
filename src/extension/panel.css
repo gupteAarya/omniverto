@@ -410,3 +410,106 @@ body {
   max-height: clamp(140px, 44vh, 500px);
   overflow: auto;
 }
+.launchers,
+.targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.launchers button {
+  font-size: 13px;
+  padding: 7px 3px;
+}
+.launchers button:only-child {
+  grid-column: 1/-1;
+}
+.smart .secondary {
+  width: auto;
+  margin: 0;
+  padding-inline: 14px;
+}
+.field-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+.field-list button {
+  border: 1px solid #20244017;
+  border-radius: 20px;
+  padding-inline: 12px;
+  overflow-wrap: anywhere;
+}
+.upload-sheet {
+  background: #ffffffda;
+  border-radius: 20px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  box-shadow: 0 8px 26px #2828440a;
+}
+.upload-sheet fieldset {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.source {
+  position: relative;
+  cursor: pointer;
+  justify-content: center;
+  padding: 20px 0;
+  background: var(--wash);
+  border: 1px dashed #15162240;
+  border-radius: 16px;
+  font-weight: 650;
+  margin-bottom: 12px;
+}
+.source input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.source:focus-within {
+  outline: 2px solid var(--control-focus);
+}
+.targets {
+  margin: 10px 0;
+}
+.targets label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+.targets select,
+.targets input[type="number"] {
+  width: 100%;
+  min-width: 0;
+  background: #f4f5fa;
+  border: 1px solid #e6e8f0;
+  border-radius: 11px;
+  padding: 9px;
+  font-size: 14px;
+  font-weight: 450;
+  height: 42px;
+}
+.review {
+  border-top: 1px solid #dddfea;
+  padding-top: 10px;
+}
+.review img {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  background: #eff1f6;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.review .secondary {
+  background: var(--wash);
+}

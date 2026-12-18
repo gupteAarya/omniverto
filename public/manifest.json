@@ -24,8 +24,11 @@
       "suggested_key": { "default": "Alt+Shift+2" },
       "description": "Open second pinned tool"
     },
+    "verto": {
+      "suggested_key": { "default": "Alt+Shift+K" },
+      "description": "Open Verto to search Omniverto tools"
+    },
     "quick-3": {
-      "suggested_key": { "default": "Alt+Shift+3" },
       "description": "Open third pinned tool"
     }
   },

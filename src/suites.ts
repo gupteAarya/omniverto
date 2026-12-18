@@ -150,7 +150,9 @@ export function useSuites() {
     !state.active &&
       !(
         location.protocol === "chrome-extension:" &&
-        (location.hash || new URLSearchParams(location.search).has("transfer"))
+        (location.hash ||
+          new URLSearchParams(location.search).has("tool") ||
+          new URLSearchParams(location.search).has("transfer"))
       ),
   );
   useEffect(() => {
