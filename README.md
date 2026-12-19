@@ -6,7 +6,7 @@ A browser-local React and TypeScript file workspace. Choose a tool, drop files, 
 
 ## Tool Suites
 
-Choose a workspace on the first visit or select **Skip for now** for General. Use the suite selector next to the main menu to switch at any time. Home shows the selected collection. Category filters and **All tools** still reach the complete catalogue.
+New visitors see the welcome page. Select **Open Omniverto** to choose a workspace or select **Skip for now** for General. Returning visitors go directly to their preferred start page. Use `?welcome` to revisit the introduction or `?workspace` to open the app. Use the suite selector next to the main menu to switch at any time. Home shows the selected collection. Category filters and **All tools** still reach the complete catalogue.
 
 Select the sliders beside a suite to customise it. Add a tool, pin favourites, select up to three lightning shortcuts and drag rows or use the arrows to reorder them. **Reset** restores that collection. **Save & use** applies changes. **New suite** starts an empty collection with a name and theme of your choice. Only personal suites can be renamed or deleted. This browser stores each collection and the active choice locally.
 
@@ -39,7 +39,7 @@ Quick commands work locally without an account. Compatible Chrome installations 
 
 ## Controls and motion
 
-Home scrolls automatically. Turn off **Settings → Moving tool grid** to keep it still. Reduced motion takes precedence. Preferences persist in this browser.
+Home starts with tool cards behind the blurred header on larger screens. Scroll manually to browse the grid. Preferences persist in this browser.
 
 Choose **Settings → Open All tools by default** to start in the directory. Omniverto offers this once after you open All tools on three separate page visits within seven days. Only this browser stores the visit times, which are cleared when the prompt appears or you set a preference.
 
@@ -129,3 +129,7 @@ The [feature checklist](docs/feature-audit.md) maps all 70 requested operations 
 - GIF creation accepts 2–40 still images. Video-to-GIF planning extracts five frames per second by default. Trim longer clips to eight seconds or lower both frame rates. Media processing accepts up to ten minutes per input and eight megapixels per frame. Video tools preserve audio unless mute or frame extraction is selected. Batch input is limited to 100 MB and 200 files. ZIP extraction flattens paths and skips empty files. Use trusted files. Memory limits vary by browser.
 - Some processing runs on the main thread. Local AI, browsers other than desktop Chrome, and extension installation need additional device testing. The optional Worker is tested with a simulated AI binding.
 - Review bundled library and codec licensing, especially FFmpeg core, before distributing publicly.
+
+## License
+
+Omniverto’s own source code is available under the [MIT License](LICENSE). Third-party libraries, fonts and other bundled assets retain their respective licenses.

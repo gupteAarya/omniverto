@@ -105,7 +105,7 @@ export function personal(id: string, name: string): Suite {
 }
 const storage = "omniverto.suites.v1";
 type State = { active: string; saved: Suite[] };
-function load(): State {
+export function loadSuites(): State {
   try {
     const raw = JSON.parse(localStorage.getItem(storage) ?? "null");
     const saved: Suite[] = [];
@@ -145,9 +145,13 @@ function load(): State {
   }
 }
 export function useSuites() {
-  const [state, set] = useState(load);
+  const [state, set] = useState(loadSuites);
   const [show, setShow] = useState(
     !state.active &&
+      !new URLSearchParams(location.search).has("tool") &&
+      !["extension", "tools", "prompt"].includes(
+        new URLSearchParams(location.search).get("workspace") || "",
+      ) &&
       !(
         location.protocol === "chrome-extension:" &&
         (location.hash ||
@@ -159,7 +163,7 @@ export function useSuites() {
   useEffect(() => {
     function sync(event: StorageEvent) {
       if (event.key === storage) {
-        set(load());
+        set(loadSuites());
         setShow(false);
       }
     }

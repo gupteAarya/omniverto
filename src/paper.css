@@ -1404,3 +1404,31 @@ body {
   margin-block: 10px;
   padding: 2px;
 }
+
+.home-tools .tile:focus-visible,
+.home-shortcuts .browse-tools:focus-visible {
+  border-color: color-mix(in srgb, var(--accent), #10121b 28%);
+}
+@media (hover: hover) {
+  .home-tools .tile:hover,
+  .home-shortcuts .browse-tools:hover {
+    border-color: color-mix(in srgb, var(--accent), #10121b 22%);
+    box-shadow:
+      0 10px 26px #20154d21,
+      inset 0 0 0 1px var(--accent);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home-tools .tile .art,
+  .home-shortcuts .browse-tools svg {
+    transition:
+      scale 0.36s ease,
+      translate 0.36s ease;
+  }
+  .home-tools .tile:is(:hover, :focus-visible) .art {
+    scale: 1.07;
+  }
+  .home-shortcuts .browse-tools:is(:hover, :focus-visible) svg {
+    translate: 3px 0;
+  }
+}

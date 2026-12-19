@@ -8,6 +8,10 @@ for (const width of [320, 390, 768, 1024, 1440])
   test("first visit and suite switching at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
+    await page
+      .locator(".hero")
+      .getByRole("link", { name: "Open Omniverto" })
+      .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("Choose your workspace");
     await page.screenshot({ path: test.info().outputPath("first.png") });
@@ -34,7 +38,7 @@ for (const width of [320, 390, 768, 1024, 1440])
 test("personal tools can be ordered, pinned, removed, renamed and deleted independently", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?workspace");
   const click = async (name: string | RegExp) =>
     page.getByRole("button", { name, exact: true }).click();
   await click("Skip for now");
@@ -139,7 +143,7 @@ test("ambiguous requests favour the suite while explicit steps span multiple sui
 test("dragging a shortcut persists and resetting restores only that suite", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?workspace");
   const click = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: true }).click();
   await click("Customise Developer");
@@ -162,7 +166,7 @@ test("dragging a shortcut persists and resetting restores only that suite", asyn
 test("suite changes animate shortcuts and update counts while preserving the brand", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?workspace");
   await page.getByRole("button", { name: "Skip for now" }).click();
   const count = page.locator(".home-description [role=status]");
   await expect(count).toHaveText(

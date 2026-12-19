@@ -83,6 +83,7 @@ async function devArchive() {
 // Package the built app, including its local OCR and media engines. Only ship
 // the extension entry points and their assets, never a previous ZIP or sources.
 function packageExtension(folder) {
+  copyFileSync("LICENSE", join(folder, "LICENSE"));
   // Reuse each tool's actual icon in the isolated launcher.
   const icon = (Icon) =>
     "data:image/svg+xml;base64," +
@@ -128,6 +129,7 @@ function packageExtension(folder) {
     "manifest.json",
     "omniverto.svg",
     "favicon.svg",
+    "LICENSE",
     "inter-license.txt",
     ...Object.values(
       JSON.parse(readFileSync(join(folder, "manifest.json"), "utf8")).icons,

@@ -11,12 +11,12 @@ test("preferences survive reload and control motion and local AI", async ({
   await page.goto("/");
   const settings = page.getByRole("button", { name: "Settings", exact: true });
   await settings.click();
-  for (const label of ["On-device AI", "Moving tool grid", "Input glow"])
+  for (const label of ["On-device AI", "Input glow"])
     await page.getByRole("switch", { name: label }).uncheck();
   await page.reload();
   await expect(page.locator("main")).toHaveAttribute("data-glow", "off");
   await settings.click();
-  await expect(page.getByRole("switch", { checked: false })).toHaveCount(4);
+  await expect(page.getByRole("switch", { checked: false })).toHaveCount(3);
   await page.getByRole("button", { name: "Recents" }).click();
   await expect(page.getByText("No recent files yet")).toBeVisible();
   await page.getByRole("button", { name: "Browse tools" }).click();
@@ -31,33 +31,6 @@ test("preferences survive reload and control motion and local AI", async ({
       .getByRole("button", { name: "Next", exact: true })
       .click();
   await expect(guide).toContainText("Click Load unpacked");
-});
-
-test("home drift pauses over a card, resumes on leave and respects reduced motion", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const grid = page.locator(".home-tools");
-  const offset = () => grid.evaluate((el) => el.scrollTop);
-  await expect.poll(offset).toBeGreaterThan(4);
-  const point = await page.evaluate(() => {
-    for (let y = innerHeight - 30; y > innerHeight / 2; y -= 10) {
-      if (document.elementFromPoint(80, y)?.closest(".tile")) return y;
-    }
-    throw new Error("No exposed tool");
-  });
-  await page.mouse.move(80, point);
-  await page.waitForTimeout(550);
-  const stopped = await offset();
-  await page.waitForTimeout(250);
-  expect(await offset()).toBe(stopped);
-  await page.mouse.move(0, 0);
-  await expect.poll(offset).toBeGreaterThan(stopped + 2);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.waitForTimeout(100);
-  const reduced = await offset();
-  await page.waitForTimeout(250);
-  expect(await offset()).toBe(reduced);
 });
 
 test("a finished file can be previewed, downloaded and cleared from Recents", async ({
@@ -81,22 +54,6 @@ test("a finished file can be previewed, downloaded and cleared from Recents", as
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Clear list" }).click();
   await expect(page.getByText("No recent files yet")).toBeVisible();
-});
-
-test("home drift reverses at both ends of the list", async ({ page }) => {
-  await page.goto("/");
-  const grid = page.locator(".home-tools");
-  await page.mouse.move(0, 0);
-  const limit = await grid.evaluate(
-    (el) => (el.scrollTop = el.scrollHeight - el.clientHeight),
-  );
-  await expect
-    .poll(() => grid.evaluate((el) => el.scrollTop))
-    .toBeLessThan(limit - 2);
-  await grid.evaluate((el) => (el.scrollTop = 0));
-  await expect
-    .poll(() => grid.evaluate((el) => el.scrollTop))
-    .toBeGreaterThan(2);
 });
 
 for (const accept of [true, false]) {

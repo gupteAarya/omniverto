@@ -10,7 +10,6 @@ import {
   LockKeyhole,
   LayoutGrid,
   Sparkles,
-  Waves,
   Sun,
 } from "lucide-react";
 
@@ -118,13 +117,11 @@ type Setting = readonly [boolean, (enabled: boolean) => void];
 export function SettingsPage({
   startPage,
   ai,
-  drift,
   glow,
   status,
 }: {
   startPage: Setting;
   ai: Setting;
-  drift: Setting;
   glow: Setting;
   status: ModelStatus;
 }) {
@@ -144,13 +141,6 @@ export function SettingsPage({
       disabled: !canPlan(status),
     },
     {
-      title: "Moving tool grid",
-      description:
-        "Gently scroll the Home background. Hover over a tool to pause.",
-      icon: Waves,
-      setting: drift,
-    },
-    {
       title: "Input glow",
       description: "Show a moving yellow highlight around the instruction bar.",
       icon: Sun,
@@ -164,7 +154,19 @@ export function SettingsPage({
           <span className="highlight">Settings</span>
         </h1>
       </div>
-      <p>Your preferences are saved in this browser.</p>
+      <p>
+        Your preferences are saved in this browser.{" "}
+        {location.protocol !== "chrome-extension:" && (
+          <a
+            style={{ color: "inherit" }}
+            href="?welcome"
+            target="_blank"
+            rel="noopener"
+          >
+            Visit the welcome page
+          </a>
+        )}
+      </p>
       <div className="library-list">
         {rows.map(({ title, description, icon: Icon, setting, disabled }) => (
           <label className="setting-row" key={title}>

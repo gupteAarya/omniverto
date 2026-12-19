@@ -66,9 +66,7 @@ test("compact workflow handles failed replanning without losing edits", async ({
   await expect(page.locator(".extension-shortcut")).toBeVisible();
 });
 
-test("typing coasts to a stop and clearing resumes the tool grid", async ({
-  page,
-}) => {
+test("typing and clearing leave the Home grid still", async ({ page }) => {
   await page.goto("/");
   const read = () => page.locator(".home-tools").evaluate((el) => el.scrollTop);
   await expect.poll(read).toBeGreaterThan(5);
@@ -79,7 +77,8 @@ test("typing coasts to a stop and clearing resumes the tool grid", async ({
   await page.waitForTimeout(350);
   expect(await read()).toBe(paused);
   await field.clear();
-  await expect.poll(read).toBeGreaterThan(paused + 2);
+  await page.waitForTimeout(600);
+  expect(await read()).toBe(paused);
 });
 for (const width of [375, 1280]) {
   test(

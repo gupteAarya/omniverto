@@ -1,20 +1,28 @@
 import { expect, test } from "@playwright/test";
 
-test("Home scrolls by default and remembers opting out of automatic scrolling", async ({
+test("Home starts with cards behind the header and stays at the chosen position", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1465, height: 816 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
-  const offset = () =>
-    page.locator(".home-tools").evaluate((el) => el.scrollTop);
-  await page.mouse.move(0, 0);
+  const grid = page.locator(".home-tools");
+  const offset = () => grid.evaluate((el) => el.scrollTop);
   await expect.poll(offset).toBeGreaterThan(4);
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  const toggle = page.getByRole("switch", { name: "Moving tool grid" });
-  await expect(toggle).toBeChecked();
-  await toggle.uncheck();
-  await page.reload();
-  await page.waitForTimeout(850);
-  expect(await offset()).toBe(0);
+  const start = await offset();
+  const cards = grid.locator(".tile");
+  const first = await cards.first().boundingBox();
+  expect(first!.y).toBeLessThan(0);
+  expect(first!.y).toBeGreaterThan(-first!.height * 0.25);
+  const thirdRow = await cards.nth(8).boundingBox();
+  // The desktop reference places the OCR row at 320 CSS pixels.
+  expect(Math.abs(thirdRow!.y - 320)).toBeLessThan(10);
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(1100);
+  expect(await offset()).toBe(start);
+  await grid.evaluate((el) => el.scrollBy(0, 120));
+  await page.waitForTimeout(700);
+  expect(await offset()).toBe(start + 120);
 });
 
 test("format choices support keyboard selection, escape, tab and outside click", async ({

@@ -93,7 +93,6 @@ import { SettingsPage, Recents, PaperFolder } from "./library";
 import { usePreference, useStartPage } from "./preferences";
 import {
   settleEase,
-  useHomeDrift,
   reduceMotion,
   useGridMotion,
   useMenuIndicator,
@@ -281,8 +280,15 @@ import { SuiteMenu, SuiteButton } from "./SuiteMenu";
 function App() {
   const suites = useSuites();
   const suite = suites.active;
+  const [entry] = useState(() =>
+    new URLSearchParams(location.search).get("workspace"),
+  );
   useEffect(() => {
-    if (location.protocol !== "chrome-extension:") return;
+    if (location.protocol !== "chrome-extension:") {
+      const tool = new URLSearchParams(location.search).get("tool");
+      if (tool && catalog.some((t) => t.id === tool)) choose(tool);
+      return;
+    }
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (icon) {
       icon.type = "image/png";
@@ -367,9 +373,12 @@ function App() {
   );
   const [incoming, setIncoming] = useState("");
   const [panel, setPanel] = useState(
-      startPage.startInTools && !location.hash && !vertoId ? "tools" : "",
+      entry === "tools" ||
+        (startPage.startInTools && !location.hash && !vertoId)
+        ? "tools"
+        : "",
     ),
-    [modal, setModal] = useState("");
+    [modal, setModal] = useState(entry === "extension" ? "extension" : "");
   const [quickId, setQuickId] = useState("");
   const [savedPlan, setSavedPlan] = useState<Step[] | null>(null);
   const [problem, setProblem] = useState<Clarification | null>(null);
@@ -508,7 +517,6 @@ function App() {
     [drag, D] = useState(false);
   const ai = usePreference("ai", status === "available");
   const model = ai[0] && canPlan(status);
-  const drift = usePreference("moving-grid", true);
   const glow = usePreference("input-glow", true);
   const libraryPage = ["tools", "recent", "settings", "bookmarks"].includes(
     panel,
@@ -531,11 +539,6 @@ function App() {
     observer.observe(overlay);
     return () => observer.disconnect();
   }, [panel, gridRef]);
-  useHomeDrift(
-    gridRef,
-    !panel && !workflow && !modal && !drag && !suites.show && drift[0],
-    !!query.trim(),
-  );
   const appRef = useRef<HTMLElement>(null);
   const previousPanel = useRef(panel);
   const pageTransition = useRef<ViewTransition | null>(null);
@@ -687,9 +690,19 @@ function App() {
   useLayoutEffect(() => {
     if (!panel) {
       setSelectedCategories([]);
-      gridRef.current?.scrollTo(0, 0);
     }
-  }, [suite, gridRef]);
+  }, [suite]);
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (panel || !grid) return;
+    // Fill the blurred header with cards. Stacked mobile layouts have no overlay padding.
+    const inset = parseFloat(getComputedStyle(grid).paddingTop);
+    const first = grid.querySelector<HTMLElement>(".tile");
+    grid.scrollTop =
+      !selectedCategories.length && inset && first
+        ? Math.round(inset + first.offsetHeight * 0.15)
+        : 0;
+  }, [panel, suite, gridRef, selectedCategories.length]);
   const homeIds = new Set(suites.order);
   const homeGroups = Object.entries(groups)
     .filter(([category]) => selectedCategories.includes(category))
@@ -2048,7 +2061,6 @@ function App() {
         <SettingsPage
           startPage={[startPage.startInTools, startPage.choose]}
           ai={[model, ai[1]]}
-          drift={drift}
           glow={glow}
           status={status}
         />

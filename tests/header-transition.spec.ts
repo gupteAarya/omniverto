@@ -10,10 +10,13 @@ test("header shields tools while scrolling stays available", async ({
   const box = await overlay.boundingBox();
   if (!box) throw new Error("Home overlay is missing");
   await page.mouse.move(box.x + 10, box.y + box.height - 10);
+  const initial = await page
+    .locator(".home-tools")
+    .evaluate((el) => el.scrollTop);
   await page.mouse.wheel(0, 350);
   await expect
     .poll(() => page.locator(".home-tools").evaluate((el) => el.scrollTop))
-    .toBeGreaterThan(0);
+    .toBeGreaterThan(initial);
   await page.mouse.click(box.x + 10, box.y + box.height - 10);
   await expect(overlay).toBeVisible();
   await page.getByRole("button", { name: "All tools", exact: true }).click();
