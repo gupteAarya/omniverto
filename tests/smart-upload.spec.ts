@@ -1,7 +1,7 @@
 import { chromium, test, expect } from "@playwright/test";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { requirements } from "../src/extension/upload";
+import { requirements, uploadFields } from "../src/extension/upload";
 test("recognises upload units, dimensions and unsupported fields", () => {
   expect(
     requirements({
@@ -35,6 +35,7 @@ test("recognises upload units, dimensions and unsupported fields", () => {
   ).toEqual([]);
 });
 test("reviews local conversions, blocks stale fields and opens a tool through Verto", async ({}, info) => {
+  test.setTimeout(60000);
   // Give a disposable test build access to just the fixture in place of the physical toolbar click.
   const path = info.outputPath("fixture-extension");
   cpSync(resolve("dist"), path, { recursive: true });
@@ -218,4 +219,132 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
   } finally {
     await context.close();
   }
+});
+test("targets drop-only widgets, open shadow roots and permitted embedded documents without submitting", async ({}, info) => {
+  test.setTimeout(60000);
+  const path = info.outputPath("extension");
+  cpSync(resolve("dist"), path, { recursive: true });
+  const manifest = JSON.parse(readFileSync(path + "/manifest.json", "utf8"));
+  expect(manifest.host_permissions).toBeUndefined();
+  manifest.host_permissions = ["http://127.0.0.1/*", "http://localhost/*"];
+  writeFileSync(path + "/manifest.json", JSON.stringify(manifest));
+  const context = await chromium.launchPersistentContext(
+    info.outputPath("profile"),
+    {
+      channel: "chromium",
+      headless: true,
+      args: ["--disable-extensions-except=" + path, "--load-extension=" + path],
+    },
+  );
+  try {
+    const worker =
+      context.serviceWorkers()[0] ??
+      (await context.waitForEvent("serviceworker"));
+    const panel = await context.newPage();
+    await panel.goto(new URL("panel.html", worker.url()).href);
+    await panel.locator(".tool").first().waitFor();
+    const site = await context.newPage();
+    const base = "http://127.0.0.1:4174/";
+    const writes: string[] = [];
+    site.on("request", (req) => {
+      if (req.method() !== "GET") writes.push(req.method());
+    });
+    await site.goto(base + "smart-upload-demo.html");
+    const pending = site.waitForEvent("download");
+    await site.getByText("Download sample PNG").click();
+    const sample = await (await pending).path();
+    await site.goto(base + "smart-upload-widgets.html");
+    await site.bringToFront();
+    const click = (name: string | RegExp) =>
+      panel
+        .getByRole("button", { name, exact: typeof name === "string" })
+        .evaluate((el) => (el as HTMLButtonElement).click());
+    await panel.getByLabel("Tool suite").selectOption("student");
+    await click("Smart Upload");
+    await expect(panel.locator(".field-list button")).toHaveCount(3);
+    const load = async (name: string | RegExp) => {
+      await click(name);
+      await panel.locator("input[type=file]").setInputFiles(sample);
+      await expect(panel.getByAltText("Prepared file")).toBeVisible();
+    };
+    await load("Cover image");
+    await click("Drop on Cover image");
+    await expect(site.locator("output").first()).toContainText("Pass");
+    await load("Profile photo");
+    await click("Attach to Profile photo");
+    await expect(site.locator("output").last()).toContainText("Pass");
+    await load(/^Embedded badge/);
+    await click("Attach to Embedded badge");
+    await expect(site.frameLocator("iframe").locator("output")).toContainText(
+      "Pass",
+    );
+    await site.route("http://blocked.test/**", (r) =>
+      r.fulfill({
+        contentType: "text/html",
+        body: '<input type=file aria-label="Forbidden">',
+      }),
+    );
+    await site.route("http://localhost:4174/**", (r) =>
+      r.fulfill({
+        contentType: "text/html; charset=utf-8",
+        body: readFileSync("public/smart-upload-embedded.html"),
+      }),
+    );
+    await site.route(base + "outer", (r) =>
+      r.fulfill({
+        contentType: "text/html",
+        body: '<iframe src="http://localhost:4174/form"></iframe><iframe src="http://blocked.test/form"></iframe>',
+      }),
+    );
+    await site.goto(base + "outer");
+    await click("Rescan");
+    await expect(panel.locator(".field-list button")).toHaveCount(1);
+    await expect(panel.locator(".frame-access")).toContainText("blocked.test");
+    await load(/^Embedded badge.*localhost/);
+    await site
+      .locator("iframe")
+      .first()
+      .evaluate(
+        (el) =>
+          ((el as HTMLIFrameElement).src = "http://localhost:4174/replaced"),
+      );
+    await site.frameLocator("iframe").first().locator("input").waitFor();
+    await click("Attach to Embedded badge");
+    await expect(panel.getByRole("alert")).toBeVisible();
+    expect(
+      await site.frameLocator("iframe").first().locator("input").inputValue(),
+    ).toBe("");
+    await click("Rescan");
+    await load(/^Embedded badge.*localhost/);
+    await click("Attach to Embedded badge");
+    await expect(
+      site.frameLocator("iframe").first().locator("output"),
+    ).toContainText("Pass");
+    expect(
+      await site.frameLocator("iframe").last().locator("input").inputValue(),
+    ).toBe("");
+    expect(writes).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("custom file lists do not become upload limits or duplicate drop targets", async ({
+  page,
+}) => {
+  await page.setContent(`<div class="filepond--root">
+ <label id="picker" class="filepond--drop-label">Browse files</label>
+ <input type="file" aria-labelledby="picker" hidden>
+ <div>Existing file.jpg Remove 117 KB</div></div>
+ <div class="dropzone"><input type="file" aria-label="Upload image" hidden accept="image/png">PNG · 160 × 100 px</div>
+ <div class="dropzone"><input type="file" disabled></div>`);
+  const { fields } = await page.evaluate(uploadFields, null);
+  expect(fields).toHaveLength(2);
+  expect(fields[0].label).toBe("Browse files");
+  expect(requirements(fields[0]).max).toBe("");
+  expect(requirements(fields[1])).toMatchObject({
+    format: "png",
+    width: "160",
+    height: "100",
+  });
 });

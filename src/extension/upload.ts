@@ -12,92 +12,259 @@ export type Field = {
   hint: string;
   accept: string;
   existing: string;
+  drop: boolean;
   snapshot: string;
 };
 // Runs in Chrome's isolated world. Identity survives rescans, never a replaced node.
 export function uploadFields(attachment: Attachment | null) {
   const world = globalThis as typeof globalThis & {
-    omnivertoFields?: WeakMap<HTMLInputElement, string>;
+    omnivertoFields?: WeakMap<Element, string>;
   };
   const ids = (world.omnivertoFields ??= new WeakMap());
   const fields: Field[] = [];
+  const embeds = new Set<string>();
+  const origin = window.origin;
+  const scan = {
+    fields,
+    origin,
+    embeds: [] as string[],
+    attached: false,
+    dispatched: false,
+  };
   const clean = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 600);
-  for (const el of document.querySelectorAll<HTMLInputElement>(
-    "input[type=file i]",
-  )) {
-    if (el.matches(":disabled") || el.webkitdirectory) continue;
-    const ref = (attr: string) =>
-      (el.getAttribute(attr) || "")
-        .split(/\s+/)
-        .map((k) => document.getElementById(k)?.textContent || "")
-        .join(" ");
-    const label =
-      clean(
+  const dropSelector =
+    ".dropzone,.drop-zone,.file-drop,.file-dropzone,.filepond--root,[data-dropzone],[data-drop-zone],[data-file-drop],[ondrop]";
+  const widget = dropSelector + ', [role="button"],.moxie-shim';
+  const fileSelector = "input[type=file i]";
+  const roots: (Document | ShadowRoot)[] = [document];
+  for (const root of roots) {
+    for (const node of root.querySelectorAll("*")) {
+      if (node.shadowRoot) roots.push(node.shadowRoot);
+    }
+    for (const frame of root.querySelectorAll<HTMLIFrameElement>(
+      "iframe[src]",
+    )) {
+      if (!frame.getClientRects().length || frame.hidden) continue;
+      try {
+        const url = new URL(frame.src);
+        if (/^https?:$/.test(url.protocol) && url.origin !== origin)
+          embeds.add(url.origin);
+      } catch {
+        /* no requestable host */
+      }
+    }
+    for (const el of root.querySelectorAll<HTMLElement>(
+      fileSelector + "," + dropSelector,
+    )) {
+      const input = el instanceof HTMLInputElement ? el : null;
+      if (
+        el.closest(
+          "[inert],[aria-disabled=true],.dz-disabled,.dropzone.disabled",
+        ) ||
+        el.matches(":disabled") ||
+        input?.webkitdirectory
+      )
+        continue;
+      if (
+        !input &&
+        (!el.getClientRects().length ||
+          el.querySelector(fileSelector) ||
+          el.shadowRoot?.querySelector(fileSelector) ||
+          el.querySelector(dropSelector))
+      )
+        continue;
+      const ref = (attr: string) =>
+        (el.getAttribute(attr) || "")
+          .split(/\s+/)
+          .map((k) => root.getElementById(k)?.textContent || "")
+          .join(" ")
+          .trim();
+      const wrapper = input?.closest<HTMLElement>(widget);
+      let box = el.parentElement;
+      if (input) {
+        for (let depth = 0; box && depth < 4; depth++) {
+          const next: HTMLElement | null = box.parentElement;
+          if (
+            !next ||
+            next.matches("body,html") ||
+            next.querySelector(
+              "select,textarea,input:not([type=file i],[type=hidden i])",
+            ) ||
+            next.querySelectorAll(fileSelector).length !== 1 ||
+            (!box.matches("label") && box.innerText.trim())
+          )
+            break;
+          box = next;
+        }
+      }
+      const nearby = wrapper?.matches(".filepond--root")
+        ? wrapper.querySelector<HTMLElement>(".filepond--drop-label")
+            ?.innerText || ""
+        : input
+          ? box &&
+            !box.matches("body") &&
+            box.querySelectorAll(fileSelector).length === 1
+            ? box.innerText
+            : [el.previousElementSibling, el.nextElementSibling]
+                .filter((n) => n?.matches("small,span,p"))
+                .map((n) => n?.textContent)
+                .join(" ")
+          : el.innerText;
+      const widgetLabel =
+        wrapper?.ariaLabel ||
+        wrapper?.innerText ||
+        (!input ? el.innerText : "");
+      const accept =
+        input?.accept || el.dataset.accept || wrapper?.dataset.accept || "";
+      const name = clean(
         el.ariaLabel ||
           ref("aria-labelledby") ||
-          Array.from(el.labels || [], (l) => l.innerText).join(" ") ||
-          el.name ||
-          el.id,
-      ) || "File " + (fields.length + 1);
-    let box = el.parentElement;
-    if (
-      box &&
-      !box.matches("form,body") &&
-      (box.matches("label") || !box.innerText.trim()) &&
-      box.parentElement?.querySelectorAll("input[type=file i]").length === 1
-    )
-      box = box.parentElement;
-    const nearby =
-      box &&
-      !box.matches("body") &&
-      box.querySelectorAll("input[type=file i]").length === 1
-        ? box.innerText
-        : el.nextElementSibling?.matches("small,span,p")
-          ? el.nextElementSibling.textContent || ""
-          : "";
-    const hint = clean(
-      [ref("aria-describedby"), el.title, nearby.replace(label, "")].join(" "),
-    );
-    if (!ids.has(el))
-      ids.set(el, crypto.getRandomValues(new Uint32Array(4)).join("-"));
-    const id = ids.get(el)!,
-      accept = el.accept,
-      existing = Array.from(el.files || [], (f) => f.name).join(", ");
-    const snapshot = JSON.stringify([
-      location.href,
-      el.form?.action,
-      el.name,
-      id,
-      label,
-      hint,
-      accept,
-      existing,
-      el.multiple,
-    ]);
-    if (attachment?.snapshot === snapshot) {
-      const dt = new DataTransfer();
-      const binary = atob(attachment.data);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      dt.items.add(
-        new File([bytes], attachment.name, { type: attachment.type }),
+          (el.previousElementSibling?.matches("label")
+            ? el.previousElementSibling.textContent
+            : "") ||
+          input?.labels?.[0]?.innerText ||
+          (root instanceof ShadowRoot ? root.host.ariaLabel : "") ||
+          widgetLabel ||
+          (wrapper?.matches(".moxie-shim") ? nearby.split("\n")[0] : "") ||
+          (el.classList.contains("dz-hidden-input") ? "Drag and drop" : "") ||
+          input?.name ||
+          (!/^html5_|^filepond--/i.test(el.id) ? el.id : ""),
       );
-      el.files = dt.files;
-      el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-      return {
-        fields,
-        dispatched: true,
-        attached:
-          el.isConnected &&
-          el.files?.length === 1 &&
-          el.files[0].name === attachment.name &&
-          el.files[0].size === bytes.length,
-      };
+      const label =
+        name.slice(0, 100) ||
+        (accept
+          ? accept.toUpperCase() + " upload"
+          : (input ? "File " : "Drop area ") + (fields.length + 1));
+      const hint = clean(
+        [
+          ref("aria-describedby"),
+          el.title,
+          nearby
+            .replace(label, "")
+            .replace(/\b[\w.-]+\.\w+\s+\d+(?:\.\d+)?\s*(KB|MB)\b/gi, ""),
+          el.dataset.maxFileSize || wrapper?.dataset.maxFileSize || "",
+        ].join(" "),
+      );
+      if (!ids.has(el))
+        ids.set(el, crypto.getRandomValues(new Uint32Array(4)).join("-"));
+      const id = ids.get(el)!;
+      const existing = Array.from(input?.files || [], (f) => f.name).join(", ");
+      const snapshot = JSON.stringify([
+        location.href,
+        input?.form?.action,
+        input?.name,
+        id,
+        label,
+        hint,
+        accept,
+        existing,
+        input?.multiple,
+      ]);
+      if (attachment?.snapshot === snapshot) {
+        const dt = new DataTransfer();
+        const binary = atob(attachment.data);
+        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+        const file = new File([bytes], attachment.name, {
+          type: attachment.type,
+        });
+        dt.items.add(file);
+        if (!input) {
+          // Dispatch once. A cancelled event alone doesn't prove that a widget retained the file.
+          el.dispatchEvent(
+            new DragEvent("drop", {
+              dataTransfer: dt,
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+            }),
+          );
+          return { ...scan, dispatched: true };
+        }
+        input.files = dt.files;
+        input.dispatchEvent(
+          new Event("input", { bubbles: true, composed: true }),
+        );
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        return {
+          ...scan,
+          dispatched: true,
+          attached:
+            input.isConnected &&
+            input.files?.length === 1 &&
+            input.files[0] === file,
+        };
+      }
+      fields.push({
+        id,
+        label,
+        hint,
+        accept,
+        existing,
+        snapshot,
+        drop: !input,
+      });
     }
-    fields.push({ id, label, hint, accept, existing, snapshot });
   }
-  return { fields, attached: false, dispatched: false };
+  scan.embeds = [...embeds];
+  return scan;
+}
+export type TargetField = Field & {
+  documentId: string;
+  origin: string;
+  embedded: boolean;
+  topDocument: string;
+};
+export async function scanUploads(tabId: number) {
+  const frames = await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    func: uploadFields,
+    args: [null],
+  });
+  const top = frames.find((f) => f.frameId === 0);
+  if (!top?.result || !top.documentId)
+    throw Error(
+      "Click the Omniverto toolbar icon on the form page to grant access.",
+    );
+  const fields: TargetField[] = [];
+  const embeds = new Set<string>();
+  const seen = new Set<string>();
+  for (const { result, documentId, frameId } of frames) {
+    if (!result || !documentId || result.origin === "null") continue;
+    seen.add(result.origin);
+    result.embeds.forEach((o) => embeds.add(o));
+    for (const field of result.fields)
+      fields.push({
+        ...field,
+        documentId,
+        origin: result.origin,
+        embedded: frameId !== 0,
+        topDocument: top.documentId,
+      });
+  }
+  return { fields, hosts: [...embeds].filter((o) => !seen.has(o)) };
+}
+export async function deliverUpload(
+  tabId: number,
+  field: TargetField,
+  attachment: Attachment,
+) {
+  // Never broadcast file contents. Both the outer document and destination must still be the reviewed ones.
+  const [current] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: () => location.href,
+  });
+  if (current.documentId !== field.topDocument)
+    throw Error("The form has changed. Rescan before attaching.");
+  const [frame] = await chrome.scripting
+    .executeScript({
+      target: { tabId, documentIds: [field.documentId] },
+      func: uploadFields,
+      args: [attachment],
+    })
+    .catch(() => []);
+  if (!frame?.result)
+    throw Error("The upload field is unavailable. Rescan the form.");
+  return frame.result;
 }
 const types = {
   jpg: "image/jpeg",

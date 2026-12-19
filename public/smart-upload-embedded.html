@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'"
+  />
+  <title>Embedded practice form</title>
+  <style>
+    body {
+      font: 16px/1.5 system-ui;
+      color: #181a24;
+      margin: 18px;
+    }
+    input,
+    output {
+      display: block;
+      max-width: 100%;
+      margin-top: 14px;
+    }
+    output {
+      font-weight: 650;
+      color: #08643e;
+    }
+  </style>
+  <label for="badge">Embedded badge</label>
+  <p>JPG · 160 × 100 px</p>
+  <input type="file" id="badge" accept=".jpg" />
+  <output></output>
+  <script>
+    document.querySelector("input").onchange = async (e) => {
+      const file = e.target.files[0],
+        bitmap = await createImageBitmap(file);
+      document.querySelector("output").textContent =
+        (file.type === "image/jpeg" &&
+        bitmap.width === 160 &&
+        bitmap.height === 100
+          ? "Pass"
+          : "Check file") +
+        " · " +
+        bitmap.width +
+        " × " +
+        bitmap.height +
+        " px";
+      bitmap.close();
+    };
+  </script>
+</html>

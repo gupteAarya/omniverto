@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; frame-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'"
+  />
+  <title>Widget practice · Omniverto</title>
+  <style>
+    body {
+      margin: 20px auto;
+      max-width: 680px;
+      background: #f2f6ff;
+      font: 16px/1.5 system-ui;
+      color: #181a24;
+      padding: 12px;
+    }
+    section,
+    iframe {
+      box-sizing: border-box;
+      border: 0;
+      background: white;
+      display: block;
+      width: 100%;
+      padding: 18px;
+      border-radius: 22px;
+      margin: 16px 0;
+    }
+    iframe {
+      padding: 0;
+      height: 210px;
+    }
+    [data-dropzone] {
+      border: 2px dashed #8392af;
+      text-align: center;
+    }
+    output {
+      display: block;
+      font-weight: 650;
+      color: #08643e;
+    }
+    button {
+      border: 0;
+      border-radius: 25px;
+      font: inherit;
+      background: #ffeb55;
+      padding: 8px 18px;
+      cursor: pointer;
+    }
+  </style>
+  <main>
+    <h1>Try custom uploads</h1>
+    <p>
+      Download the sample on the
+      <a href="smart-upload-demo.html">practice form</a>, then use Smart Upload
+      here. These checks stay on this device.
+    </p>
+    <section>
+      <div data-dropzone aria-label="Cover image" data-accept=".png">
+        Drop a cover image here · PNG · 320 × 180 px
+      </div>
+      <output></output>
+    </section>
+    <section>
+      <div id="portrait"></div>
+      <output></output>
+    </section>
+    <iframe title="Embedded form" src="smart-upload-embedded.html"></iframe>
+  </main>
+  <script>
+    async function verify(section, file, w, h) {
+      const bitmap = await createImageBitmap(file);
+      section.querySelector("output").textContent =
+        (file.type === "image/png" && bitmap.width === w && bitmap.height === h
+          ? "Pass"
+          : "Check file") +
+        " · " +
+        bitmap.width +
+        " × " +
+        bitmap.height +
+        " px";
+      bitmap.close();
+    }
+    const zone = document.querySelector("[data-dropzone]");
+    zone.ondragover = (e) => e.preventDefault();
+    zone.ondrop = (e) => {
+      e.preventDefault();
+      verify(zone.parentElement, e.dataTransfer.files[0], 320, 180);
+    };
+    const root = document
+      .getElementById("portrait")
+      .attachShadow({ mode: "open" });
+    root.innerHTML =
+      '<label for="portrait-file">Profile photo</label> <input hidden id="portrait-file" type="file" accept=".png" aria-describedby="dimensions"><button>Browse</button><div id="dimensions">PNG · 120 × 120 px</div>';
+    const input = root.querySelector("input");
+    root.querySelector("button").onclick = () => input.click();
+    input.onchange = () =>
+      verify(root.host.parentElement, input.files[0], 120, 120);
+  </script>
+</html>

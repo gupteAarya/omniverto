@@ -513,3 +513,24 @@ body {
 .review .secondary {
   background: var(--wash);
 }
+.frame-access {
+  border-radius: 16px;
+  padding: 12px;
+  margin-block: 10px;
+  background: var(--wash);
+  font-size: 13px;
+}
+.frame-access summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.smart .secondary {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  margin-bottom: 5px;
+}
+.field-list small {
+  font-size: 11px;
+  opacity: 0.8;
+}

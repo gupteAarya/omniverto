@@ -1,8 +1,14 @@
 import { Comparison } from "../Comparison";
 import { useEffect, useState, useRef } from "react";
 import { Check, RefreshCw, Paperclip, FileUp } from "lucide-react";
-import { activeTab, inject, type Tab } from "./page";
-import { uploadFields, prepare, requirements, type Field } from "./upload";
+import { activeTab, type Tab } from "./page";
+import {
+  scanUploads,
+  deliverUpload,
+  prepare,
+  requirements,
+  type TargetField,
+} from "./upload";
 
 function objectUrl(blob?: Blob) {
   const [url, set] = useState("");
@@ -19,7 +25,11 @@ function objectUrl(blob?: Blob) {
 }
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function SmartUpload() {
-  const [scan, setScan] = useState<{ tab: Tab; fields: Field[] }>();
+  const [scan, setScan] = useState<{
+    tab: Tab;
+    fields: TargetField[];
+    hosts: string[];
+  }>();
   const [index, pick] = useState(0);
   const [revision, refresh] = useState(0);
   const [error, warn] = useState("");
@@ -32,8 +42,8 @@ export function SmartUpload() {
     pick(0);
     void activeTab()
       .then(async (tab) => {
-        const { fields } = await inject(tab, uploadFields, [null]);
-        if (live) setScan({ fields, tab });
+        const { fields, hosts } = await scanUploads(tab.id);
+        if (live) setScan({ fields, hosts, tab });
       })
       .catch((e) => live && warn(errorText(e)));
     return () => {
@@ -41,6 +51,20 @@ export function SmartUpload() {
       chrome.tabs.onActivated.removeListener(reload);
     };
   }, [revision]);
+  async function access(origin: string, grant: boolean) {
+    const url = new URL(origin);
+    const permission = { origins: [url.protocol + "//" + url.hostname + "/*"] };
+    try {
+      if (grant) {
+        if (!(await chrome.permissions.request(permission))) return;
+      } else await chrome.permissions.remove(permission);
+      refresh((v) => v + 1);
+    } catch {
+      warn(
+        "Chrome blocked access. Try opening the embedded form in its own tab.",
+      );
+    }
+  }
   return (
     <section className="smart">
       <div className="row">
@@ -50,14 +74,32 @@ export function SmartUpload() {
           Rescan
         </button>
       </div>
+      {scan && !!scan.hosts.length && (
+        <details className="frame-access" open={!scan.fields.length}>
+          <summary>Check embedded forms ({scan.hosts.length})</summary>
+          <p>
+            Only allow the site you recognise. Chrome grants access to that host
+            across tabs until revoked.
+          </p>
+          {scan.hosts.map((origin) => (
+            <button
+              key={origin}
+              className="secondary"
+              onClick={() => access(origin, true)}
+            >
+              Allow {new URL(origin).host}
+            </button>
+          ))}
+        </details>
+      )}
       {error ? (
         <p role="alert">{error}</p>
       ) : !scan ? (
         <p>Checking this page…</p>
       ) : !scan.fields.length ? (
         <p>
-          No available file fields. Open the upload form, then rescan. Embedded
-          frames and custom drop zones are not supported.
+          No available file fields. Open the upload form, then rescan. Some
+          widgets require a manual file selection.
         </p>
       ) : (
         <>
@@ -70,10 +112,23 @@ export function SmartUpload() {
               >
                 <Paperclip />
                 {f.label}
+                {scan.fields.filter((other) => other.label === f.label).length >
+                  1 && <small>#{i + 1}</small>}
+                {f.embedded && <small>{new URL(f.origin).host}</small>}
                 {index === i && <Check />}
               </button>
             ))}
           </div>
+          {scan.fields[index].embedded &&
+            scan.tab.url &&
+            scan.fields[index].origin !== new URL(scan.tab.url).origin && (
+              <button
+                className="secondary"
+                onClick={() => access(scan.fields[index].origin, false)}
+              >
+                Revoke access to {new URL(scan.fields[index].origin).host}
+              </button>
+            )}
           <Editor
             key={scan.fields[index].id}
             field={scan.fields[index]}
@@ -84,7 +139,7 @@ export function SmartUpload() {
     </section>
   );
 }
-function Editor({ field, tab }: { field: Field; tab: Tab }) {
+function Editor({ field, tab }: { field: TargetField; tab: Tab }) {
   const [rules, set] = useState(() => requirements(field));
   const [file, choose] = useState<File>();
   const [result, show] = useState<{
@@ -142,14 +197,16 @@ function Editor({ field, tab }: { field: Field; tab: Tab }) {
     const active = await activeTab();
     if (active.id !== tab.id)
       throw Error("Return to the original tab and rescan.");
-    const result = await inject(active, uploadFields, [
-      {
-        snapshot: field.snapshot,
-        data,
-        name: review.file.name,
-        type: review.file.type,
-      },
-    ]);
+    const result = await deliverUpload(active.id, field, {
+      snapshot: field.snapshot,
+      data,
+      name: review.file.name,
+      type: review.file.type,
+    });
+    if (field.drop && result.dispatched) {
+      finish(true);
+      return;
+    }
     if (!result.attached)
       throw Error(
         result.dispatched
@@ -161,13 +218,30 @@ function Editor({ field, tab }: { field: Field; tab: Tab }) {
   if (done)
     return (
       <p role="status">
-        Attached {review?.file.name} to {field.label}. Check the form before
-        submitting.
+        {field.drop
+          ? "Sent a drop to"
+          : "Attached " + review?.file.name + " to"}{" "}
+        {field.label}.{" "}
+        {field.drop
+          ? "Check the widget for the file before continuing. If it ignored the drop, use the downloaded file manually."
+          : "Check the form before submitting."}
+        {field.drop && (
+          <a href={url} download={review?.file.name} className="secondary">
+            Download prepared file
+          </a>
+        )}
       </p>
     );
   return (
     <div className="upload-sheet">
       <strong>{field.label}</strong>
+      {field.embedded && <p>Embedded form · {field.origin}</p>}
+      {field.drop && (
+        <p>
+          Custom drop area. Check the widget after sending. Some sites only
+          accept a manual drop.
+        </p>
+      )}
       <p>
         {[field.accept, field.hint].filter(Boolean).join(" · ") ||
           "No extra instructions found. Check the form before continuing."}
@@ -270,8 +344,7 @@ function Editor({ field, tab }: { field: Field; tab: Tab }) {
               </a>
               <p>
                 {field.existing && "Replaces " + field.existing + ". "}Attaching
-                shares this file with{" "}
-                {tab.url ? new URL(tab.url).host : "this site"}. The site may
+                shares this file with {new URL(field.origin).host}. The site may
                 upload it immediately.
               </p>
               <button
@@ -280,7 +353,7 @@ function Editor({ field, tab }: { field: Field; tab: Tab }) {
                 onClick={() => perform(attach)}
               >
                 <Paperclip />
-                Attach to {field.label}
+                {field.drop ? "Drop on" : "Attach to"} {field.label}
               </button>
             </div>
           )}
