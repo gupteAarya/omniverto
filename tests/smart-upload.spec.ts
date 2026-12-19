@@ -111,7 +111,9 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
     };
     async function prepare() {
       await panel.locator("input[type=file]").setInputFiles(file);
-      await click("Prepare file");
+      await expect(
+        panel.getByText("Before", { exact: true }).first(),
+      ).toBeVisible();
       await expect(panel.getByAltText("Prepared file")).toBeVisible();
     }
     await prepare();
@@ -119,6 +121,14 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
       await panel.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(340);
     expect(await site.locator("#photo").inputValue()).toBe("");
+    await panel.getByLabel("Width (px)").fill("180");
+    await expect(panel.locator(".file-view").last()).toContainText("180 × 230");
+    await panel.getByLabel("Width (px)").fill("200");
+    await expect(panel.locator(".file-view").last()).toContainText("200 × 230");
+    const split = panel.getByRole("slider", { name: "Reveal original" });
+    await split.press("ArrowRight");
+    await expect(split).toHaveValue("51");
+    await panel.screenshot({ path: info.outputPath("upload.png") });
     await click("Attach to Exam photo");
     await expect(site).toHaveTitle("photo");
     const result = await site.locator("#photo").evaluate(async (el) => {
@@ -148,6 +158,30 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
           (el as HTMLInputElement).files![0].slice(0, 5).text(),
         ),
     ).toBe("%PDF-");
+    await site.goto("http://127.0.0.1:4174/smart-upload-demo.html");
+    const pending = site.waitForEvent("download");
+    await site.getByText("Download sample PNG").click();
+    const example = await (await pending).path();
+    await site.getByText("Add another field").click();
+    await click("Rescan");
+    for (const [label, id] of [
+      ["Application photo", "photo"],
+      ["Supporting document", "proof"],
+      ["Profile picture", "avatar"],
+      ["Signature", "sign"],
+    ]) {
+      await click(label);
+      await panel.locator("input[type=file]").setInputFiles(example);
+      await expect(panel.getByAltText("Prepared file")).toBeVisible();
+      expect(await site.locator("#" + id).inputValue()).toBe("");
+      await click("Attach to " + label);
+      await expect(
+        site
+          .locator("section")
+          .filter({ has: site.locator("#" + id) })
+          .locator("output"),
+      ).toContainText("Pass");
+    }
     await click("Back");
     await click("Verto");
     await expect

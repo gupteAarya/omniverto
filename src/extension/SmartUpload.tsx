@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { Comparison } from "../Comparison";
+import { useEffect, useState, useRef } from "react";
 import { Check, RefreshCw, Paperclip, FileUp } from "lucide-react";
 import { activeTab, inject, type Tab } from "./page";
 import { uploadFields, prepare, requirements, type Field } from "./upload";
@@ -86,21 +87,39 @@ export function SmartUpload() {
 function Editor({ field, tab }: { field: Field; tab: Tab }) {
   const [rules, set] = useState(() => requirements(field));
   const [file, choose] = useState<File>();
-  const [review, show] = useState<{
+  const [result, show] = useState<{
+    source: File;
+    settings: typeof rules;
     file: File;
-    dimensions: string;
-    preview: Blob;
-    pages?: number;
   }>();
+  const review =
+    result?.source === file && result?.settings === rules ? result : undefined;
   const [error, warn] = useState("");
   const [busy, work] = useState(false);
   const [done, finish] = useState(false);
-  const url = objectUrl(review?.file),
-    preview = objectUrl(review?.preview);
-  function reset() {
-    show(undefined);
+  const url = objectUrl(review?.file);
+  const queue = useRef(Promise.resolve());
+  useEffect(() => {
     warn("");
-  }
+    show(undefined);
+    if (!file) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      queue.current = queue.current.then(async () => {
+        if (!live) return;
+        try {
+          const output = await prepare(file, rules, field.accept);
+          if (live) show({ source: file, settings: rules, file: output.file });
+        } catch (e) {
+          if (live) warn(errorText(e));
+        }
+      });
+    }, 260);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [file, rules, field.accept]);
   async function perform(fn: () => Promise<void>) {
     work(true);
     warn("");
@@ -111,15 +130,6 @@ function Editor({ field, tab }: { field: Field; tab: Tab }) {
     } finally {
       work(false);
     }
-  }
-  async function process() {
-    if (!file) return;
-    const result = await prepare(file, rules, field.accept);
-    const pdf =
-      rules.format === "pdf"
-        ? await (await import("../pdf")).pagePreview(result.file, 1)
-        : null;
-    show({ ...result, preview: pdf?.blob || result.file, pages: pdf?.count });
   }
   async function attach() {
     if (!review) return;
@@ -141,7 +151,11 @@ function Editor({ field, tab }: { field: Field; tab: Tab }) {
       },
     ]);
     if (!result.attached)
-      throw Error("The form has changed. Rescan before attaching.");
+      throw Error(
+        result.dispatched
+          ? "The site cleared or replaced the field. Check the form before trying again."
+          : "The form has changed. Rescan before attaching.",
+      );
     finish(true);
   }
   if (done)
@@ -162,7 +176,7 @@ function Editor({ field, tab }: { field: Field; tab: Tab }) {
         <p>This field doesn’t accept supported images or PDFs.</p>
       ) : (
         <>
-          <fieldset disabled={busy} onChange={reset}>
+          <fieldset disabled={busy}>
             <label className="source">
               <FileUp />
               Choose a file
@@ -176,6 +190,14 @@ function Editor({ field, tab }: { field: Field; tab: Tab }) {
               <p>
                 {file.name} · {(file.size / 1000).toFixed(1)} KB
               </p>
+            )}
+            {file && (
+              <Comparison
+                before={file}
+                after={review?.file}
+                loading={!review && !error}
+                alt="Prepared file"
+              />
             )}
             <h2>Check the requirements</h2>
             <div className="targets">
@@ -238,25 +260,11 @@ function Editor({ field, tab }: { field: Field; tab: Tab }) {
                 and selectable text.
               </p>
             )}
-            {!review && (
-              <button
-                className="primary"
-                disabled={!file}
-                onClick={() => perform(process)}
-              >
-                {busy ? "Preparing…" : "Prepare file"}
-              </button>
-            )}
           </fieldset>
           {review && (
             <div className="review">
               <h2>Review before attaching</h2>
-              <img src={preview} alt="Prepared file" />
               <strong>{review.file.name}</strong>
-              <p>
-                {review.dimensions || "Page 1 of " + review.pages} ·{" "}
-                {review.file.size.toLocaleString()} bytes
-              </p>
               <a href={url} download={review.file.name} className="secondary">
                 Download to inspect
               </a>

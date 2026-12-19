@@ -2,7 +2,7 @@ import { activeTab, crop, fullPage, inject, inspect, pick, png } from "./page";
 import { colour, eye } from "./utilities";
 export type Output = {
   pickId?: string;
-  samples?: string[];
+  fontTab?: import("./page").Tab;
   rows?: string[][];
   text?: string;
   files?: File[];
@@ -71,7 +71,7 @@ export async function pageAction(
     };
   }
   if (result.text && id !== "image")
-    return { text: result.text, samples: result.samples };
+    return { text: result.text, fontTab: id === "font" ? tab : undefined };
   if (id === "image" && !result.image && result.rect) {
     try {
       return { text: result.text, files: [await crop(tab, result.rect)] };

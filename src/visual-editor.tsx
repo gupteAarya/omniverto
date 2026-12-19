@@ -1,7 +1,10 @@
+import { ColourWheel, SampleColour } from "./ColourWheel";
+import { LivePreview, Comparison, previewMode } from "./Comparison";
 import { MediaControls } from "./MediaControls";
 import { Picker, TextInput, Slider } from "./Controls";
 import {
   useEffect,
+  useMemo,
   useLayoutEffect,
   useRef,
   useState,
@@ -234,6 +237,12 @@ function StepFields({
                 />
               )}
             </label>
+            {["colour", "stroke"].includes(k) && (
+              <details>
+                <summary>Colour wheel</summary>
+                <ColourWheel label={label} value={p[k]} change={edit} />
+              </details>
+            )}
             {["colour", "stroke"].includes(k) && (
               <div
                 className="colour-row"
@@ -726,10 +735,12 @@ function Surface({
     place = marks.includes(id) || id === "pdfEdit";
   const [page, setPage] = useState(1),
     [info, setInfo] = useState<PageInfo>(),
-    [output, setOutput] = useState<Blob>(),
+    [output, setOutput] = useState<File>(),
     [error, setError] = useState("");
   const [dims, setDims] = useState([0, 0]);
   const [w, h] = dims;
+  const single = useMemo(() => [file], [file]);
+  const simple = (effects.includes(id) || id === "pdfRotate") && kind !== "gif";
   const [originalWidth, setOriginalWidth] = useState(0);
   useEffect(() => {
     if (id !== "resize") return;
@@ -772,7 +783,8 @@ function Surface({
   } | null>(null);
   const [placing, setPlacing] = useState<{ x: number; y: number } | null>(null);
   const number = p.page ? +p.page : page;
-  const url = useURL(pdf ? info?.blob : (output ?? file));
+  const url = useURL(simple ? undefined : pdf ? info?.blob : (output ?? file));
+  const [compare, setCompare] = useState(false);
   const sample = id === "sample",
     overlay = id === "gText" || id === "vMark";
   const [sampled, setSampled] = useState("");
@@ -815,9 +827,10 @@ function Surface({
     );
   }, [sampleCanvas, p.x, p.y]);
   useEffect(() => {
+    if (simple) return;
     let gone = false;
     async function render() {
-      let out: Blob = file;
+      let out = file;
       if (
         id !== "videoThumb" &&
         !overlay &&
@@ -836,7 +849,10 @@ function Surface({
         const preview = await (
           await import("./pdf")
         ).pagePreview(out as File, number);
-        if (!gone) setInfo(preview);
+        if (!gone) {
+          setInfo(preview);
+          setOutput(out);
+        }
       } else setOutput(out);
       if (!gone) setError("");
     }
@@ -964,9 +980,57 @@ function Surface({
     +p.y >= 0 &&
     +p.width + +p.x <= w &&
     +p.height + +p.y <= h;
+  if (simple)
+    return (
+      <>
+        <LivePreview files={single} s={s} />
+        {id === "resize" && originalWidth > 0 && (
+          <Scale original={originalWidth} s={s} update={update} />
+        )}
+      </>
+    );
+  const comparable =
+    !crop &&
+    !sample &&
+    !overlay &&
+    !video &&
+    !orderedTools.includes(id) &&
+    !["fill", "split", "organise"].includes(id) &&
+    kind !== "gif";
+  const comparing = comparable && (!place || compare);
   return (
     <>
-      <div className="preview-pad">
+      {comparable && place && (
+        <div className="compare-switch">
+          <button
+            type="button"
+            aria-pressed={!compare}
+            onClick={() => setCompare(false)}
+          >
+            Position text
+          </button>
+          <button
+            type="button"
+            aria-pressed={compare}
+            onClick={() => setCompare(true)}
+          >
+            Compare
+          </button>
+        </div>
+      )}
+      {comparing && (
+        <Comparison
+          before={file}
+          initialPage={number}
+          after={error ? undefined : output}
+          loading={!error && !output}
+        />
+      )}
+      <div
+        className="preview-pad"
+        hidden={comparing}
+        style={comparing ? { display: "none" } : undefined}
+      >
         <div
           className="visual-surface"
           data-interactive={crop || place || sample}
@@ -1078,16 +1142,8 @@ function Surface({
           />
         </label>
       )}
-      {id === "resize" && originalWidth > 0 && (
-        <Scale original={originalWidth} s={s} update={update} />
-      )}
       {id === "gResize" && w > 0 && (
         <Scale original={w} s={s} update={update} />
-      )}
-      {effects.includes(id) && w > 0 && !pdf && (
-        <p>
-          Output · {w} × {h} px
-        </p>
       )}
       {crop && w > 0 && (
         <>
@@ -1145,8 +1201,9 @@ function Surface({
           {sampled || "Choose a pixel inside the image"}
         </p>
       )}
-      {place && <p>Click or drag to position the text.</p>}
-      {info && (
+      {sample && sampled && <SampleColour key={sampled} value={sampled} />}
+      {place && !comparing && <p>Click or drag to position the text.</p>}
+      {info && !comparing && (
         <div className="page-controls">
           <button
             aria-label="Previous page"
@@ -1292,6 +1349,13 @@ export function InlineEditor({
   const s = steps[index];
   const prefix = JSON.stringify(steps.slice(0, index));
   const visual = active && hasEditor(s.id);
+  const [approved, approve] = useState<{ files: File[]; prefix: string }>();
+  const wait =
+    index > 0 &&
+    (steps.slice(0, index).some((step) => previewMode(step.id) !== "live") ||
+      files.length > 8 ||
+      files.reduce((sum, f) => sum + f.size, 0) > 12000000) &&
+    (approved?.files !== files || approved.prefix !== prefix);
   const [generated, setGenerated] = useState<{
     files: File[];
     prefix: string;
@@ -1299,7 +1363,7 @@ export function InlineEditor({
     error?: string;
   }>();
   useEffect(() => {
-    if (!visual || !index) return;
+    if (!active || !index || wait) return;
     let stale = false;
     const timer = setTimeout(() => {
       run(files, JSON.parse(prefix), () => {}).then(
@@ -1315,7 +1379,7 @@ export function InlineEditor({
       stale = true;
       clearTimeout(timer);
     };
-  }, [files, prefix, visual, index]);
+  }, [files, prefix, active, index, wait]);
   const result =
     generated?.files === files && generated.prefix === prefix
       ? generated
@@ -1328,7 +1392,17 @@ export function InlineEditor({
   ) {
     return (
       <div className="basic-fields">
-        {visual && files.length > 0 && (
+        {active && !visual && batch && <LivePreview files={batch} s={s} />}
+        {active && wait && (
+          <button
+            className="pill"
+            type="button"
+            onClick={() => approve({ files, prefix })}
+          >
+            Preview previous steps
+          </button>
+        )}
+        {active && !wait && (visual || !batch) && files.length > 0 && (
           <p role="status">
             {index && !result
               ? "Preparing the file from the previous step…"
@@ -1358,6 +1432,10 @@ function EditorBody({ files, s, update }: { files: File[] } & Edit) {
     update({ inputOrder: copy.map((i) => i + 1).join(",") });
   }
   const fileKey = [index, file.name, file.size, file.lastModified].join("-");
+  const combined =
+    ["collage", "compareImages", "sprite", "stitch", "photoSheet"].includes(
+      s.id,
+    ) && files.length >= 2;
   const playing =
     s.id !== "videoThumb" &&
     ["audio", "video"].includes(kind) &&
@@ -1382,6 +1460,7 @@ function EditorBody({ files, s, update }: { files: File[] } & Edit) {
         ) : (
           <strong>{file.name}</strong>
         )}
+
         {s.id === "docDiff" ? (
           <p>
             Compare the first file with the second. Removed text appears in [−
@@ -1391,14 +1470,8 @@ function EditorBody({ files, s, update }: { files: File[] } & Edit) {
           <Corners file={file} s={s} update={update} />
         ) : s.id === "sheetViewer" || s.id === "subEdit" ? (
           <SourceEditor file={file} s={s} update={update} />
-        ) : [
-            "collage",
-            "compareImages",
-            "sprite",
-            "stitch",
-            "photoSheet",
-          ].includes(s.id) && files.length >= 2 ? (
-          <Composite files={files} s={s} />
+        ) : combined ? (
+          <LivePreview files={files} s={s} />
         ) : playing ? (
           <Playback key={fileKey} file={file} s={s} update={update} />
         ) : (
@@ -1410,6 +1483,24 @@ function EditorBody({ files, s, update }: { files: File[] } & Edit) {
             update={update}
           />
         )}
+        {!combined &&
+          (ordered ||
+            playing ||
+            crops.includes(s.id) ||
+            [
+              "split",
+              "organise",
+              "sheetViewer",
+              "sample",
+              "perspective",
+              "fill",
+              "videoThumb",
+              "vMark",
+              "subEdit",
+            ].includes(s.id) ||
+            kind === "gif") && (
+            <LivePreview s={s} files={files} selected={index} onlyAfter />
+          )}
       </div>
       <div>
         {ordered && (
@@ -1462,43 +1553,6 @@ function EditorBody({ files, s, update }: { files: File[] } & Edit) {
   );
 }
 
-function Composite({ files, s }: { files: File[]; s: Step }) {
-  const [blob, set] = useState<File>();
-  const [error, fail] = useState("");
-  const url = useURL(blob);
-  useEffect(() => {
-    let stale = false;
-    const timer = setTimeout(
-      () =>
-        run(files, [s], () => {})
-          .then(([file]) => {
-            if (!stale) {
-              set(file);
-              fail("");
-            }
-          })
-          .catch((e) => {
-            if (!stale) fail(e.message);
-          }),
-      160,
-    );
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  }, [files, s]);
-  return (
-    <div className="preview-pad">
-      {error ? (
-        <p role="status">{error}</p>
-      ) : url ? (
-        <img className="composite-image" src={url} alt="Combined result" />
-      ) : (
-        "Preparing images…"
-      )}
-    </div>
-  );
-}
 function FormEditor({ file, s, update }: { file: File } & Edit) {
   const [fields, set] = useState<
     Awaited<ReturnType<typeof import("./pages").formFields>>

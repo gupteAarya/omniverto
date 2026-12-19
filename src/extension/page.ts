@@ -86,7 +86,6 @@ type Rect = {
   vh: number;
 };
 type Pick = {
-  samples?: string[];
   rect?: Rect;
   text?: string;
   rows?: string[][];
@@ -219,26 +218,7 @@ export function pick(tool: string, src: string): Promise<Pick> {
         vh: innerHeight,
       };
       if (tool === "font") {
-        // Render where the inspected site's web fonts are already available.
-        const name = s.fontFamily.split(",")[0].replace(/["']/g, "");
-        const samples = [
-          ["300", 20],
-          ["400", 26],
-          ["700", 34],
-        ].map(([weight, size]) => {
-          const canvas = document.createElement("canvas");
-          canvas.width = 900;
-          canvas.height = 144;
-          const ctx = canvas.getContext("2d")!;
-          ctx.scale(3, 3);
-          ctx.font = weight + " " + size + "px " + s.fontFamily;
-          ctx.fillStyle = "#181922";
-          ctx.textBaseline = "middle";
-          ctx.fillText(name, 0, 24, 295);
-          return canvas.toDataURL();
-        });
         return finish({
-          samples,
           text: [
             s.fontFamily,
             s.fontSize + " · weight " + s.fontWeight,
@@ -431,4 +411,29 @@ export async function fullPage(tab: Tab, status: (s: string) => void) {
   } finally {
     await move(start.x, start.y).catch(() => {});
   }
+}
+
+// Render in the inspected document where the original web font is available.
+export function specimen(family: string, example: string) {
+  const text = example || family.split(",")[0].replace(/["']/g, "");
+  return [20, 26, 34].map((size, i) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    const ctx = canvas.getContext("2d")!;
+    const font = [300, 400, 700][i] + " " + size + "px " + family;
+    ctx.font = font;
+    const lines = [""];
+    for (const c of text) {
+      if (ctx.measureText(lines[lines.length - 1] + c).width > 290)
+        lines.push("");
+      lines[lines.length - 1] += c;
+    }
+    canvas.height = 144 * lines.length;
+    ctx.scale(3, 3);
+    ctx.font = font;
+    ctx.fillStyle = "#181922";
+    ctx.textBaseline = "middle";
+    lines.forEach((line, n) => ctx.fillText(line, 0, 24 + n * 48));
+    return canvas.toDataURL();
+  });
 }

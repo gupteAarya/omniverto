@@ -85,11 +85,19 @@ export function uploadFields(attachment: Attachment | null) {
       el.files = dt.files;
       el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
-      return { fields, attached: true };
+      return {
+        fields,
+        dispatched: true,
+        attached:
+          el.isConnected &&
+          el.files?.length === 1 &&
+          el.files[0].name === attachment.name &&
+          el.files[0].size === bytes.length,
+      };
     }
     fields.push({ id, label, hint, accept, existing, snapshot });
   }
-  return { fields, attached: false };
+  return { fields, attached: false, dispatched: false };
 }
 const types = {
   jpg: "image/jpeg",

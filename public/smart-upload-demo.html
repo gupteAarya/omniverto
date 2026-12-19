@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; form-action 'none'">
+<title>Smart Upload practice form · Omniverto</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#e8f3ff,#faf9ff 55%,#fff1ef);color:#171822;font:16px/1.55 system-ui;min-height:100vh}main{width:min(92%,720px);margin:auto;padding:36px 0}
+b{letter-spacing:-1px;font-size:23px}mark{background:#ffeb55}h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.055em;line-height:1.1;margin:25px 0 10px}p,small{color:#50576b}
+section{padding:22px;background:#ffffffdc;border-radius:22px;box-shadow:0 6px 24px #24385209;margin:14px 0}
+label,small,input,output{display:block}label{font-weight:660}input{margin-top:14px;width:100%}button,input::file-selector-button{background:#ffeb55;border:0;padding:10px 16px;border-radius:24px;font:600 14px system-ui;cursor:pointer}input::file-selector-button{background:#e9eff9;margin-right:10px}
+output{font-size:14px;overflow-wrap:anywhere;margin-top:10px;color:#8b3016}output.ok{color:#08643e}button+button{background:white}
+</style>
+<main>
+<b>omni<mark>verto</mark></b>
+<h1>Try Smart Upload</h1>
+<p>Download the sample PNG. Open Omniverto from the Chrome toolbar, choose Smart Upload, then pick a field and the sample file. Check both previews before attaching. This page checks each file locally and never submits it.</p>
+<button id="sample">Download sample PNG</button>
+<button id="extra">Add another field</button>
+<form>
+<section><label for="photo">Application photo</label><small>JPG · 200 × 230 px · 20–50 KB</small><input type="file" id="photo" accept=".jpg"></section>
+<section><label id="proof-label">Supporting document</label><small id="limit">PDF · Maximum 1 MB</small><input type="file" aria-labelledby="proof-label" aria-describedby="limit" id="proof" accept="application/pdf"></section>
+<section><label>Profile picture <input type="file" id="avatar" accept="image/png"></label><small>PNG · 160 × 160 px · Max 200 KB</small></section>
+</form>
+<p>Use <strong>Rescan</strong> after adding a field. You can repeat each test or reload to clear the form. KB and MB use decimal units.</p>
+</main>
+<script>
+const form=document.querySelector('form');
+document.querySelector('#extra').onclick=event=>{
+ const box=document.createElement("section");
+ box.innerHTML='<label for="sign">Signature</label><small>JPEG · 140 × 60 px · Max 20 KB</small><input id="sign" type="file" accept=".jpeg">';
+ form.append(box);event.target.disabled=true;
+};
+document.querySelector('#sample').onclick=()=>{
+ const c=document.createElement('canvas');c.width=600;c.height=690;
+ const ctx=c.getContext('2d'),pixels=ctx.createImageData(c.width,c.height);
+ for(let i=0;i<pixels.data.length;i+=4){
+ pixels.data[i]=Math.random()*180;pixels.data[i+1]=100+Math.random()*150;pixels.data[i+2]=120+Math.random()*135;pixels.data[i+3]=255;
+ }
+ ctx.putImageData(pixels,0,0);ctx.fillStyle='#ffeb55';ctx.beginPath();ctx.arc(300,306,155,0,2*Math.PI);ctx.fill();
+ ctx.fillStyle='#10151f';ctx.font='bold 74px system-ui';ctx.textAlign='center';ctx.fillText('Verto',300,332);
+ const link=document.createElement('a');link.download="sample.png";link.href=c.toDataURL();link.click();
+};
+form.onchange=async e=>{
+ const input=e.target,f=input.files[0];
+ const box=input.closest('section');
+ let status=box.querySelector('output');
+ if(!status){status=document.createElement('output');box.append(status)}
+ status.className='';status.textContent='';
+ if(!f)return;
+ const [type,w,h,min,max]={photo:['jpeg',200,230,20000,50000],proof:['pdf',0,0,1,1000000],avatar:['png',160,160,1,200000],sign:['jpeg',140,60,1,20000]}[input.id];
+ try{
+ const bytes=new Uint8Array(await f.slice(0,5).arrayBuffer());
+ const actual=bytes[0]===255&&bytes[1]===216?'jpeg':bytes[0]===137&&bytes[1]===80?'png':String.fromCharCode(...bytes)==='%PDF-'?'pdf':'unknown';
+ let ok=actual===type&&f.size>=min&&f.size<=max,info='';
+ if(w){const image=await createImageBitmap(f);info=image.width+' × '+image.height+' px · ';ok=ok&&image.width===w&&image.height===h;image.close()}
+ if(input.files[0]!==f)return;
+ status.className=ok?'ok':'';
+ status.textContent=(ok?'Pass':'Check file')+' · '+actual.toUpperCase()+' · '+info+f.size.toLocaleString()+' bytes';
+ }catch{status.textContent='Unable to read this image.'}
+};
+</script>
+</html>

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { ColourWheel } from "../ColourWheel";
+import { inject, specimen, type Tab } from "./page";
+import { useState, useEffect } from "react";
 import { Copy, Check, Pipette, Undo2 } from "lucide-react";
 import names from "color-name";
 import { colour } from "./utilities";
@@ -91,6 +93,7 @@ function ColorEditor({ original }: { original: string }) {
         <strong>{name.title}</strong>
         <span>{hex}</span>
       </div>
+      <ColourWheel value={hex} change={update} />
       <div className="tones" aria-label="Shades and tints">
         {[-0.78, -0.54, -0.26, 0, 0.25, 0.55, 0.8].map((n) => {
           const value = hexOf(
@@ -249,22 +252,7 @@ export function ResultPreview({ id, out }: { id: string; out: Output }) {
     if (id === "font")
       return (
         <>
-          <div className="type-specimen">
-            {out.samples?.map((src, i) => (
-              <div key={i}>
-                <small>
-                  {
-                    [
-                      "Light · 300 · 20 px",
-                      "Regular · 400 · 26 px",
-                      "Bold · 700 · 34 px",
-                    ][i]
-                  }
-                </small>
-                <img src={src} alt={lines[0]} />
-              </div>
-            ))}
-          </div>
+          {out.fontTab && <FontSample tab={out.fontTab} family={lines[0]} />}
           <b>{lines[0]}</b>
           <div className="type-tags">
             {lines.slice(1).map((line, i) => (
@@ -370,5 +358,66 @@ export function ResultPreview({ id, out }: { id: string; out: Output }) {
       </div>
       {body()}
     </section>
+  );
+}
+
+function FontSample({ tab, family }: { tab: Tab; family: string }) {
+  const [example, edit] = useState("");
+  const [samples, set] = useState<string[]>([]);
+  const [error, warn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(
+      () =>
+        inject(tab, specimen, [family, example]).then(
+          (v) => {
+            if (live) {
+              set(v);
+              warn(false);
+            }
+          },
+          () => {
+            if (live) {
+              warn(true);
+              set([]);
+            }
+          },
+        ),
+      120,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [example, family, tab]);
+  return (
+    <>
+      <label className="font-example">
+        Example text
+        <input
+          placeholder="Type to try this font"
+          maxLength={120}
+          value={example}
+          onChange={(e) => edit(e.target.value)}
+        />
+      </label>
+      {error && <p>Inspect the font again on the original tab.</p>}
+      <div className="type-specimen">
+        {samples.map((src, i) => (
+          <div key={i}>
+            <small>
+              {
+                [
+                  "Light · 300 · 20 px",
+                  "Regular · 400 · 26 px",
+                  "Bold · 700 · 34 px",
+                ][i]
+              }
+            </small>
+            <img src={src} alt={example || family} />
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

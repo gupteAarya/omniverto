@@ -1,3 +1,4 @@
+import { Comparison, LivePreview } from "./Comparison";
 import { MediaControls } from "./MediaControls";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -79,7 +80,8 @@ import {
   needsReview,
   type Editing,
 } from "./visual-editor";
-import { ToolPicker, TextInput, Toggle } from "./Controls";
+import { generates } from "./suite-catalog";
+import { Picker, ToolPicker, TextInput, Toggle } from "./Controls";
 import "./controls.css";
 import { ToolStudio } from "./ToolStudio";
 import { AgentWorkspace, type RequestOrigin } from "./AgentWorkspace";
@@ -166,6 +168,48 @@ function Result({ f }: { f: File }) {
         {size(f.size)}
       </a>
     </div>
+  );
+}
+function ResultComparison({
+  files,
+  outputs,
+}: {
+  files: File[];
+  outputs: File[];
+}) {
+  const [index, select] = useState(0);
+  const [before, compare] = useState(0);
+  const oneToOne = files.length === outputs.length;
+  const [open, toggle] = useState(false);
+  return (
+    <details
+      className="result-comparison"
+      onToggle={(e) => toggle(e.currentTarget.open)}
+    >
+      <summary>Compare before and after</summary>
+      {outputs.length > 1 && (
+        <Picker
+          label="Result to compare"
+          value={String(index)}
+          onSelect={(v) => select(+v)}
+          options={outputs.map((f, i) => ({ value: String(i), label: f.name }))}
+        />
+      )}
+      {!oneToOne && files.length > 1 && (
+        <Picker
+          label="Original to compare"
+          value={String(before)}
+          onSelect={(v) => compare(+v)}
+          options={files.map((f, i) => ({ value: String(i), label: f.name }))}
+        />
+      )}
+      {open && (
+        <Comparison
+          before={files[oneToOne ? index : before]}
+          after={outputs[index]}
+        />
+      )}
+    </details>
   );
 }
 function StepIcon({ id }: { id: string }) {
@@ -1157,32 +1201,37 @@ function App() {
             <X size={19} />
           </button>
         </div>
-        {fields.length > 0 && !needsSetup && (
-          <section>
-            <strong>
-              {previous ? "Last used settings" : "Default settings"}
-            </strong>
-            <dl>
-              {fields.map(([key, title]) => (
-                <div key={key}>
-                  <dt>{title}</dt>
-                  <dd>
-                    {["width", "height"].includes(key) && item.p[key] === "0"
-                      ? "Auto"
-                      : key === "format"
-                        ? item.p[key].toUpperCase()
-                        : item.p[key]}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-        <p>
-          {needsSetup ? "Open the editor to finish setting up this tool. " : ""}
-          {hint}
-        </p>
-        {message && <p role="alert">{message}</p>}
+        <div className="quick-scroll">
+          {!needsSetup && !busy && <LivePreview files={files} s={item} />}
+          {fields.length > 0 && !needsSetup && (
+            <section>
+              <strong>
+                {previous ? "Last used settings" : "Default settings"}
+              </strong>
+              <dl>
+                {fields.map(([key, title]) => (
+                  <div key={key}>
+                    <dt>{title}</dt>
+                    <dd>
+                      {["width", "height"].includes(key) && item.p[key] === "0"
+                        ? "Auto"
+                        : key === "format"
+                          ? item.p[key].toUpperCase()
+                          : item.p[key]}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+          <p>
+            {needsSetup
+              ? "Open the editor to finish setting up this tool. "
+              : ""}
+            {hint}
+          </p>
+          {message && <p role="alert">{message}</p>}
+        </div>
         {busy ? (
           <p role="status">
             <LoaderCircle className="planning-spinner" size={18} /> {busy}
@@ -1442,6 +1491,9 @@ function App() {
         )}
         {view === "results" && (
           <>
+            {files.length > 0 && !generates(steps[0]?.id) && (
+              <ResultComparison files={files} outputs={results} />
+            )}
             {results.map((f, i) => (
               <Result key={i + f.name} f={f} />
             ))}

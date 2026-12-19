@@ -35,7 +35,7 @@ export async function sheetRows(f: File, number: string) {
   );
 }
 
-async function compareText(f: File) {
+export async function compareText(f: File) {
   if (fileKind(f) === "pdf") return (await extract(f, true)).text();
   if (fileKind(f) === "docx") {
     const part = (await unzip(f)).find((x) => x.name === "document.xml");

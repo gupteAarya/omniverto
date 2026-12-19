@@ -1,0 +1,233 @@
+.comparison,
+.live-proof {
+  min-width: 0;
+  margin-block: 10px;
+  container-type: inline-size;
+}
+.compare-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.file-view {
+  margin: 0;
+  min-width: 0;
+  background: #ffffffde;
+  border: 1px solid #3037501a;
+  border-radius: 16px;
+  padding: 8px;
+  overflow: hidden;
+}
+.file-view figcaption,
+.compare-switch,
+.compare-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.file-view figcaption {
+  justify-content: space-between;
+  padding: 0 3px 6px;
+}
+.file-view figcaption span {
+  color: #555d70;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.file-stage {
+  display: grid;
+  place-items: center;
+  background: #f1f3f9;
+  border-radius: 10px;
+  min-height: 110px;
+  overflow: hidden;
+}
+.file-stage img,
+.file-stage video,
+.file-stage audio {
+  display: block;
+  width: 100%;
+  max-height: clamp(126px, 45cqw, 280px);
+  object-fit: contain;
+  margin: 0;
+  min-width: 0;
+}
+.file-stage pre {
+  max-height: 180px;
+  min-width: 0;
+  width: 100%;
+  white-space: pre-wrap;
+  overflow: auto;
+  font: 12px/1.5 monospace;
+  margin: 0;
+  padding: 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.file-view small,
+.comparison > small,
+.live-proof > small {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: #51596e;
+  line-height: 1.5;
+  margin-top: 5px;
+  text-align: center;
+}
+.compare-switch {
+  background: #edeff6;
+  border-radius: 30px;
+  width: fit-content;
+  margin: 0 auto 9px;
+  padding: 3px;
+}
+.compare-switch button,
+.compare-pages button {
+  font-size: 12px;
+  color: #171921;
+  padding: 6px 11px;
+  border-radius: 20px;
+}
+.compare-switch button[aria-pressed="true"] {
+  background: var(--accent, #ffeb55);
+  font-weight: 650;
+}
+.compare-pages button {
+  font-size: 18px;
+  padding: 0 10px;
+}
+.live-proof > .pill {
+  display: flex;
+  margin: 8px auto;
+}
+@container (max-width:430px) {
+  .compare-grid:has(audio, .file-stage pre) {
+    grid-auto-flow: row;
+  }
+}
+.compare-wipe {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto clamp(190px, 74cqw, 410px) auto auto;
+  padding: 10px;
+  background: #ffffffde;
+  border-radius: 18px;
+  border: 1px solid #3037501a;
+}
+.compare-wipe .file-view {
+  display: contents;
+}
+.compare-wipe figcaption {
+  grid-row: 1;
+  justify-content: flex-start;
+}
+.compare-wipe .file-view:last-of-type figcaption {
+  flex-direction: row-reverse;
+}
+.compare-wipe .file-view > small {
+  grid-row: 4;
+  text-align: left;
+  padding-right: 6px;
+}
+.compare-wipe .file-view:last-of-type > small {
+  grid-column: 2;
+  text-align: right;
+  padding: 0 0 0 6px;
+}
+.compare-wipe .compare-pages {
+  grid-row: 3;
+}
+.compare-wipe .file-view:last-of-type .compare-pages {
+  grid-column: 2;
+}
+.compare-wipe .file-stage,
+.wipe-control {
+  grid-area: 2/1/3/-1;
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.compare-wipe .file-stage {
+  background: repeating-conic-gradient(#e8ebf2 0 25%, #f6f7fa 0 50%) 0/20px 20px;
+}
+.compare-wipe .file-stage video,
+.compare-wipe .file-stage img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+.compare-wipe .file-view:last-of-type .file-stage {
+  clip-path: inset(0 0 0 var(--split));
+}
+.compare-wipe .wipe-control input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  appearance: none;
+}
+.wipe-control input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 40px;
+}
+.wipe-control input::-moz-range-thumb {
+  width: 1px;
+  height: 40px;
+}
+.wipe-control:focus-within {
+  outline: 3px solid #202437;
+  outline-offset: 2px;
+}
+.wipe-control::before,
+.wipe-control span {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  left: var(--split);
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: white;
+  box-shadow:
+    0 1px 6px #10152855,
+    0 0 0 1px #10152822;
+  width: 3px;
+  height: 100%;
+}
+.wipe-control span {
+  left: clamp(18px, var(--split), calc(100% - 18px));
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  color: #151827;
+  background: var(--accent, #ffeb55);
+  border: 2px solid white;
+}
+.comparison .compare-time {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  margin-top: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.compare-time input {
+  min-width: 0;
+  flex: 1;
+  accent-color: var(--accent, #ffeb55);
+}

@@ -112,6 +112,10 @@ test("unpacked extension saves suite shortcuts and transfers a generated file lo
     );
     await button("Pick from screen").click();
     await expect(page.locator(".colour-hero")).toContainText("Royal Blue");
+    await page
+      .getByRole("slider", { name: "Colour wheel" })
+      .press("ArrowRight");
+    await expect(page.getByLabel("HEX colour")).not.toHaveValue("#4169E1");
     await page.getByLabel("HEX colour").fill("#ff0000");
     await expect(page.locator(".colour-hero")).toContainText("Red");
     await page.getByLabel("Blue", { exact: true }).press("End");
@@ -251,6 +255,15 @@ test("built panel inspects only a local fixture and exports a spreadsheet", asyn
     await site.locator("td").first().click();
     await expect(panel.locator(".type-specimen img")).toHaveCount(3);
     await expect(panel.locator(".type-specimen")).toContainText("Bold");
+    const initial = await panel
+      .locator(".type-specimen img")
+      .first()
+      .getAttribute("src");
+    await panel.getByLabel("Example text").fill("Hello Omniverto");
+    await expect(panel.getByAltText("Hello Omniverto")).toHaveCount(3);
+    await expect(
+      panel.locator(".type-specimen img").first(),
+    ).not.toHaveAttribute("src", initial!);
     await panel.setViewportSize({ width: 350, height: 820 });
     await panel.screenshot({ path: info.outputPath("font.png") });
     await site.evaluate(
