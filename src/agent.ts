@@ -1,3 +1,4 @@
+import { requestedStep } from "./step-choices";
 import { extraCommand } from "./extra-commands";
 import { catalog, namedTool, step, videoToGif, type Step } from "./tools";
 import { validatePlan, planningFields, privateField } from "./remote-plan";
@@ -24,6 +25,18 @@ export function parse(
   if (exact && !(exact.id === "gif" && kind === "video")) {
     if (exact.id === "urlCodec" && /^(?:decode url|url decoder)$/.test(task))
       return [step("urlCodec", { mode: "Decode" })];
+    if (["watermark", "pdfMark", "vMark", "gText"].includes(exact.id)) {
+      const target =
+        exact.id === "watermark"
+          ? (
+              { pdf: "pdfMark", video: "vMark", gif: "gText" } as Record<
+                string,
+                string
+              >
+            )[kind]
+          : undefined;
+      return [step(target ?? exact.id, { text: "" })];
+    }
     return [step(exact.id)];
   }
   const clauses = query.split(
@@ -79,19 +92,37 @@ export function parse(
     )
   )
     return [step(variant(q.startsWith("crop") ? "crop" : "trim", kind))];
-  if (
-    /^(?:add )?(?:a )?(?:watermark|stamp)(?: (?:this|image|pdf|photo))?$/.test(
-      q,
-    )
-  )
-    return [step(kind === "pdf" ? "pdfMark" : "watermark")];
-  if (kind === "audio" && /\bvolume\b/.test(q))
-    return [step("aVolume", { volume: q.match(/(\d+)\s*%/)?.[1] ?? "100" })];
   const mark = query.match(
     /(?:watermark|stamp)(?: (?:saying|with|it|text|of))*\s+["“']([^"”']+)["”']/i,
   );
-  if (mark)
-    return [step(kind === "pdf" ? "pdfMark" : "watermark", { text: mark[1] })];
+  if (
+    mark ||
+    /^(?:add )?(?:a )?(?:watermark|stamp)(?: (?:this|image|pdf|photo))?$/.test(
+      q,
+    )
+  ) {
+    const id =
+      kind === "pdf" ? "pdfMark" : kind === "gif" ? "gText" : "watermark";
+    const placement =
+      mark &&
+      query
+        .replace(mark[0], "")
+        .match(
+          /\b(top left|top right|bottom left|bottom right|cent(?:er|re))\b/i,
+        )?.[1];
+    if (mark && placement && id !== "gText") {
+      const position = placement
+        .toLowerCase()
+        .replace("centre", "center")
+        .replace(/^./, (c) => c.toUpperCase());
+      return [requestedStep(id, { text: mark[1], position })];
+    }
+    return [step(id, { text: mark?.[1] ?? "" })];
+  }
+  if (kind === "audio" && /\bvolume\b/.test(q)) {
+    const volume = q.match(/(\d+)\s*%/)?.[1];
+    return [volume ? requestedStep("aVolume", { volume }) : step("aVolume")];
+  }
   if (/\b(?:to|as) (?:images?|pictures?)\b/.test(q) && kind === "pdf")
     return [step("render")];
   if (kind === "pdf" && /\b(?:protect|unlock)\b/.test(q))
@@ -104,7 +135,7 @@ export function parse(
     const rate = q.match(/\b(0\.5|0\.75|1\.25|1\.5|1|2)\s*[x×]?\b/)?.[1];
     if (rate)
       return [
-        step(
+        requestedStep(
           kind === "gif" ? "gSpeed" : kind === "audio" ? "aSpeed" : "vSpeed",
           { rate },
         ),
@@ -126,7 +157,7 @@ export function parse(
     const first = q.match(/first (\d+(?:\.\d+)?)/);
     if (range || first)
       return [
-        step(variant("trim", kind), {
+        requestedStep(variant("trim", kind), {
           start: range?.[1] ?? "0",
           end: range?.[2] ?? first![1],
         }),
@@ -143,7 +174,7 @@ export function parse(
   )
     return [step(variant("merge", kind))];
   if (/\brotate\b/.test(q) && /90|180|270/.test(q) && kind === "video")
-    return [step("vRotate", { degrees: q.match(/90|180|270/)![0] })];
+    return [requestedStep("vRotate", { degrees: q.match(/90|180|270/)![0] })];
   if (/\b(?:video|audio|gif)\b/.test(kind)) {
     const format = q.match(/(?:to|as)\s+(mp3|wav|m4a|webm|mp4)\b/);
     if (format) {
@@ -162,11 +193,21 @@ export function parse(
       ];
     }
     if (widthPx && kind !== "audio" && !/crop/.test(q))
-      plan.push(step(variant("resize", kind), { width: widthPx }));
+      plan.push(requestedStep(variant("resize", kind), { width: widthPx }));
     if (limitKB) plan.push(step(variant("compress", kind), { maxKB: limitKB }));
     else if (/\bcompress\b|make .*smaller/.test(q))
       plan.push(step(variant("compress", kind)));
     if (plan.length) return plan;
+  }
+  if (/\b(?:mirror|flip)\b/.test(q)) {
+    const axis = q.match(/\b(horizontal|vertical)(?:ly)?\b/)?.[1];
+    return [
+      axis
+        ? requestedStep("flip", {
+            axis: axis === "vertical" ? "Vertical" : "Horizontal",
+          })
+        : step("flip"),
+    ];
   }
   for (const [pattern, id] of [
     [/word to pdf/, "wordPDF"],
@@ -176,7 +217,6 @@ export function parse(
     [/pdf to excel/, "pdfExcel"],
     [/scan qr/, "qrRead"],
     [/remove metadata/, "strip"],
-    [/mirror|flip/, "flip"],
   ] as const)
     if (pattern.test(q)) return [step(id)];
   if (
@@ -204,9 +244,11 @@ export function parse(
   if (/\bcrop\b/.test(q) && dim)
     plan.push(step(variant("crop", kind), { width: dim[1], height: dim[2] }));
   if (/rotate/.test(q) && /90|180|270/.test(q))
-    plan.push(step("rotate", { degrees: q.match(/90|180|270/)![0] }));
+    plan.push(requestedStep("rotate", { degrees: q.match(/90|180|270/)![0] }));
   if (width && !q.includes("crop"))
-    plan.push(step("resize", { width, height: dim?.[2] || "0" }));
+    plan.push(
+      requestedStep("resize", dim ? { width, height: dim[2] } : { width }),
+    );
   if (
     /merge|combine/.test(q) &&
     (pdf || (kind === "unknown" && q.includes("pdf")))

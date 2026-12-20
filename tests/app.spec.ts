@@ -236,36 +236,74 @@ test("PDF compression under a byte limit", async ({ page }) => {
   expect(b.length).toBeLessThanOrEqual(200000);
   expect((await PDFDocument.load(b)).getPageCount()).toBe(1);
 });
-test("extension toolbar reads only selected text and opens local app", async ({
+test("toolbar opens the panel and Send selection to Verto passes only the selected text", async ({
   page,
 }) => {
-  const worker = readFileSync("dist/extension.js", "utf8");
-  await page.evaluate(() => {
+  // Exercise the current service worker -> side panel -> app handoff.
+  await page.addInitScript(() => {
     const w = window as any;
-    w.chrome.action = {
-      onClicked: { addListener: (cb: any) => (w.clickAction = cb) },
-    };
-    w.chrome.tabs = { create: (args: any) => (w.newTab = args.url) };
-    w.chrome.runtime = {
-      getURL: (path: string) => location.origin + "/" + path,
-    };
-    w.chrome.scripting = {
-      executeScript: async ({ func }: any) => [{ result: func() }],
-    };
-    const range = document.createRange();
-    range.selectNodeContents(document.querySelector("h1")!);
-    window.getSelection()!.addRange(range);
+    const noop = () => {};
+    const event = { addListener: noop, removeListener: noop };
+    Object.assign(w.chrome, {
+      action: { onClicked: { addListener: (cb: unknown) => (w.toolbar = cb) } },
+      contextMenus: {
+        onClicked: {
+          hasListener: () => false,
+          addListener: (cb: unknown) => (w.menu = cb),
+        },
+      },
+      commands: { onCommand: event },
+      runtime: {
+        onInstalled: event,
+        onMessage: event,
+        getURL: (path: string) => location.origin + "/" + path,
+      },
+      permissions: { onAdded: event, contains: async () => true },
+      sidePanel: {
+        open: ({ windowId }: { windowId: number }) => (w.panel = windowId),
+      },
+      windows: { getCurrent: async () => ({ id: 7 }) },
+      tabs: {
+        query: async () => [{ id: 1 }],
+        create: ({ url }: { url: string }) => (w.newTab = url),
+      },
+      storage: {
+        onChanged: event,
+        local: { set: noop },
+        session: {
+          set: (value: unknown) =>
+            sessionStorage.setItem("requests", JSON.stringify(value)),
+          get: async () =>
+            JSON.parse(sessionStorage.getItem("requests") || "{}"),
+          remove: () => sessionStorage.removeItem("requests"),
+        },
+      },
+    });
   });
-  await page.addScriptTag({ content: worker });
-  const url = await page.evaluate(async () => {
+  await page.reload();
+  await page.addScriptTag({
+    content: readFileSync("dist/extension.js", "utf8"),
+  });
+  const selected = "Resize to 800px, convert to JPG and zip";
+  const state = await page.evaluate((selectionText) => {
     const w = window as any;
-    await w.clickAction({ id: 1 });
-    return w.newTab;
-  });
-  await page.goto(url);
-  await expect(page.getByLabel("File instructions")).toHaveValue(
-    "All your file tools in one place.",
+    const tab = { id: 1, windowId: 7 };
+    w.toolbar(tab);
+    const panel = w.panel,
+      requests = sessionStorage.getItem("requests");
+    w.menu({ menuItemId: "plan", selectionText }, tab);
+    return { panel, requests };
+  }, selected);
+  expect(state).toEqual({ panel: 7, requests: null });
+  await page.goto("/panel.html");
+  const url = await page.waitForFunction(
+    () => (window as any).newTab,
+    {},
+    { timeout: 5000 },
   );
+  await page.goto(await url.jsonValue());
+  await expect(page.getByLabel("File instructions")).toHaveValue(selected);
+  await expect(page).toHaveURL(/index.html$/);
 });
 test("inline workflow and file chips", async ({ page }) => {
   await page
@@ -459,6 +497,9 @@ test("complete directory, clipboard and original preview", async ({ page }) => {
   await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await openDirectory(page);
+  await expect(page.getByText(/\d+ compatible tools/)).toBeVisible();
+  await expect(page.locator("[data-tool=aTrim]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Remove pasted.png" }).click();
   await expect(page.locator(".outlined-category")).toHaveCount(7);
   await page.locator("[data-tool=qrRead]").scrollIntoViewIfNeeded();
   await expect(page.locator("[data-tool=qrRead]")).toBeInViewport();

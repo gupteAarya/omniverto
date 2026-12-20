@@ -245,3 +245,20 @@ test("quick download bundles every batch result and allows cancelling on a phone
   for (const entry of entries)
     expect([...entry.slice(0, 2)]).toEqual([255, 216]);
 });
+
+test("a trim shortcut goes straight to the editor with the selected file", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "clip.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.from("test"),
+  });
+  const trim = group(page).getByRole("button", { name: "Trim video" });
+  await expect(trim).not.toHaveAttribute("aria-haspopup", "dialog");
+  await trim.click();
+  await expect(page.locator(".studio-body")).toContainText("clip.mp4");
+  await expect(page.locator(".quick-choice")).toHaveCount(0);
+});

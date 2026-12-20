@@ -59,6 +59,12 @@ export function quickPreset(
     [
       "sign",
       "redact",
+      "crop",
+      "pdfCrop",
+      "vCrop",
+      "gCrop",
+      "trim",
+      "aTrim",
       "fill",
       "pdfEdit",
       "protect",

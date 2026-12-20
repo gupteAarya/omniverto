@@ -288,3 +288,34 @@ test("playback speed is set on the player without a second form", async ({
   await expect(editor.locator("audio")).toHaveJSProperty("playbackRate", 1.25);
   await page.screenshot({ path: test.info().outputPath("speed.png") });
 });
+
+test("loading a short recording does not confirm a trim or add an undo step", async ({
+  page,
+}) => {
+  test.skip(!process.env.FFMPEG);
+  const path = test.info().outputPath("short.wav");
+  execFileSync(process.env.FFMPEG!, [
+    "-loglevel",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "sine=frequency=440:duration=2",
+    path,
+  ]);
+  await page.locator("input[type=file]").setInputFiles(path);
+  await page.getByLabel("File instructions").fill("trim audio");
+  await page.getByLabel("Plan request").click();
+  const board = page.locator(".flow-board");
+  await expect(board.getByLabel("End (s)", { exact: true })).toHaveValue("2");
+  await expect(board).toContainText("Choose the part to keep.");
+  await expect(page.getByLabel("Undo", { exact: true })).toBeDisabled();
+  await board.getByRole("button", { name: "Run tool" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Choose the part to keep.");
+  await dialog.getByText("Stop", { exact: true }).click();
+  await board.getByLabel("Trim end", { exact: true }).fill("1");
+  await expect(
+    board.getByRole("button", { name: "Run & download" }),
+  ).toBeVisible();
+});

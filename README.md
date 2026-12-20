@@ -29,11 +29,13 @@ For each file type, shortcuts favor tools used most often in successful runs in 
 
 Choose **Download now** to run a suggested tool locally or **Build steps** to edit it and add more tools. The popup shows the last compatible settings from Recents when available, otherwise the defaults. Only supported numeric settings and fixed choices are reused. Tools requiring private details or manual setup open in the editor. Multiple outputs download in one ZIP and remain individually available in Recents.
 
-## Review a workflow
+## Review and run steps
 
 Add files and describe the result. For example, start with **Compress these images under 500 KB each**, then try **Also resize them to 1080px and zip everything**. **Actually make that 200 KB** updates the size target. You can skip compression for files already within range. Those files keep their current format, even if it differs from the selected compression format.
 
 The assistant keeps a conversation for the open workflow. Try **Move step 2 before step 1**, **Remove ZIP**, **Step 2 quality to 75%** or **Start over, convert to WebP**. Undo and redo cover manual and prompted changes. On phones, use **Chat** and **Steps** to switch views. Review the settings before selecting **Run**. Results compare total input and output sizes. Bookmark a workflow to reuse its settings without its files, passwords or PDF form entries.
+
+With files attached, choose **Run & download** on a ready Verto plan to save the result immediately. Multiple outputs download as one ZIP. The individual results stay available in the editor. Choose **Run tool** or **Run all steps** to inspect the results before downloading. If a step needs a file and none is attached, Run opens the file picker. Verto flags PDF compression because it can flatten forms and remove selectable text.
 
 Quick commands work locally without an account. Compatible Chrome installations can use the on-device model. The editor checks file types and suggests compatible alternatives. File extensions and reported types are hints. Invalid content, codecs and some incompatible settings are detected only during processing.
 
@@ -53,7 +55,7 @@ Pick a tool on Home or All tools. Add files directly in the editor, drop them on
 - Drag the yellow handles over the waveform or video frames, then choose **Play selection** to check the cut. Playback depends on browser codec support and trimming controls require a known duration. Waveforms are available for decodable audio up to 15 MB.
 - Choose **Add step** to combine tools. Use **Your steps** on the right (along the bottom on phones) to select, move or remove a step. Editing a later step processes earlier steps locally. Select **Run all steps** to export.
 
-During an assistant run, untouched visual settings can pause processing for review. Choose **Continue** to accept or **Stop** to return without exporting. A batch shares one set of settings. A saved custom file order requires the same number of inputs.
+Verto flags the first edit that needs input before you run the steps. For example, “Resize to 800px, convert to JPG and zip” runs without a second size prompt, while “Resize to 800px then crop” pauses on the resized image so you can choose the crop. Choose **Continue** to accept or **Stop** to return without exporting. A batch shares one set of settings. A saved custom file order requires the same number of inputs.
 
 ## Optional cloud planning
 

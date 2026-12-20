@@ -58,7 +58,10 @@ export function AgentWorkspace({
       const box = root.querySelector(".flow-board")!.getBoundingClientRect();
       const rail = root.querySelector(".request-rail")!.getBoundingClientRect();
       const start = origin.rect;
-      const timeline = gsap.timeline({ defaults: { ease: "power3.inOut" } });
+      // Keep the opening gesture brief so the editor is reachable immediately.
+      const timeline = gsap
+        .timeline({ defaults: { ease: "power3.inOut" } })
+        .timeScale(2.6);
       // Start at the actual composer bounds, including any attached files.
       timeline
         .fromTo(
@@ -121,11 +124,10 @@ export function AgentWorkspace({
           { x: box.width - 18, y: box.height - 20, duration: 0.76 },
           0.17,
         )
-        .to(".agent-pointer", { opacity: 0, scale: 0.65, duration: 0.25 }, 0.96)
-        .from(
-          ".flow-board > .workflow",
-          { opacity: 0, y: 9, duration: 0.26, clearProps: "opacity,transform" },
-          0.78,
+        .to(
+          ".agent-pointer",
+          { opacity: 0, scale: 0.65, duration: 0.25 },
+          0.96,
         );
     }, root);
     return () => {

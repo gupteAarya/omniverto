@@ -1,3 +1,4 @@
+import { chosen } from "./step-choices";
 import { ColourWheel, SampleColour } from "./ColourWheel";
 import { LivePreview, Comparison, previewMode } from "./Comparison";
 import { MediaControls } from "./MediaControls";
@@ -104,20 +105,76 @@ const playbackTools = [
 export function hasEditor(id: string) {
   return visualTools.has(id) || playbackTools.includes(id);
 }
-export function needsReview(s: Step) {
-  if (!visualTools.has(s.id)) return false;
-  const defaults = step(s.id).p;
-  if (["vMark", "gText"].includes(s.id))
-    return s.p.leftPct === "50" && s.p.topPct === "80";
-  if (marks.includes(s.id)) return s.p.position === defaults.position;
-  if (s.id === "redact" || s.id === "pdfCrop")
-    return ["x", "y", "width", "height"].every(
-      (key) => s.p[key] === defaults[key],
+// A visual editor is useful for inspecting a result even when there is
+// nothing to decide. Only interrupt execution for unresolved choices.
+const noDecision = new Set([
+  "merge",
+  "aMerge",
+  "vMerge",
+  "pdf",
+  "split",
+  "sheetViewer",
+  "histogram",
+  "invert",
+  "palette",
+  "compareImages",
+  "pdfCompare",
+  "docDiff",
+  "remove",
+  "signClear",
+  "scan",
+]);
+
+export function reviewReason(s: Step): string | undefined {
+  const { id, p } = s;
+  if (!visualTools.has(id) || noDecision.has(id)) return;
+  const defaults = step(id).p;
+  const set = (key: string) => chosen(s, key) || p[key] !== defaults[key];
+  if (marks.includes(id)) {
+    if (!p.text.trim())
+      return id === "sign"
+        ? "Enter your signature and choose where to place it."
+        : "Enter the text and choose where to place it.";
+    if (
+      id === "sign" &&
+      !chosen(s, "position") &&
+      !chosen(s, "leftPct") &&
+      !chosen(s, "topPct")
+    )
+      return "Check the signature and its position on the page.";
+    if (id === "vMark" || id === "gText") {
+      if (!set("leftPct") && !set("topPct"))
+        return "Choose where to place the text.";
+    } else if (!set("position")) return "Choose where to place the text.";
+    return;
+  }
+  if (crops.includes(id)) {
+    const areaEdited = ["x", "y", "width", "height"].some((key) =>
+      chosen(s, key),
     );
-  if (crops.includes(s.id)) return s.p.x === "0" && s.p.y === "0";
-  return Object.keys(defaults).every((k) => s.p[k] === defaults[k]);
+    if (id === "redact" && !areaEdited)
+      return "Check which area to redact before continuing.";
+    if (!areaEdited && !set("x") && !set("y"))
+      return "Choose the area to keep.";
+    return;
+  }
+  if (["resize", "gResize", "vResize"].includes(id)) {
+    if (!set("width") && !set("height")) return "Choose the output size.";
+    return;
+  }
+  if (trims.includes(id)) {
+    // Loading a short clip can lower the suggested end time automatically.
+    // Only fall back to comparing values for plans without tracked choices.
+    if (
+      !["start", "end"].some((key) => chosen(s, key, p[key] !== defaults[key]))
+    )
+      return "Choose the part to keep.";
+    return;
+  }
+  if (!Object.keys(defaults).some(set))
+    return "Check the settings for this step.";
 }
-type Edit = { s: Step; update: (patch: Params) => void };
+type Edit = { s: Step; update: (patch: Params, source?: "metadata") => void };
 const limits: Record<string, [number, number]> = {
   split: [0, 100],
   pitch: [-12, 12],
@@ -493,7 +550,10 @@ function Playback({ file, s, update }: { file: File } & Edit) {
       if (Number.isFinite(el.duration)) {
         setDuration(el.duration);
         if (trim && p.end === step(id).p.end && +p.end > el.duration)
-          update({ end: String(Math.floor(el.duration * 1000) / 1000) });
+          update(
+            { end: String(Math.floor(el.duration * 1000) / 1000) },
+            "metadata",
+          );
       } else if (trim)
         setError(
           "Duration unknown. Enter start and end times below or use a seekable clip.",
@@ -1259,6 +1319,7 @@ export type Editing = {
   files: File[];
   index: number;
   step: Step;
+  reason: string;
   resume: (value: Step | null) => void;
 };
 export function VisualEditor({
@@ -1316,8 +1377,7 @@ export function VisualEditor({
         </button>
       </header>
       <p role="status">
-        Paused before step {editing.index + 1}. Adjust these settings or
-        continue with the current values.
+        Step {editing.index + 1} · {editing.reason}
       </p>
       <EditorBody files={files} s={s} update={update} />
       {warning && <p role="status">{warning}</p>}

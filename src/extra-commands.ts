@@ -114,7 +114,7 @@ export function extraCommand(query: string, kind: string): Step | undefined {
     (kind === "gif" && /\b(?:add text|caption)\b/.test(q))
   ) {
     const text = query.match(/["“](.+?)["”]/)?.[1];
-    return step(kind === "gif" ? "gText" : "vMark", text ? { text } : {});
+    return step(kind === "gif" ? "gText" : "vMark", { text: text ?? "" });
   }
   if (kind === "image" && /\bsplit\b/.test(q)) {
     const grid = q.match(/(\d+)\s*[x×]\s*(\d+)/);

@@ -1,3 +1,4 @@
+import { unzipSync } from "fflate";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import worker from "../worker/index";
@@ -260,4 +261,151 @@ test("changing suites updates compatible next steps without replacing a plan", a
   await expect(steps).toHaveCount(2);
   await expect(steps.first()).toContainText("400");
   await expect(steps.last()).toContainText("Favicon generator");
+});
+
+test("explicit default width runs through JPG and ZIP without a second confirmation", async ({
+  page,
+}) => {
+  await attach(page);
+  await ask(page, "Resize to 800px, convert to JPG and zip");
+  await page.getByRole("button", { name: "Run all steps" }).click();
+  const link = page.locator("a[download]").first();
+  await expect(link).toContainText("Download", { timeout: 5000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await link.click();
+  const items = Object.values(
+    unzipSync(readFileSync(await (await download).path())),
+  );
+  expect(items).toHaveLength(1);
+  expect([...items[0].slice(0, 2)]).toEqual([255, 216]);
+  const dimensions = await page.evaluate(async (data) => {
+    const image = await createImageBitmap(new Blob([new Uint8Array(data)]));
+    return [image.width, image.height];
+  }, Array.from(items[0]));
+  expect(dimensions).toEqual([800, 450]);
+});
+test("unspecified size prompts for a choice and accepts the suggested width", async ({
+  page,
+}) => {
+  await attach(page);
+  await ask(page, "resize image");
+  await expect(page.locator(".flow-board")).toContainText(
+    "Choose the output size.",
+  );
+  await page.getByRole("button", { name: "Run tool" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Choose the output size.");
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(page.locator(".output")).toBeVisible();
+});
+test("running a file step without input opens the picker and keeps the plan", async ({
+  page,
+}) => {
+  await ask(page, "resize to 800px");
+  const picker = page.waitForEvent("filechooser", { timeout: 5000 });
+  await page.getByRole("button", { name: "Run tool" }).click();
+  await (await picker).setFiles([]);
+  await expect(page.locator(".flow-board summary")).toContainText("800");
+});
+test("a specified watermark at the default position runs directly", async ({
+  page,
+}) => {
+  await attach(page);
+  await ask(page, 'watermark "Sample" bottom right');
+  await page.getByRole("button", { name: "Run tool" }).click();
+  await expect(page.locator(".output")).toBeVisible();
+});
+
+test("phone keeps Run visible and can download a finished plan in one click", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  await attach(page);
+  await ask(page, "resize to 800px then rotate 90 degrees");
+  await expect(
+    page.getByRole("button", { name: "Run all steps" }),
+  ).toBeInViewport({ ratio: 1 });
+  const download = page.waitForEvent("download", { timeout: 5000 });
+  await page.getByRole("button", { name: "Run & download" }).click();
+  const file = await download;
+  await expect(page.locator("a[download]")).toHaveAttribute(
+    "download",
+    file.suggestedFilename(),
+  );
+  const dimensions = await page.locator(".output img").evaluate(async (el) => {
+    const image = el as HTMLImageElement;
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  });
+  expect(dimensions).toEqual([450, 800]);
+});
+test("missing watermark text cannot silently become Draft", async ({
+  page,
+}) => {
+  await attach(page);
+  await ask(page, "add watermark");
+  await expect(
+    page.getByRole("button", { name: "Run & download" }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Run tool" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(dialog).toContainText("is required");
+  await dialog.getByLabel("Watermark text").fill("Copy");
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(page.locator(".output")).toBeVisible();
+});
+test("explicit follow-up settings can return to the default without another pause", async ({
+  page,
+}) => {
+  await attach(page);
+  await ask(page, "resize image");
+  await ask(page, "step 1 width to 800");
+  await expect(
+    page.getByRole("button", { name: "Run & download" }),
+  ).toBeVisible();
+});
+
+test("direct download groups a batch while keeping each result available", async ({
+  page,
+}) => {
+  await attach(page);
+  await attach(page);
+  await ask(page, "convert to jpg");
+  const download = page.waitForEvent("download", { timeout: 5000 });
+  await page.getByRole("button", { name: "Run & download" }).click();
+  const archive = await download;
+  expect(archive.suggestedFilename()).toEqual("omniverto.zip");
+  expect(
+    Object.keys(unzipSync(readFileSync(await archive.path()))),
+  ).toHaveLength(2);
+  await expect(page.locator("a[download]")).toHaveCount(2);
+});
+test("PDF compression explains what may be lost before running", async ({
+  page,
+}) => {
+  const { PDFDocument } = await import("pdf-lib");
+  const doc = await PDFDocument.create();
+  doc.addPage().drawText("Searchable");
+  await page.locator("[type=file]").setInputFiles({
+    name: "paper.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await doc.save()),
+  });
+  await ask(page, "compress PDF to 200 KB");
+  await expect(page.locator(".processing-note")).toContainText(
+    "selectable text",
+  );
+  await expect(
+    page.getByRole("button", { name: "Run & download" }),
+  ).toHaveCount(0);
+});
+test("a generator can run without asking for files", async ({ page }) => {
+  await ask(page, "create a QR code for hello");
+  await page.getByRole("button", { name: "Run tool" }).click();
+  await expect(page.locator("a[download]")).toHaveAttribute(
+    "download",
+    "qr.png",
+  );
 });

@@ -537,8 +537,18 @@ main:has(.agent-stage) .home-overlay {
   .flow-board .step[open]:has(.step-tools) summary {
     padding-right: 0;
   }
-  .flow-board .actions {
-    position: static;
+  .flow-board .plan-actions {
+    gap: 6px;
+    padding: 12px 0;
+  }
+  .flow-board .plan-actions button[title] {
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+    width: 44px;
+  }
+  .flow-board .plan-actions .add-next svg:last-child {
+    display: none;
   }
   .flow-board .step summary {
     gap: 4px 8px;
@@ -826,5 +836,43 @@ main:has(.agent-stage) .home-overlay {
     display: inline;
     font-size: 0.78rem;
     font-weight: 600;
+  }
+}
+
+.flow-board .caption {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.flow-board .direct-save {
+  color: var(--control-ink);
+  min-height: 38px;
+  padding: 7px 13px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 30%, white);
+  border-radius: 24px;
+}
+.flow-board .direct-save svg {
+  color: inherit;
+}
+.flow-board .direct-save:hover {
+  background: var(--accent);
+}
+@container (max-width: 285px) {
+  .flow-board .plan-actions .add-next {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .flow-board .plan-actions .add-next span {
+    display: none;
+  }
+  .flow-board .plan-actions .primary {
+    padding-inline: 8px;
+  }
+}
+@media (max-height: 500px) {
+  .flow-board .actions {
+    position: static;
   }
 }

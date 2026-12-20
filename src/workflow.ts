@@ -1,3 +1,4 @@
+import { chosen, withChoices } from "./step-choices";
 import { groups } from "./directory";
 import { spec, step, type Step } from "./tools";
 
@@ -290,7 +291,11 @@ export function directEdit(query: string, current: Step[]): Step[] | undefined {
         throw Error(
           "PNG can’t use a size limit. Remove compression first, or use WebP.",
         );
-      next[at] = step(item.id, { ...item.p, [key]: value });
+      next[at] = withChoices(
+        step(item.id, { ...item.p, [key]: value }),
+        [key],
+        item,
+      );
       return next;
     }
     if (target)
@@ -384,6 +389,7 @@ export function integrate(current: Step[], additions: Step[], query: string) {
           continue;
         if (key === "minKB" && !/\d\s*[-–]/.test(query)) continue;
         if (
+          chosen(item, key) ||
           value !== step(item.id).p[key] ||
           [
             "width",
@@ -398,7 +404,7 @@ export function integrate(current: Step[], additions: Step[], query: string) {
         )
           p[key] = value;
       }
-      next[same] = step(item.id, p);
+      next[same] = withChoices(step(item.id, p), [], previous, item);
       continue;
     }
     const before =

@@ -1,3 +1,4 @@
+import { withChoices } from "./step-choices";
 import { Comparison, LivePreview } from "./Comparison";
 import { MediaControls } from "./MediaControls";
 import { flushSync } from "react-dom";
@@ -5,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import {
+  FileArchive,
   Image as ImageIcon,
   FileText,
   Film,
@@ -77,10 +79,10 @@ import {
   VisualEditor,
   InlineEditor,
   hasEditor,
-  needsReview,
+  reviewReason,
   type Editing,
 } from "./visual-editor";
-import { generates } from "./suite-catalog";
+import { generates, optional } from "./suite-catalog";
 import { Picker, ToolPicker, TextInput, Toggle } from "./Controls";
 import "./controls.css";
 import { ToolStudio } from "./ToolStudio";
@@ -112,6 +114,7 @@ const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 function Result({ f }: { f: File }) {
   const media = useRef<HTMLMediaElement | null>(null);
   const video = f.type.startsWith("video/");
+  const zipped = /\.zip$/i.test(f.name);
   const [url, setUrl] = useState(""),
     [text, setText] = useState("");
   useEffect(() => {
@@ -153,18 +156,24 @@ function Result({ f }: { f: File }) {
         </div>
       )}
       {text && <pre>{text}</pre>}
-      {!/^(image\/(png|jpeg|gif|webp|svg\+xml)|video\/|audio\/|text\/|application\/(pdf|json))/.test(
-        f.type,
-      ) && (
-        <p>
-          File preview · {f.name.split(".").pop()?.toUpperCase()} ·{" "}
-          {size(f.size)}. Download to inspect the contents.
-        </p>
-      )}
+      {!zipped &&
+        !/^(image\/(png|jpeg|gif|webp|svg\+xml)|video\/|audio\/|text\/|application\/(pdf|json))/.test(
+          f.type,
+        ) && (
+          <p>
+            File preview · {f.name.split(".").pop()?.toUpperCase()} ·{" "}
+            {size(f.size)}. Download to inspect the contents.
+          </p>
+        )}
       <a className="line" href={url} download={f.name}>
-        <Download size={18} />
-        <span>{f.name}</span>
-        {size(f.size)}
+        {zipped && <FileArchive size={22} aria-hidden="true" />}
+        <span>
+          {f.name}
+          <small>{size(f.size)}</small>
+        </span>
+        <strong className="save-file">
+          <Download size={17} /> Download
+        </strong>
       </a>
     </div>
   );
@@ -923,7 +932,6 @@ function App() {
       return rewind(request.toLowerCase() === "redo", request);
 
     setProblem(null);
-    const started = performance.now();
     const controller = new AbortController();
     planner.current = controller;
     const { signal } = controller;
@@ -1027,13 +1035,6 @@ function App() {
       const next = edit ?? integrate(base, result.steps, command);
       if (next.length > 12) throw Error("You can add up to 12 steps.");
       if (useModel && status !== "available") void checkModel().then(U);
-      if (!agentOpen && !reduceMotion()) {
-        B(next.map((s) => spec(s.id).label).join(" → "));
-        await new Promise((resolve) =>
-          setTimeout(resolve, Math.max(0, 950 - (performance.now() - started))),
-        );
-      }
-      if (signal.aborted) return;
       if (previous.length) change(next);
       else {
         S(next);
@@ -1064,15 +1065,49 @@ function App() {
   useEffect(() => {
     if (!agentOpen) setOpenStep(null);
   }, [agentOpen]);
-  const reviewed = useRef(new WeakSet<Step>());
+  const reviewed = useRef(new WeakMap<Step, File[]>());
+  const pendingReview = (item: Step) =>
+    reviewed.current.get(item) === files ? undefined : reviewReason(item);
+  const reviewAt =
+    agentOpen && view === "work"
+      ? steps.findIndex((item) => !!pendingReview(item))
+      : -1;
+  const missingFiles =
+    !files.length &&
+    steps.length > 0 &&
+    !generates(steps[0].id) &&
+    !Object.hasOwn(steps[0].p, "data");
+  const flattening = steps.some(
+    (s) =>
+      s.id === "pdfCompress" ||
+      (s.id === "compress" && files.some((f) => fileKind(f) === "pdf")),
+  );
+
+  // Keep a preview-first path for unresolved edits and PDF compression.
+  const canDownloadPlan =
+    agentOpen &&
+    view === "work" &&
+    files.length > 0 &&
+    reviewAt === -1 &&
+    !mismatch &&
+    !flattening &&
+    !problem &&
+    steps.every(({ id, p }) =>
+      spec(id).fields.every(([key]) => optional(id, key) || p[key]?.trim()),
+    );
+
   function finishVisual(value: Step | null) {
     if (!editing) return;
     setEditing(null);
-    if (value) reviewed.current.add(value);
+    if (value) reviewed.current.set(value, files);
     editing.resume(value);
   }
   async function process(zip = false, download = false, quick?: Step) {
     if (busy) return;
+    if (!zip && !quick && missingFiles) {
+      picker.current?.click();
+      return;
+    }
     setProblem(null);
     M("");
     B("Starting…");
@@ -1084,17 +1119,12 @@ function App() {
         operations,
         B,
         async (batch, index, item) => {
-          if (
-            !agentOpen ||
-            zip ||
-            !batch.length ||
-            reviewed.current.has(item) ||
-            !needsReview(item)
-          )
-            return item;
+          if (!agentOpen || zip || !batch.length) return item;
+          const reason = pendingReview(item);
+          if (!reason) return item;
           B("Waiting for your review…");
           const value = await new Promise<Step | null>((resume) =>
-            setEditing({ files: batch, index, step: item, resume }),
+            setEditing({ files: batch, index, step: item, reason, resume }),
           );
           if (!value) throw Error("Stopped. Your settings are still here.");
           const previousSteps = operations.slice();
@@ -1118,7 +1148,8 @@ function App() {
         link.download = product.name;
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-      } else R(out);
+      }
+      if (!quick && !(download && zip)) R(out);
       const recent = recentOutputs(inputs, operations, out);
       H((h) => [...recent, ...h].slice(0, 20));
       if (quick) setModal("");
@@ -1196,7 +1227,7 @@ function App() {
     </button>
   );
   function quickChoice() {
-    const { item, previous, needsSetup } = quickPreset(quickId, files, history);
+    const { item, previous } = quickPreset(quickId, files, history);
     const { label, Icon, fields, hint } = spec(quickId);
     return (
       <article className="quick-choice">
@@ -1215,8 +1246,8 @@ function App() {
           </button>
         </div>
         <div className="quick-scroll">
-          {!needsSetup && !busy && <LivePreview files={files} s={item} />}
-          {fields.length > 0 && !needsSetup && (
+          {!busy && <LivePreview files={files} s={item} />}
+          {fields.length > 0 && (
             <section>
               <strong>
                 {previous ? "Last used settings" : "Default settings"}
@@ -1237,12 +1268,7 @@ function App() {
               </dl>
             </section>
           )}
-          <p>
-            {needsSetup
-              ? "Open the editor to finish setting up this tool. "
-              : ""}
-            {hint}
-          </p>
+          <p>{hint}</p>
           {message && <p role="alert">{message}</p>}
         </div>
         {busy ? (
@@ -1251,25 +1277,20 @@ function App() {
           </p>
         ) : (
           <div className="quick-actions">
-            <button
-              className={needsSetup ? "primary" : "pill"}
-              onClick={() => choose(quickId, [item])}
-            >
+            <button className="pill" onClick={() => choose(quickId, [item])}>
               <Plus size={17} />
               Build steps
             </button>
-            {!needsSetup && (
-              <button
-                className="primary"
-                onClick={() => void process(false, true, item)}
-              >
-                <Download size={17} />
-                Download now
-              </button>
-            )}
+            <button
+              className="primary"
+              onClick={() => void process(false, true, item)}
+            >
+              <Download size={17} />
+              Download now
+            </button>
           </div>
         )}
-        {!needsSetup && (
+        {files.length > 1 && (
           <small>Multiple results download together as a ZIP.</small>
         )}
       </article>
@@ -1354,13 +1375,38 @@ function App() {
         ) : (
           (view === "work" || view === "planning") && (
             <>
-              <div className="caption" role="status">
-                {busy ||
-                  steps.length +
-                    " step" +
-                    (steps.length === 1 ? "" : "s") +
-                    " ready to review"}
+              <div className="caption">
+                <span role="status">
+                  {busy ||
+                    (missingFiles
+                      ? "Add files to run these steps."
+                      : reviewAt >= 0
+                        ? "Step " +
+                          (reviewAt + 1) +
+                          " will pause for input. " +
+                          pendingReview(steps[reviewAt])
+                        : steps.length +
+                          (steps.length === 1
+                            ? " step ready"
+                            : " steps ready"))}
+                </span>
+                {canDownloadPlan && !busy && (
+                  <button
+                    type="button"
+                    className="direct-save"
+                    title="Run these steps and save the result. Multiple files download together as a ZIP."
+                    onClick={() => void process(false, true)}
+                  >
+                    <Download size={16} /> Run &amp; download
+                  </button>
+                )}
               </div>
+              {flattening && !mismatch && view === "work" && (
+                <p className="processing-note">
+                  Compressing a PDF can flatten its pages. Links, forms and
+                  selectable text may be lost.
+                </p>
+              )}
               {mismatch && (
                 <div className="compatibility" role="alert">
                   {mismatch.reason}
@@ -1387,8 +1433,8 @@ function App() {
                     }
                     style={{
                       animationDelay:
-                        agentOpen || source.startsWith("Quick")
-                          ? i * 0.105 + "s"
+                        agentOpen && view === "planning"
+                          ? Math.min(i, 3) * 0.05 + "s"
                           : "0s",
                     }}
                     key={i + id}
@@ -1462,15 +1508,22 @@ function App() {
                         files={files}
                         steps={steps}
                         index={i}
-                        update={(patch) => {
-                          const next = { id, p: { ...p, ...patch } };
+                        update={(patch, source) => {
+                          const next = withChoices(
+                            { id, p: { ...p, ...patch } },
+                            source === "metadata" ? [] : Object.keys(patch),
+                            steps[i],
+                          );
                           if (
-                            !["watermark", "pdfMark", "sign"].includes(id) ||
-                            patch.position ||
-                            reviewed.current.has(steps[i])
+                            reviewed.current.get(steps[i]) === files &&
+                            (!Object.hasOwn(patch, "text") || patch.text.trim())
                           )
-                            reviewed.current.add(next);
-                          change(steps.map((s, j) => (i === j ? next : s)));
+                            reviewed.current.set(next, files);
+                          const updated = steps.map((s, j) =>
+                            i === j ? next : s,
+                          );
+                          if (source === "metadata") S(updated);
+                          else change(updated);
                         }}
                       />
                     )}
@@ -1479,7 +1532,7 @@ function App() {
               </div>
               {view === "work" && (
                 <>
-                  <div className="actions">
+                  <div className="actions plan-actions">
                     {bookmarkButton}
                     <ToolPicker
                       count={steps.length}
@@ -1504,9 +1557,11 @@ function App() {
         )}
         {view === "results" && (
           <>
-            {files.length > 0 && !generates(steps[0]?.id) && (
-              <ResultComparison files={files} outputs={results} />
-            )}
+            {files.length > 0 &&
+              !generates(steps[0]?.id) &&
+              !results.every((f) => /\.zip$/i.test(f.name)) && (
+                <ResultComparison files={files} outputs={results} />
+              )}
             {results.map((f, i) => (
               <Result key={i + f.name} f={f} />
             ))}
@@ -1516,7 +1571,6 @@ function App() {
                 <button onClick={() => process(true)}>Bundle ZIP</button>
               )}
               <button
-                className="primary"
                 onClick={() => {
                   F(results);
                   Q("");
@@ -1748,24 +1802,34 @@ function App() {
                     {(files.length
                       ? quickTools(files, history, suites.priority)
                       : suite.quick.map(spec)
-                    ).map(({ id, label, color, Icon }) => (
-                      <button
-                        type="button"
-                        key={id}
-                        className={"glass browse-tools " + color}
-                        aria-label={files.length ? label : "Open " + label}
-                        aria-haspopup={files.length ? "dialog" : undefined}
-                        onClick={() => {
-                          if (!files.length) return choose(id);
-                          setQuickId(id);
-                          show("quick");
-                        }}
-                        disabled={!!busy}
-                      >
-                        <Icon size={17} aria-hidden="true" />
-                        {label.replace(/ formats$/, "")}
-                      </button>
-                    ))}
+                    ).map(({ id, label, color, Icon }) => {
+                      const preset = files.length
+                        ? quickPreset(id, files, history)
+                        : null;
+                      const showChoice = preset && !preset.needsSetup;
+                      return (
+                        <button
+                          type="button"
+                          key={id}
+                          className={"glass browse-tools " + color}
+                          aria-label={files.length ? label : "Open " + label}
+                          aria-haspopup={showChoice ? "dialog" : undefined}
+                          onClick={() => {
+                            if (!showChoice)
+                              return choose(
+                                id,
+                                preset ? [preset.item] : undefined,
+                              );
+                            setQuickId(id);
+                            show("quick");
+                          }}
+                          disabled={!!busy}
+                        >
+                          <Icon size={17} aria-hidden="true" />
+                          {label.replace(/ formats$/, "")}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
                 <button

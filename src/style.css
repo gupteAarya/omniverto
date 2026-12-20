@@ -2201,3 +2201,35 @@ h1 .highlight::before {
     animation: none;
   }
 }
+
+.output .line {
+  color: var(--control-ink);
+}
+.output .line small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 450;
+  color: #536078;
+}
+.output .save-file {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 10px 14px;
+  background: var(--accent);
+  color: #12141d;
+  font-size: 0.9rem;
+}
+.output a:hover .save-file {
+  box-shadow: 0 3px 10px #1924421c;
+}
+.flow-board .processing-note {
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: #504012;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fff5cf;
+}
