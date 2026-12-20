@@ -1,0 +1,73 @@
+# Omniverto improvement plan
+
+**Status** — Phase 1 is implemented locally. Phases 2–6 are proposals, in order. The earlier label “Phase A” maps to Phase 1 in this plan.
+
+## Two ways to finish a task
+
+| Path | When it fits | Example | What the user controls |
+| --- | --- | --- | --- |
+| Quick | The requested output is clear and the settings are ready. | Resize to 800 px, convert to JPG and zip. | See what will happen, then choose **Run & download** or inspect the steps first. |
+| Guided | The result needs judgment, missing information or a consequential choice. | Crop a portrait, place a signature or compress a PDF that contains forms. | See what needs attention, edit it in context, then continue with the same files and settings. |
+
+The number of steps does not determine the path. A three-step conversion can be quick. A single crop may need guidance. A user can always edit a ready plan. Downloads and form attachments require a deliberate action.
+
+## Phase 1 — Remove repeat confirmations
+
+**Implemented locally.** Verto remembers explicit choices during editing, including choices that match a default. It flags the first unresolved visual edit, offers direct download on eligible plans and warns about PDF compression. Quick tools that require setup go straight to the editor. The opening animation is shorter and the Run action stays accessible on narrow screens.
+
+Keep these cases as regression checks throughout the remaining phases.
+
+- A 320 × 180 PNG resized to 800 px, converted to JPG and zipped yields one 800 × 450 JPEG without another width prompt.
+- Resize followed by an unspecified crop opens the crop editor on the resized image. Stopping preserves the plan.
+- Batch download retains the individual results. A generator can run without an attachment.
+
+## Phase 2 — Make everyday tasks obvious
+
+**Start here.** Home already offers compatible shortcuts. Today a user often has to open a shortcut to learn which settings it will use. Start by making the expected result visible earlier.
+
+1. **2.1 — PNG to JPG on Home.** Show the actual output format on the conversion shortcut. Give the user a clearly labelled download action and a separate way to change the format or add a step. If the requested conversion loses transparency, explain what happens to the background before export. Respect a compatible recent format and show it accurately.
+2. **2.2 — Compression and resizing.** Apply the same pattern to an image size limit and width. Show the target, then verify the actual result. If the target cannot be met, offer a specific adjustment.
+3. **2.3 — Merge and split PDFs.** Show file order or page range before export. Make reordering and page selection easy to reach. Keep originals available for corrections.
+4. **2.4 — First visit and tool discovery.** Test the existing landing-page tool links, suite selection, Home and All tools with fresh and returning profiles. Let first-time visitors start a specific task immediately and choose a suite later. Preserve saved start-page preferences.
+
+**Exit check** — For each ready shortcut, one explicit action after upload starts the advertised download. A tool that needs a choice opens the relevant control in one action. No generic choice dialog comes first. Existing Verto and manual editing remain available.
+
+## Phase 3 — Make results easy to verify and fix
+
+1. Show requested and actual format, dimensions, bytes, duration or page count where relevant. Distinguish estimated previews from final output.
+2. Keep the primary download action within reach. For a batch, make it clear which files succeeded and which need attention.
+3. Preserve the original and settings on failure. Offer a specific next step and retry only failed items where processing is independent. Treat a merge as one combined job.
+
+**Exit check** — A user can verify a size limit, change it and export again without re-uploading. A corrupt image in a batch does not cost the user the successful conversions.
+
+## Phase 4 — Improve Verto’s decisions
+
+1. Build a fixed set of everyday requests covering clear instructions, missing inputs, follow-up corrections and incompatible steps. Include file-first and prompt-first starts.
+2. Compare the expected operations, their order and the resulting files. Route clear supported commands locally. When clarification is necessary, ask about the missing choice and retain earlier edits.
+3. Check the same cases with local AI available and unavailable. Keep private fields out of prompts and saved presets.
+
+**Exit check** — Every baseline request either produces the expected result or asks the expected question. “Actually make that 200 KB” keeps the chosen format, crop and other steps. No unsupported request silently produces a different output.
+
+## Phase 5 — Make repeated work faster
+
+1. Bring compatible bookmarks and recent settings into the flow after upload. Use the active suite to rank suggestions while keeping the full catalogue accessible.
+2. Show exactly which settings will be reused. Ask again for file-specific choices such as a signature, redaction or crop area.
+3. Make a successful sequence easy to save and run on new files. Keep session-only Recents distinct from locally saved bookmarks.
+
+**Exit check** — A saved resize → JPG → ZIP sequence works on a new batch after reload. Incompatible files get a clear explanation. No previous file contents or private fields appear in the new task.
+
+## Phase 6 — Carry the same behavior into Chrome
+
+1. Use the same labels, settings and results in the Verto launcher, extension panel and website.
+2. In Smart Upload, show each detected form requirement beside the prepared result. Let the user correct it and compare before attaching.
+3. Distinguish a verified attachment from an attempt that the site cannot confirm. Keep manual download available. Check standard, custom and embedded widgets without submitting forms.
+
+**Exit check** — The selected field receives the reviewed file once, only after confirmation. Unsupported controls have a usable fallback. The extension website button points to the deployed address before release.
+
+## How to judge each change
+
+Use the same locally generated files before and after. Record the starting screen, actions after upload, repeat questions, time to usable controls, processing time and correctness of the downloaded file. Count taps, clicks and keyboard activations equally. Record required safety decisions separately. Compare timings on the same device with the same inputs.
+
+For every slice, check a laptop, a narrow phone, keyboard navigation and reduced motion. Keep file processing local by default. Preserve the Paper Studio design, suite accents and yellow brand highlight. Add a regression test, run the production build and report remaining limitations. Review one slice at a time before expanding the scope.
+
+**Next decision** — Review 2.1 on three fixtures. Use an opaque PNG, a transparent PNG and a PNG with a recent WebP preference. Compare the actual output with the visible promise before applying the pattern elsewhere.
