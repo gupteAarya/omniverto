@@ -4,20 +4,22 @@ import { unzipSync } from "fflate";
 import { quickTools, quickPreset, recentOutputs } from "../src/quick-tools";
 import { step } from "../src/tools";
 
-async function photo(page: Page) {
-  const png = await page.evaluate(() => {
+async function photo(page: Page, transparent = false) {
+  const png = await page.evaluate((transparent) => {
     const canvas = document.createElement("canvas");
     canvas.width = 80;
     canvas.height = 60;
     const context = canvas.getContext("2d")!;
-    context.fillStyle = "#4e8adf";
-    context.fillRect(0, 0, 80, 60);
+    if (!transparent) {
+      context.fillStyle = "#4e8adf";
+      context.fillRect(0, 0, 80, 60);
+    }
     context.fillStyle = "#ffeb55";
     context.beginPath();
     context.arc(40, 30, 20, 0, Math.PI * 2);
     context.fill();
     return canvas.toDataURL().split(",")[1];
-  });
+  }, transparent);
   return {
     name: "Garden.PNG",
     mimeType: "image/png",
@@ -88,7 +90,8 @@ test("uploads update shortcuts and removing the final file restores View all too
   await expect(group(page)).toHaveCount(0);
   await input.setInputFiles(await photo(page));
   await expect(buttons(page)).toHaveText([
-    "Convert image",
+    "Download JPG",
+    "Edit",
     "Compress image",
     "Resize image",
   ]);
@@ -105,7 +108,7 @@ test("uploads update shortcuts and removing the final file restores View all too
     "Inspect",
   ]);
   await page.getByLabel("Remove file", { exact: true }).last().click();
-  await expect(buttons(page).first()).toHaveText("Convert image");
+  await expect(buttons(page).first()).toHaveText("Download JPG");
   await page.getByLabel("Remove file", { exact: true }).click();
   await expect(group(page)).toHaveCount(0);
   await expect(
@@ -124,7 +127,7 @@ test("successful runs personalize home shortcuts and clearing Recents resets the
   await page.getByRole("button", { name: "Build steps" }).click();
   await expect(page.getByLabel("Width (px)")).toBeVisible();
   await close.click();
-  await expect(buttons(page).first()).toHaveText("Convert image");
+  await expect(buttons(page).first()).toHaveText("Download JPG");
   for (const tool of ["Resize image", "Resize image", "Compress image"]) {
     await group(page).getByRole("button", { name: tool }).click();
     await page.getByRole("button", { name: "Build steps" }).click();
@@ -137,7 +140,7 @@ test("successful runs personalize home shortcuts and clearing Recents resets the
   await expect(page.locator(".recent-row")).toHaveCount(3);
   await page.getByRole("button", { name: "Clear list" }).click();
   await page.getByRole("button", { name: "Home", exact: true }).click();
-  await expect(buttons(page).first()).toHaveText("Convert image");
+  await expect(buttons(page).first()).toHaveText("Download JPG");
 });
 for (const [width, height] of [
   [320, 568],
@@ -152,13 +155,16 @@ for (const [width, height] of [
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/");
       await page.locator("input[type=file]").setInputFiles(await photo(page));
-      await expect(buttons(page)).toHaveCount(3);
+      await expect(buttons(page)).toHaveCount(4);
       await page.screenshot({
         path: test.info().outputPath("home-" + width + ".png"),
       });
       const dock = await page.locator(".dock").boundingBox();
       const actions = page.locator(".home-shortcuts button");
-      await expect(actions).toHaveCount(4);
+      await expect(actions).toHaveCount(5);
+      await expect(page.locator("#jpg-background-note")).toBeInViewport({
+        ratio: 0.99,
+      });
       for (const action of await actions.all()) {
         const rect = await action.boundingBox();
         expect(rect!.y).toBeGreaterThan(dock!.y + dock!.height - 1);
@@ -228,16 +234,27 @@ test("quick download bundles every batch result and allows cancelling on a phone
     .locator("input[type=file]")
     .setInputFiles([file, { ...file, name: "B.png" }]);
   const convert = group(page).getByRole("button", {
-    name: "Convert image formats",
+    name: "Download JPGs (ZIP)",
   });
-  await convert.click();
+  await expect(convert).toBeInViewport();
+  await group(page)
+    .getByRole("button", { name: "Edit conversion format or add steps" })
+    .click();
   const dialog = page.getByRole("dialog", { name: "Quick tool options" });
-  await expect(dialog.getByText("Download now")).toBeInViewport();
+  await expect(
+    dialog.getByRole("button", { name: "Download JPGs (ZIP)" }),
+  ).toBeInViewport();
+  await expect(dialog.locator("#quick-jpg-background-note")).toBeInViewport({
+    ratio: 0.99,
+  });
+  await page.screenshot({
+    path: test.info().outputPath("conversion-options-mobile.png"),
+    animations: "disabled",
+  });
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await convert.click();
   const pending = page.waitForEvent("download");
-  await dialog.getByText("Download now").click();
+  await convert.click();
   const download = await pending;
   expect(download.suggestedFilename()).toBe("omniverto.zip");
   const entries = Object.values(unzipSync(readFileSync(await download.path())));
@@ -261,4 +278,177 @@ test("a trim shortcut goes straight to the editor with the selected file", async
   await trim.click();
   await expect(page.locator(".studio-body")).toContainText("clip.mp4");
   await expect(page.locator(".quick-choice")).toHaveCount(0);
+});
+
+async function sampleImage(page: Page, bytes: Buffer, type: string) {
+  return page.evaluate(
+    async ({ data, type }) => {
+      const image = await createImageBitmap(
+        new Blob([new Uint8Array(data)], { type }),
+      );
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      image.close();
+      return {
+        width: canvas.width,
+        height: canvas.height,
+        corner: [...context.getImageData(2, 2, 1, 1).data],
+      };
+    },
+    { data: Array.from(bytes), type },
+  );
+}
+
+test("one click converts a transparent PNG to JPG with the advertised white background", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("input[type=file]").setInputFiles(await photo(page, true));
+  const convert = group(page).getByRole("button", {
+    name: "Download JPG",
+    exact: true,
+  });
+  await expect(convert).toHaveAccessibleDescription(
+    "Transparent areas become white in JPG.",
+  );
+  await expect(
+    page.getByText("Transparent areas become white in JPG."),
+  ).toBeVisible();
+  const pending = page.waitForEvent("download");
+  await convert.click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("Garden.jpg");
+  const bytes = readFileSync(await download.path());
+  expect([...bytes.slice(0, 2)]).toEqual([255, 216]);
+  const decoded = await sampleImage(page, bytes, "image/jpeg");
+  expect([decoded.width, decoded.height]).toEqual([80, 60]);
+  expect(decoded.corner.slice(0, 3).every((value) => value >= 250)).toBe(true);
+  expect(decoded.corner[3]).toBe(255);
+  await expect(
+    page.getByRole("dialog", { name: "Quick tool options" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("group", { name: "Selected files" }),
+  ).toContainText("Garden.PNG");
+  await expect(convert).toBeEnabled();
+  await page.getByRole("button", { name: "Recents", exact: true }).click();
+  await expect(page.locator(".recent-row")).toHaveCount(1);
+  await expect(page.locator(".recent-row")).toContainText("Garden.jpg");
+});
+
+test("format options download a WebP and update subsequent shortcuts while keeping transparency", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("input[type=file]").setInputFiles(await photo(page, true));
+  const edit = group(page).getByRole("button", {
+    name: "Edit conversion format or add steps",
+  });
+  await edit.click();
+  const dialog = page.getByRole("dialog", { name: "Quick tool options" });
+  const format = dialog.getByRole("combobox", { name: "Output format" });
+  await expect(format).toHaveText("JPG");
+  await format.click();
+  await page.getByRole("option", { name: "WebP", exact: true }).click();
+  await expect(
+    dialog.getByText("Transparent areas become white in JPG."),
+  ).toHaveCount(0);
+  const pending = page.waitForEvent("download");
+  await dialog
+    .getByRole("button", { name: "Download WebP", exact: true })
+    .click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("Garden.webp");
+  const bytes = readFileSync(await download.path());
+  expect(bytes.toString("ascii", 8, 12)).toBe("WEBP");
+  const decoded = await sampleImage(page, bytes, "image/webp");
+  expect([decoded.width, decoded.height, decoded.corner[3]]).toEqual([
+    80, 60, 0,
+  ]);
+  await expect(dialog).toBeHidden();
+  const direct = group(page).getByRole("button", {
+    name: "Download WebP",
+    exact: true,
+  });
+  await expect(direct).toBeEnabled();
+  await expect(page.locator("#jpg-background-note")).toHaveCount(0);
+  await page.getByLabel("Remove file", { exact: true }).click();
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({ ...(await photo(page, true)), name: "Another.png" });
+  await expect(direct).toBeVisible();
+  const repeated = page.waitForEvent("download");
+  await direct.click();
+  expect((await repeated).suggestedFilename()).toBe("Another.webp");
+  await expect(direct).toBeEnabled();
+  await edit.click();
+  await expect(format).toHaveText("WebP");
+  await format.click();
+  await page.getByRole("option", { name: "PNG", exact: true }).click();
+  const pngPending = page.waitForEvent("download");
+  await dialog
+    .getByRole("button", { name: "Download PNG", exact: true })
+    .click();
+  const png = await pngPending;
+  expect(png.suggestedFilename()).toBe("Another.png");
+  const pngBytes = readFileSync(await png.path());
+  expect(pngBytes.toString("ascii", 1, 4)).toBe("PNG");
+  const pngImage = await sampleImage(page, pngBytes, "image/png");
+  expect([pngImage.width, pngImage.height, pngImage.corner[3]]).toEqual([
+    80, 60, 0,
+  ]);
+  await expect(
+    group(page).getByRole("button", { name: "Download PNG", exact: true }),
+  ).toBeEnabled();
+});
+
+test("conversion options carry the selected format into editable steps", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("input[type=file]").setInputFiles(await photo(page));
+  await group(page)
+    .getByRole("button", { name: "Edit conversion format or add steps" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Quick tool options" });
+  await dialog.getByRole("combobox", { name: "Output format" }).click();
+  await page.getByRole("option", { name: "PNG", exact: true }).click();
+  await dialog.getByRole("button", { name: "Build steps" }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Output format" }),
+  ).toHaveText("png");
+  await expect(page.getByRole("button", { name: "Add step" })).toBeVisible();
+  await expect(page.locator(".source-row")).toContainText("Garden.PNG");
+});
+
+test("a failed direct conversion keeps its original file and can be retried", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "broken.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("invalid"),
+  });
+  const direct = group(page).getByRole("button", {
+    name: "Download JPG",
+    exact: true,
+  });
+  await direct.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Cannot decode broken.png",
+  );
+  await expect(direct).toBeEnabled();
+  await expect(
+    page.getByRole("group", { name: "Selected files" }),
+  ).toContainText("broken.png");
+  await page.getByLabel("Remove file", { exact: true }).click();
+  await page.locator("input[type=file]").setInputFiles(await photo(page));
+  const pending = page.waitForEvent("download");
+  await direct.click();
+  expect((await pending).suggestedFilename()).toBe("Garden.jpg");
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

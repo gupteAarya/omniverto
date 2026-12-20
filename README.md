@@ -33,7 +33,7 @@ After an upload, Home shows three shortcuts beside **View all tools**. They matc
 
 For each file type, shortcuts favor tools used most often in successful runs in **Recents**, with newer runs breaking ties. Compatible tools from the active suite come next, followed by general suggestions. A batch counts once per tool. Clearing Recents or reloading the tab resets the ranking.
 
-Choose **Download now** to run a suggested tool locally or **Build steps** to edit it and add more tools. The popup shows the last compatible settings from Recents when available, otherwise the defaults. Only supported numeric settings and fixed choices are reused. Tools requiring private details or manual setup open in the editor. Multiple outputs download in one ZIP and remain individually available in Recents.
+When image conversion is suggested, **Download JPG**, **Download PNG** or **Download WebP** runs the displayed format immediately. **Edit** opens the format picker and the option to build steps. JPG fills transparent areas with white, and batches are labelled as ZIP downloads. The original files stay attached to Home. For other shortcuts, choose **Download now** to run the suggested tool locally or **Build steps** to edit it and add more tools. The popup shows the last compatible settings from Recents when available, otherwise the defaults. Only supported numeric settings and fixed choices are reused. Tools requiring private details or manual setup open in the editor. Multiple outputs download in one ZIP and remain individually available in Recents.
 
 ## Review and run steps
 

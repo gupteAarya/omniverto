@@ -1,6 +1,6 @@
 # Omniverto improvement plan
 
-**Status** — Phase 1 is implemented locally. Phases 2–6 are proposals, in order. The earlier label “Phase A” maps to Phase 1 in this plan.
+**Status** — Phase 1 is implemented and pushed to GitHub. Phase 2.1 is implemented locally. The remaining items are planned in order. The earlier label “Phase A” maps to Phase 1 in this plan.
 
 ## Two ways to finish a task
 
@@ -13,7 +13,7 @@ The number of steps does not determine the path. A three-step conversion can be 
 
 ## Phase 1 — Remove repeat confirmations
 
-**Implemented locally.** Verto remembers explicit choices during editing, including choices that match a default. It flags the first unresolved visual edit, offers direct download on eligible plans and warns about PDF compression. Quick tools that require setup go straight to the editor. The opening animation is shorter and the Run action stays accessible on narrow screens.
+**Implemented and pushed to GitHub.** Verto remembers explicit choices during editing, including choices that match a default. It flags the first unresolved visual edit, offers direct download on eligible plans and warns about PDF compression. Quick tools that require setup go straight to the editor. The opening animation is shorter and the Run action stays accessible on narrow screens.
 
 Keep these cases as regression checks throughout the remaining phases.
 
@@ -23,9 +23,9 @@ Keep these cases as regression checks throughout the remaining phases.
 
 ## Phase 2 — Make everyday tasks obvious
 
-**Start here.** Home already offers compatible shortcuts. Today a user often has to open a shortcut to learn which settings it will use. Start by making the expected result visible earlier.
+Home offers compatible shortcuts. Phase 2 makes the expected results visible before running each shortcut.
 
-1. **2.1 — PNG to JPG on Home.** Show the actual output format on the conversion shortcut. Give the user a clearly labelled download action and a separate way to change the format or add a step. If the requested conversion loses transparency, explain what happens to the background before export. Respect a compatible recent format and show it accurately.
+1. **2.1 — PNG to JPG on Home. Implemented locally.** The conversion shortcut advertises the output format and starts the download in one click. Edit opens a format picker, a preview and Build steps. JPEG warns that transparency becomes white. Batch downloads are labelled as ZIP, and successful conversions update the shortcut to reuse the latest compatible format.
 2. **2.2 — Compression and resizing.** Apply the same pattern to an image size limit and width. Show the target, then verify the actual result. If the target cannot be met, offer a specific adjustment.
 3. **2.3 — Merge and split PDFs.** Show file order or page range before export. Make reordering and page selection easy to reach. Keep originals available for corrections.
 4. **2.4 — First visit and tool discovery.** Test the existing landing-page tool links, suite selection, Home and All tools with fresh and returning profiles. Let first-time visitors start a specific task immediately and choose a suite later. Preserve saved start-page preferences.

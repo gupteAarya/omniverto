@@ -83,7 +83,16 @@ test("dragging files shows a branded target and dropping attaches the batch", as
   await expect(page.getByText("Drop to add files")).toBeHidden();
   await page.dispatchEvent("main", "dragover", { dataTransfer });
   await page.dispatchEvent("main", "drop", { dataTransfer });
+  // All tools keeps its own file list and filters the directory after drops.
+  const selected = page.getByRole("group", { name: "Selected files" });
+  await expect(
+    selected.getByRole("button", { name: "Remove one.txt" }),
+  ).toBeVisible();
+  await expect(
+    selected.getByRole("button", { name: "Remove two.txt" }),
+  ).toBeVisible();
+  await expect(page.getByText("Drop to add files")).toBeHidden();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.locator(".attachment-chip")).toHaveCount(2);
   await expect(page.locator(".dock")).toHaveCSS("filter", "none");
-  await expect(page.getByText("Drop to add files")).toBeHidden();
 });

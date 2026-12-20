@@ -25,6 +25,7 @@ import {
   Clock3,
   Puzzle,
   Settings,
+  SlidersHorizontal,
   Plus,
   ArrowUp,
   LoaderCircle,
@@ -117,6 +118,12 @@ const categoryIcons: Record<string, typeof ImageIcon> = {
 const size = (b: number) =>
   b >= 1e6 ? (b / 1e6).toFixed(2) + " MB" : (b / 1000).toFixed(1) + " KB";
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const imageFormatLabel = (format: string) =>
+  format === "webp" ? "WebP" : format.toUpperCase();
+const conversionDownloadLabel = (format: string, count: number) =>
+  "Download " + imageFormatLabel(format) + (count > 1 ? "s (ZIP)" : "");
+const jpgBackgroundNote = "Transparent areas become white in JPG.";
+
 function Result({ f }: { f: File }) {
   const media = useRef<HTMLMediaElement | null>(null);
   const video = f.type.startsWith("video/");
@@ -409,6 +416,7 @@ function App() {
     ),
     [modal, setModal] = useState(entry === "extension" ? "extension" : "");
   const [quickId, setQuickId] = useState("");
+  const [quickFormat, setQuickFormat] = useState("jpg");
   const [savedPlan, setSavedPlan] = useState<Step[] | null>(null);
   const [problem, setProblem] = useState<Clarification | null>(null);
   const [chat, setChat] = useState<{ request?: string; reply?: string }[]>([]);
@@ -1228,6 +1236,17 @@ function App() {
   );
   const manual = !agentOpen && view === "work";
   const inStudio = !!workflow && !agentOpen;
+  const homeShortcuts =
+    !panel && !workflow
+      ? files.length
+        ? quickTools(files, history, suites.priority)
+        : suite.quick.map(spec)
+      : [];
+  const homeConversion =
+    files.length && homeShortcuts.some(({ id }) => id === "convert")
+      ? quickPreset("convert", files, history).item
+      : undefined;
+
   useToolNavigation(
     panel,
     inStudio && steps.length === 1 ? steps[0].id : undefined,
@@ -1271,7 +1290,11 @@ function App() {
     </button>
   );
   function quickChoice() {
-    const { item, previous } = quickPreset(quickId, files, history);
+    const preset = quickPreset(quickId, files, history);
+    const converting = quickId === "convert";
+    const item = converting
+      ? step(quickId, { format: quickFormat })
+      : preset.item;
     const { label, Icon, fields, hint } = spec(quickId);
     return (
       <article className="quick-choice">
@@ -1290,31 +1313,55 @@ function App() {
           </button>
         </div>
         <div className="quick-scroll">
-          {!busy && <LivePreview files={files} s={item} />}
-          {fields.length > 0 && (
-            <section>
-              <strong>
-                {previous ? "Last used settings" : "Default settings"}
-              </strong>
-              <dl>
-                {fields.map(([key, title]) => (
-                  <div key={key}>
-                    <dt>{title}</dt>
-                    <dd>
-                      {["width", "height"].includes(key) && item.p[key] === "0"
-                        ? "Auto"
-                        : key === "format"
-                          ? item.p[key].toUpperCase()
-                          : item.p[key]}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+          {!converting && !busy && <LivePreview files={files} s={item} />}
+          {converting ? (
+            <section className="quick-format">
+              <strong>Output format</strong>
+              <Picker
+                label="Output format"
+                options={fields[0][3]!.map((format) => ({
+                  value: format,
+                  label: imageFormatLabel(format),
+                }))}
+                value={item.p.format}
+                onSelect={setQuickFormat}
+                disabled={!!busy}
+              />
             </section>
+          ) : (
+            fields.length > 0 && (
+              <section>
+                <strong>
+                  {preset.previous ? "Last used settings" : "Default settings"}
+                </strong>
+                <dl>
+                  {fields.map(([key, title]) => (
+                    <div key={key}>
+                      <dt>{title}</dt>
+                      <dd>
+                        {["width", "height"].includes(key) &&
+                        item.p[key] === "0"
+                          ? "Auto"
+                          : key === "format"
+                            ? item.p[key].toUpperCase()
+                            : item.p[key]}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )
           )}
-          <p>{hint}</p>
-          {message && <p role="alert">{message}</p>}
+          {converting && !busy && <LivePreview files={files} s={item} />}
+          {!converting && <p>{hint}</p>}
+          {!converting && message && <p role="alert">{message}</p>}
         </div>
+        {converting && item.p.format === "jpg" && (
+          <p id="quick-jpg-background-note" className="conversion-note">
+            {jpgBackgroundNote}
+          </p>
+        )}
+        {converting && message && <p role="alert">{message}</p>}
         {busy ? (
           <p role="status">
             <LoaderCircle className="planning-spinner" size={18} /> {busy}
@@ -1327,14 +1374,21 @@ function App() {
             </button>
             <button
               className="primary"
+              aria-describedby={
+                converting && item.p.format === "jpg"
+                  ? "quick-jpg-background-note"
+                  : undefined
+              }
               onClick={() => void process(false, true, item)}
             >
               <Download size={17} />
-              Download now
+              {converting
+                ? conversionDownloadLabel(item.p.format, files.length)
+                : "Download now"}
             </button>
           </div>
         )}
-        {files.length > 1 && (
+        {files.length > 1 && !converting && (
           <small>Multiple results download together as a ZIP.</small>
         )}
       </article>
@@ -1835,7 +1889,7 @@ function App() {
               {promptComposer}
               {message && !workflow && !modal && <p role="alert">{message}</p>}
               <div className="home-shortcuts">
-                {!workflow && (files.length > 0 || suite.quick.length > 0) && (
+                {homeShortcuts.length > 0 && (
                   <div
                     role="group"
                     aria-label={
@@ -1843,10 +1897,71 @@ function App() {
                     }
                     className="quick-tools"
                   >
-                    {(files.length
-                      ? quickTools(files, history, suites.priority)
-                      : suite.quick.map(spec)
-                    ).map(({ id, label, color, Icon }) => {
+                    {homeShortcuts.map(({ id, label, color, Icon }) => {
+                      if (id === "convert" && homeConversion) {
+                        const format = homeConversion.p.format;
+                        return (
+                          <div className="quick-convert" key={id}>
+                            <div className="glass quick-convert-actions">
+                              <button
+                                type="button"
+                                className="primary quick-convert-download"
+                                aria-describedby={
+                                  format === "jpg"
+                                    ? "jpg-background-note"
+                                    : undefined
+                                }
+                                disabled={!!busy}
+                                onClick={() =>
+                                  void process(false, true, homeConversion)
+                                }
+                              >
+                                {busy && !modal ? (
+                                  <LoaderCircle
+                                    size={17}
+                                    className="planning-spinner"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Download size={17} aria-hidden="true" />
+                                )}
+                                {busy && !modal
+                                  ? "Converting…"
+                                  : conversionDownloadLabel(
+                                      format,
+                                      files.length,
+                                    )}
+                              </button>
+                              <button
+                                type="button"
+                                className="quick-convert-edit"
+                                aria-label="Edit conversion format or add steps"
+                                aria-haspopup="dialog"
+                                disabled={!!busy}
+                                onClick={() => {
+                                  setQuickId(id);
+                                  setQuickFormat(format);
+                                  show("quick");
+                                }}
+                              >
+                                <SlidersHorizontal
+                                  size={17}
+                                  aria-hidden="true"
+                                />
+                                Edit
+                              </button>
+                            </div>
+                            {format === "jpg" && (
+                              <p
+                                id="jpg-background-note"
+                                className="quick-convert-note"
+                              >
+                                {jpgBackgroundNote}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      }
                       const preset = files.length
                         ? quickPreset(id, files, history)
                         : null;

@@ -1149,13 +1149,14 @@ body {
   font-size: clamp(0.875rem, 1.1vw, 1rem);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .quick-tools button {
+  .quick-tools > button,
+  .quick-tools > .quick-convert {
     animation: quick-arrive 0.38s cubic-bezier(0.18, 0.8, 0.28, 1) backwards;
   }
-  .quick-tools button:nth-child(2) {
+  .quick-tools > :nth-child(2) {
     animation-delay: 0.045s;
   }
-  .quick-tools button:nth-child(3) {
+  .quick-tools > :nth-child(3) {
     animation-delay: 0.09s;
   }
   @keyframes quick-arrive {
@@ -1430,5 +1431,95 @@ body {
   }
   .home-shortcuts .browse-tools:is(:hover, :focus-visible) svg {
     translate: 3px 0;
+  }
+}
+
+/* One conversion action with a separate format and workflow control. */
+.home-shortcuts:has(.quick-convert),
+.quick-tools:has(.quick-convert) {
+  align-items: flex-start;
+}
+.quick-tools:has(.quick-convert)::after {
+  top: 13px;
+}
+.quick-convert {
+  display: grid;
+  justify-items: stretch;
+  gap: 4px;
+  flex: none;
+}
+.quick-convert-actions {
+  display: inline-flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 2px;
+  gap: 2px;
+}
+.quick-convert button {
+  white-space: nowrap;
+  font-weight: 650;
+  border-radius: 99px;
+}
+.quick-convert .primary {
+  flex: 1 1 auto;
+  padding: 7px 15px;
+}
+.quick-tools .quick-convert svg {
+  color: inherit;
+}
+.quick-convert-edit {
+  padding: 7px 12px;
+}
+.quick-convert-note {
+  margin: 0 auto;
+  padding: 3px 8px;
+  text-align: center;
+  font-size: 0.81rem;
+  line-height: 1.25;
+  color: #40485e;
+  background: #f8faffed;
+  border-radius: 8px;
+  max-width: 100%;
+}
+.quick-choice .conversion-note {
+  margin: 0 0 10px;
+  line-height: 1.35;
+  color: #40485e;
+}
+.quick-choice .quick-format {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+@media (max-width: 820px) {
+  .home-shortcuts:has(.quick-convert) {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .home-shortcuts:has(.quick-convert) .quick-tools > button,
+  .home-shortcuts:has(.quick-convert) > button {
+    flex: 1 1 calc((100% - 16px) / 3);
+    width: auto;
+    height: auto;
+    min-width: 0;
+    align-self: stretch;
+    padding-inline: 5px;
+  }
+  .quick-convert {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  .home-shortcuts:has(.quick-convert) .quick-convert button {
+    height: auto;
+  }
+  .home-shortcuts:has(.quick-convert) .quick-convert-download {
+    flex: 1 1 auto;
+    width: auto;
+  }
+  .home-shortcuts:has(.quick-convert) .quick-convert-edit {
+    flex: 0 0 auto;
+    width: auto;
+    padding-inline: 14px;
   }
 }
