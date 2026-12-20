@@ -1,3 +1,4 @@
+import { pageTitle, toolPath } from "./tool-routes";
 import { useState, useLayoutEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { createRoot } from "react-dom/client";
@@ -157,7 +158,7 @@ function Showcase() {
               key={id}
               className="orbit-link"
               data-shortcut={id}
-              href={"?tool=" + id}
+              href={toolPath(id)}
             >
               <span className={color}>
                 <Icon />
@@ -297,7 +298,7 @@ function SuitesPreview() {
             .slice(0, 3)
             .map(spec)
             .map(({ id, Icon, label }) => (
-              <a key={id} href={"?tool=" + id}>
+              <a key={id} href={toolPath(id)}>
                 <Icon size={20} color={suite.focus} />
                 {label}
                 <ArrowUpRight size={17} />
@@ -643,7 +644,7 @@ function Welcome() {
           </label>
           <div className="matches" data-searching={!!search.trim()}>
             {matches.map(({ id, label, Icon, color }) => (
-              <a key={id} href={"?tool=" + id}>
+              <a key={id} href={toolPath(id)}>
                 <Icon className={color} />
                 {label}
                 <ArrowUpRight />
@@ -653,7 +654,7 @@ function Welcome() {
               <p role="status">No matching tools. Try “image” or “PDF”.</p>
             )}
           </div>
-          <a className="more" href="?workspace=tools">
+          <a className="more" href="tools/">
             Browse all {catalog.length} tools <ArrowRight />
           </a>
         </section>
@@ -684,5 +685,5 @@ function Welcome() {
     </>
   );
 }
-document.title = "Omniverto · All your file tools in one place";
+document.title = pageTitle("All your file tools in one place");
 createRoot(document.getElementById("root")!).render(<Welcome />);

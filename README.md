@@ -4,6 +4,12 @@ All the tools you could possibly need, in one place.
 
 A browser-local React and TypeScript file workspace. Choose a tool, drop files, or tell Verto what you want to do. Review each step and press **Run**. Use **Recent** to recover downloads until the tab reloads. Closing the tab discards session history.
 
+## Direct tool links
+
+Open `/tools/` to browse the catalogue or share a tool directly, for example `/tools/resize-image/`. The link opens the existing editor. A click in the grid keeps files and filters in the same tab. Opening a link in a new tab starts with an empty editor. Links contain no files, prompts or settings. Older links such as `?tool=resize` still work.
+
+The production build generates static HTML from the catalogue for every tool. Serve directory indexes from `dist/` before any single-page fallback. Set `VITE_SITE_URL` to the public base URL, including any deployment subdirectory, before running `npm run build`. This adds absolute canonical links and `dist/sitemap.xml`. Local builds use relative links and omit the sitemap. When renaming a tool, keep its published path in `src/tool-routes.ts`.
+
 ## Tool Suites
 
 New visitors see the welcome page. Select **Open Omniverto** to choose a workspace or select **Skip for now** for General. Returning visitors go directly to their preferred start page. Use `?welcome` to revisit the introduction or `?workspace` to open the app. Use the suite selector next to the main menu to switch at any time. Home shows the selected collection. Category filters and **All tools** still reach the complete catalogue.

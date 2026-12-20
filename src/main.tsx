@@ -1,3 +1,9 @@
+import {
+  initialTool,
+  startsInDirectory,
+  useToolNavigation,
+} from "./tool-navigation";
+import { toolPath } from "./tool-routes";
 import { withChoices } from "./step-choices";
 import { Comparison, LivePreview } from "./Comparison";
 import { MediaControls } from "./MediaControls";
@@ -266,20 +272,35 @@ function ToolCard({
   choose: (id: string, preset?: Step[]) => void;
 }) {
   const { id, label, color, description } = tool;
+  const Card =
+    tool.preset || location.protocol === "chrome-extension:" ? "button" : "a";
   return (
-    <button
+    <Card
+      href={Card === "a" ? toolPath(id) : undefined}
       data-tool={id}
       data-grid-motion={id}
       className={"tile " + color}
       aria-label={label}
       aria-describedby={"description-" + id}
-      onClick={() => choose(id, tool.preset?.())}
+      onClick={(event: React.MouseEvent<HTMLElement>) => {
+        if (
+          Card === "a" &&
+          (event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            event.button !== 0)
+        )
+          return;
+        event.preventDefault();
+        choose(id, tool.preset?.());
+      }}
     >
       <PaperArt tool={tool} />
       <ArrowUpRight className="open-arrow" aria-hidden="true" />
       <strong>{label}</strong>
       <small id={"description-" + id}>{description}</small>
-    </button>
+    </Card>
   );
 }
 import { ExtensionGuide } from "./extension/Guide";
@@ -293,11 +314,7 @@ function App() {
     new URLSearchParams(location.search).get("workspace"),
   );
   useEffect(() => {
-    if (location.protocol !== "chrome-extension:") {
-      const tool = new URLSearchParams(location.search).get("tool");
-      if (tool && catalog.some((t) => t.id === tool)) choose(tool);
-      return;
-    }
+    if (location.protocol !== "chrome-extension:") return;
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (icon) {
       icon.type = "image/png";
@@ -371,7 +388,9 @@ function App() {
   }, [bookmarks]);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [files, F] = useState<File[]>([]),
-    [steps, S] = useState<Step[]>([]),
+    [steps, S] = useState<Step[]>(() =>
+      initialTool ? [step(initialTool)] : [],
+    ),
     [results, R] = useState<File[]>([]),
     [history, H] = useState<RecentOutput[]>([]);
   const startPage = useStartPage();
@@ -382,7 +401,8 @@ function App() {
   );
   const [incoming, setIncoming] = useState("");
   const [panel, setPanel] = useState(
-      entry === "tools" ||
+      startsInDirectory ||
+        entry === "tools" ||
         (startPage.startInTools && !location.hash && !vertoId)
         ? "tools"
         : "",
@@ -396,7 +416,7 @@ function App() {
   const [future, setFuture] = useState<Step[][]>([]);
   const [changed, setChanged] = useState<Step[]>([]);
   const [origin, setOrigin] = useState<RequestOrigin | null>(null);
-  const [workflow, setWorkflow] = useState("");
+  const [workflow, setWorkflow] = useState(initialTool ? "work" : "");
   const agentOpen = !!origin && !!workflow;
   const [bookmarkPopup, setBookmarkPopup] = useState(false);
   const [bookmarkVisible, setBookmarkVisible] = useState(false);
@@ -864,6 +884,10 @@ function App() {
   const mismatch =
     agentOpen && view === "work" ? conflict(files, steps) : undefined;
   function closeWorkflow() {
+    if (window.history.state?.fromGrid && !agentOpen && !busy) {
+      window.history.back();
+      return;
+    }
     if (view === "planning") {
       planner.current?.abort();
       B("");
@@ -1204,6 +1228,26 @@ function App() {
   );
   const manual = !agentOpen && view === "work";
   const inStudio = !!workflow && !agentOpen;
+  useToolNavigation(
+    panel,
+    inStudio && steps.length === 1 ? steps[0].id : undefined,
+    (id) => {
+      if (busy) {
+        if (!id && inStudio && steps.length === 1) window.history.forward();
+        else if (id && !inStudio) window.history.back();
+        return;
+      }
+      setEditing(null);
+      setModal("");
+      if (id) choose(id);
+      else {
+        setWorkflow("");
+        setOrigin(null);
+        setProblem(null);
+        M("");
+      }
+    },
+  );
   const bookmarkButton = (
     <button
       title={

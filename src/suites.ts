@@ -1,5 +1,6 @@
 import { flushSync } from "react-dom";
 import { useEffect, useState, useLayoutEffect, useMemo } from "react";
+import { toolRoute } from "./tool-routes";
 import { catalog } from "./tools";
 import { groups } from "./directory";
 import { specialties } from "./suite-catalog";
@@ -148,6 +149,7 @@ export function useSuites() {
   const [state, set] = useState(loadSuites);
   const [show, setShow] = useState(
     !state.active &&
+      !toolRoute(location.pathname) &&
       !new URLSearchParams(location.search).has("tool") &&
       !["extension", "tools", "prompt"].includes(
         new URLSearchParams(location.search).get("workspace") || "",

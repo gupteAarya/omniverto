@@ -1,7 +1,10 @@
 import { loadSuites } from "./suites";
+import { toolRoute } from "./tool-routes";
 
+const route = toolRoute(location.pathname);
 const params = new URLSearchParams(location.search);
 const welcome =
+  !route &&
   location.protocol !== "chrome-extension:" &&
   (params.has("welcome") ||
     (["#tools", "#verto", "#chrome", "#suites", "#smart-upload"].includes(
@@ -13,4 +16,13 @@ const welcome =
       !params.has("tool") &&
       !loadSuites().active));
 if (welcome) void import("./Welcome");
-else void import("./main");
+else {
+  // Keep asset and link resolution fixed when the editor changes the URL.
+  if (location.protocol !== "chrome-extension:") {
+    const base =
+      document.querySelector("base") ?? document.createElement("base");
+    base.href = new URL(route?.root ?? "./", location.href).href;
+    document.head.prepend(base);
+  }
+  void import("./main");
+}

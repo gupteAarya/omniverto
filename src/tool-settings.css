@@ -76,7 +76,9 @@ main[data-studio] > :is(.home-overlay, .app-header) {
 .source-row {
   border-bottom: 1px solid var(--line);
 }
-.studio-top h2 {
+.studio-top h1 {
+  text-align: left;
+  font-weight: 700;
   margin: 0 auto 0 0;
   letter-spacing: -0.034em;
   font-size: 1.55rem;
@@ -427,7 +429,7 @@ main[data-studio] > :is(.home-overlay, .app-header) {
     gap: 0;
     flex: none;
   }
-  .studio-top h2 {
+  .studio-top h1 {
     font-size: 1.14rem;
   }
   .studio-top .bookmark-art {

@@ -124,7 +124,7 @@ test("visitors can explore suites, Chrome tools and the practice form", async ({
     .click();
   await expect(page.locator(".suite-sample a").first()).toHaveAttribute(
     "href",
-    "?tool=examPhoto",
+    "tools/exam-photograph-resizer/",
   );
   await page.getByLabel("Search extension tools").fill("font");
   await expect(page.locator(".browser-list")).toContainText("Font inspector");

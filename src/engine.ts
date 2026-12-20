@@ -118,7 +118,10 @@ export async function extract(
         texts.push(a.words);
         continue;
       }
-      const root = new URL("./ocr/", location.href).href;
+      const root = new URL(
+        "./ocr/",
+        globalThis.document?.baseURI ?? location.href,
+      ).href;
       if (!worker) {
         const { createWorker, PSM } = await import("tesseract.js");
         worker = await createWorker("eng", 1, {

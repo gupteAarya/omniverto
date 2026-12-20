@@ -81,8 +81,10 @@ export async function transcode(
   };
   try {
     await ff.load({
-      coreURL: new URL(coreURL, location.href).href,
-      wasmURL: new URL(wasmURL, location.href).href,
+      coreURL: new URL(coreURL, globalThis.document?.baseURI ?? location.href)
+        .href,
+      wasmURL: new URL(wasmURL, globalThis.document?.baseURI ?? location.href)
+        .href,
     });
     const pair = ["vSub", "vMix", "vReplace"].includes(id);
     if (pair) {

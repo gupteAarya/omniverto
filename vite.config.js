@@ -16,6 +16,7 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { zipSync } from "fflate";
+import { writeToolPages } from "./tool-pages";
 import { build } from "vite";
 mkdirSync("public/ocr", { recursive: true });
 for (const path of [
@@ -30,12 +31,22 @@ const options = {
   rollupOptions: { input: ["index.html", "panel.html"] },
   chunkSizeWarningLimit: 1600,
 };
+let site;
 const archive = "omniverto-chrome.zip";
 export default {
   base: "./",
   optimizeDeps: { exclude: ["@ffmpeg/ffmpeg", "libraw-wasm"] },
   build: options,
   plugins: [
+    {
+      name: "omniverto-tool-pages",
+      configResolved(config) {
+        site = config.env.VITE_SITE_URL;
+      },
+      writeBundle({ dir }) {
+        writeToolPages(dir, site);
+      },
+    },
     {
       name: "omniverto-extension",
       writeBundle({ dir }) {

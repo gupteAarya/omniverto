@@ -14,10 +14,14 @@ for (const [width, height] of [
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/");
       for (const home of [true, false]) {
-        if (!home)
+        if (!home) {
           await page
             .getByRole("button", { name: "All tools", exact: true })
             .click();
+          // The video persists across navigation and filters out image tools.
+          await expect(page.locator("[data-tool=compress]")).toHaveCount(0);
+          await page.getByRole("button", { name: "Remove Garden.mp4" }).click();
+        }
         const id = home ? "trim" : "compress";
         await page.locator('[data-tool="' + id + '"]').click();
         const editor = page.getByRole("region", { name: "File editor" });
@@ -27,12 +31,12 @@ for (const [width, height] of [
         await expect(
           editor.getByRole("button", { name: "Add files" }),
         ).toBeVisible();
-        if (home)
-          await page.locator("input[type=file]").setInputFiles({
-            name: "Garden.mp4",
-            mimeType: "video/mp4",
-            buffer: Buffer.from("clip"),
-          });
+        // Attach after opening the tool to exercise its format warning.
+        await page.locator("input[type=file]").setInputFiles({
+          name: "Garden.mp4",
+          mimeType: "video/mp4",
+          buffer: Buffer.from("clip"),
+        });
         await expect(editor.locator(".fields input").first()).toBeVisible();
         await page.screenshot({
           path: test.info().outputPath(id + width + ".png"),

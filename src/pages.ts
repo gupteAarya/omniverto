@@ -247,7 +247,10 @@ async function rebuild(files: File[], id: string, p: Params) {
     const font =
       id === "searchable" ? await d.embedFont(StandardFonts.Helvetica) : null;
     if (font) {
-      const root = new URL("./ocr/", location.href).href;
+      const root = new URL(
+        "./ocr/",
+        globalThis.document?.baseURI ?? location.href,
+      ).href;
       worker = await (
         await import("tesseract.js")
       ).createWorker("eng", 1, {

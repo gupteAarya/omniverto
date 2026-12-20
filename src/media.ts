@@ -7,8 +7,10 @@ export async function media(files: File[], gif: boolean, p: Params) {
   const ff = new FFmpeg();
   try {
     await ff.load({
-      coreURL: new URL(coreURL, location.href).href,
-      wasmURL: new URL(wasmURL, location.href).href,
+      coreURL: new URL(coreURL, globalThis.document?.baseURI ?? location.href)
+        .href,
+      wasmURL: new URL(wasmURL, globalThis.document?.baseURI ?? location.href)
+        .href,
     });
     let args: string[];
     if (gif) {

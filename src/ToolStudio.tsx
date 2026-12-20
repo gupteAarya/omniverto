@@ -96,9 +96,9 @@ export function ToolStudio({
           <span className="bookmark-art">
             <PaperArt tool={tool} />
           </span>
-          <h2 ref={heading} tabIndex={-1}>
+          <h1 ref={heading} tabIndex={-1}>
             {tool.label}
-          </h2>
+          </h1>
           {multi && bookmark}
           <button onClick={close} className="studio-close" aria-label="Close">
             <X size={19} />
