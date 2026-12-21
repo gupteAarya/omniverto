@@ -25,6 +25,14 @@ const startPreference = "start-in-tools";
 const visitsKey = "omniverto.tools-visits";
 const week = 7 * 24 * 60 * 60 * 1000;
 
+export function hasStartPagePreference() {
+  try {
+    return localStorage.getItem("omniverto." + startPreference) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function useStartPage() {
   const [startInTools, setStartInTools] = usePreference(startPreference, false);
   const [suggest, setSuggest] = useState(false);
@@ -49,7 +57,7 @@ export function useStartPage() {
     counted.current = true;
     try {
       // An explicit preference (including Home) ends the suggestion permanently.
-      if (localStorage.getItem("omniverto." + startPreference) !== null) return;
+      if (hasStartPagePreference()) return;
       const now = Date.now();
       const stored = JSON.parse(localStorage.getItem(visitsKey) ?? "[]");
       if (stored === "asked") return;

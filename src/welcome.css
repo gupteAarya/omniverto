@@ -661,15 +661,111 @@ h2 {
 .lookup:focus-within {
   outline: 3px solid #3b73ce;
 }
+.hero-tool-search {
+  width: min(92%, 510px);
+  margin: 20px auto 0;
+  text-align: left;
+}
+.hero-tool-search .lookup {
+  height: 50px;
+  margin: 0;
+  padding: 0 7px 0 16px;
+  background: #ffffffed;
+  border: 1px solid #dce0eb;
+  gap: 10px;
+}
+.hero-tool-search .lookup > svg {
+  flex: none;
+  color: #525b70;
+}
+.hero-tool-search input {
+  font-size: 15px;
+}
+.hero-tool-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.hero-tool-search .lookup button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffeb39;
+  transition: background 0.18s ease;
+}
+.hero-tool-search .lookup button:hover {
+  background: #ffe31c;
+}
+.hero-tool-search .lookup .clear-tool-search {
+  width: 28px;
+  height: 36px;
+  background: transparent;
+  color: #575d6d;
+}
+.hero-tool-search .lookup .clear-tool-search:hover {
+  background: #ebedf4;
+}
+.tool-search-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.hero-tool-results {
+  margin-top: 8px;
+  padding: 6px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid #dce0eb;
+  max-height: 320px;
+  overflow: auto;
+}
+.hero-tool-results a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 11px;
+}
+.hero-tool-results a:is(:hover, :focus-visible) {
+  background: #f0f1f7;
+}
+.hero-tool-results a svg {
+  flex: none;
+}
+.hero-tool-results a svg:last-child {
+  margin-left: auto;
+  color: #575d6d;
+}
+.hero-tool-results .hero-search-more {
+  justify-content: space-between;
+  color: #35405a;
+}
+.hero-tool-results p {
+  font-size: 14px;
+  margin: 8px 12px;
+  padding: 0;
+  text-wrap: wrap;
+}
+@media (max-width: 480px) {
+  .hero-tool-search {
+    margin-top: 15px;
+  }
+  .hero-tool-search input {
+    font-size: 16px;
+  }
+}
 .matches {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 14px;
   padding: 5px;
-}
-.matches[data-searching="true"] {
-  max-height: 360px;
-  overflow: auto;
 }
 .matches a,
 .examples button {

@@ -22,7 +22,7 @@ test.describe("new visitors", () => {
     await page.goto("/");
     await page.getByLabel("Find a tool").fill("resize image");
     await page
-      .locator("#tools")
+      .locator("#hero-tool-results")
       .getByRole("link", { name: "Resize image" })
       .click();
     await expect(page.getByLabel("Width (px)")).toBeVisible();

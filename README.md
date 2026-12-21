@@ -12,7 +12,7 @@ The production build generates static HTML from the catalogue for every tool. Se
 
 ## Tool Suites
 
-New visitors see the welcome page. Select **Open Omniverto** to choose a workspace or select **Skip for now** for General. Returning visitors go directly to their preferred start page. Use `?welcome` to revisit the introduction or `?workspace` to open the app. Use the suite selector next to the main menu to switch at any time. Home shows the selected collection. Category filters and **All tools** still reach the complete catalogue.
+New visitors see the welcome page. Search for a specific tool at the top, browse the complete catalogue, or select **Open Omniverto** to start in General immediately. Choose a suite whenever you like from the selector next to the main menu or the welcome page's suite section. Opening any direct tool link also establishes General for future visits if no suite was selected. Returning visitors go directly to their preferred start page. Use `?welcome` to revisit the introduction or `?workspace` to open the app. Home shows the selected collection. Category filters and **All tools** still reach the complete catalogue.
 
 Select the sliders beside a suite to customise it. Add a tool, pin favourites, select up to three lightning shortcuts and drag rows or use the arrows to reorder them. **Reset** restores that collection. **Save & use** applies changes. **New suite** starts an empty collection with a name and theme of your choice. Only personal suites can be renamed or deleted. This browser stores each collection and the active choice locally.
 

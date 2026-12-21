@@ -13,7 +13,11 @@ for (const width of [320, 390, 768, 1024, 1440])
       .getByRole("link", { name: "Open Omniverto" })
       .click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("Choose your workspace");
+    await expect(page.getByLabel("File instructions")).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "general");
+    await page.getByRole("button", { name: /Tool Suites/ }).click();
+    await expect(dialog).toContainText("Tool Suites");
     await page.screenshot({ path: test.info().outputPath("first.png") });
     await page.getByRole("button", { name: "Use Developer" }).click();
     await page.reload();
@@ -41,7 +45,6 @@ test("personal tools can be ordered, pinned, removed, renamed and deleted indepe
   await page.goto("/?workspace");
   const click = async (name: string | RegExp) =>
     page.getByRole("button", { name, exact: true }).click();
-  await click("Skip for now");
   await page.reload();
   await click(/Tool Suites/);
   await click("New suite");
@@ -146,6 +149,7 @@ test("dragging a shortcut persists and resetting restores only that suite", asyn
   await page.goto("/?workspace");
   const click = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: true }).click();
+  await click(/Tool Suites/);
   await click("Customise Developer");
   const rows = page.locator(".suite-list>div");
   await rows.nth(1).dragTo(rows.first());
@@ -167,7 +171,6 @@ test("suite changes animate shortcuts and update counts while preserving the bra
   page,
 }) => {
   await page.goto("/?workspace");
-  await page.getByRole("button", { name: "Skip for now" }).click();
   const count = page.locator(".home-description [role=status]");
   await expect(count).toHaveText(
     catalog.length + " tools · " + Object.keys(groups).length + " categories",

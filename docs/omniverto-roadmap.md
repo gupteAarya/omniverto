@@ -1,6 +1,6 @@
 # Omniverto improvement plan
 
-**Status** — Phases 1, 2.1, 2.2 and 2.3 are implemented and pushed to GitHub. The remaining items are planned in order. The earlier label “Phase A” maps to Phase 1 in this plan.
+**Status** — Phases 1, 2.1, 2.2, 2.3 and 2.4 are implemented and pushed to GitHub. The remaining items are planned in order. The earlier label “Phase A” maps to Phase 1 in this plan.
 
 ## Two ways to finish a task
 
@@ -28,7 +28,7 @@ Home offers compatible shortcuts. Phase 2 makes the expected results visible bef
 1. **2.1 — PNG to JPG on Home. Pushed to GitHub.** The conversion shortcut advertises the output format and starts the download in one click. Edit opens a format picker, a preview and Build steps. JPEG warns that transparency becomes white. Batch downloads are labelled as ZIP, and successful conversions update the shortcut to reuse the latest compatible format.
 2. **2.2 — Compression and resizing. Pushed to GitHub.** Shortcuts display a per-image size range or resize dimensions and download in one click. Edit opens the relevant settings and Build steps. Each result is checked against its requested byte or pixel target before download, and Home displays the measured result. If a target fails, the editor offers a revised size limit or a proportional target within the supported dimensions. The same principle applies to single-step image editors and selected generators, where Download becomes the primary action and a full result review is optional.
 3. **2.3 — Merge and split PDFs. Pushed to GitHub.** Home shows the ordered source filenames and PDF page counts before export. Order opens the merge editor, with drag and arrow controls. Pages opens the split editor, with selectable page thumbnails, typed ranges and a larger preview. Exports validate their page counts, retain original page numbers in filenames and download a ZIP for multiple results. Original documents stay available for corrections.
-4. **2.4 — First visit and tool discovery.** Test the existing landing-page tool links, suite selection, Home and All tools with fresh and returning profiles. Let first-time visitors start a specific task immediately and choose a suite later. Preserve saved start-page preferences.
+4. **2.4 — First visit and tool discovery. Pushed to GitHub.** Landing-page search opens individual editors or an existing multi-step preset directly, and carries broader searches to All tools. Every new visitor can begin in General immediately, including visitors who follow a direct tool link. Suite selection is available on demand. Saved Home and All tools preferences are honoured on subsequent visits, and direct visits to the directory contribute to the start-page suggestion. Specific tool links do not count toward that suggestion.
 
 **Exit check** — For each ready shortcut, one explicit action after upload starts the advertised download. A tool that needs a choice opens the relevant control in one action. No generic choice dialog comes first. Existing Verto and manual editing remain available.
 
@@ -70,4 +70,4 @@ Use the same locally generated files before and after. Record the starting scree
 
 For every slice, check a laptop, a narrow phone, keyboard navigation and reduced motion. Keep file processing local by default. Preserve the Paper Studio design, suite accents and yellow brand highlight. Add a regression test, run the production build and report remaining limitations. Review one slice at a time before expanding the scope.
 
-**Next decision** — Review 2.1 on three fixtures. Use an opaque PNG, a transparent PNG and a PNG with a recent WebP preference. Compare the actual output with the visible promise before applying the pattern elsewhere.
+**Next phase** — Extend result verification and targeted recovery across the supported tools in Phase 3.

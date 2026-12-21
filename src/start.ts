@@ -1,5 +1,6 @@
 import { loadSuites } from "./suites";
 import { toolRoute } from "./tool-routes";
+import { hasStartPagePreference } from "./preferences";
 
 const route = toolRoute(location.pathname);
 const params = new URLSearchParams(location.search);
@@ -14,7 +15,8 @@ const welcome =
     (!location.hash &&
       !params.has("workspace") &&
       !params.has("tool") &&
-      !loadSuites().active));
+      !loadSuites().active &&
+      !hasStartPagePreference()));
 if (welcome) void import("./Welcome");
 else {
   // Keep asset and link resolution fixed when the editor changes the URL.

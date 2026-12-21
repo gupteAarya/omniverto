@@ -146,22 +146,38 @@ export function loadSuites(): State {
   }
 }
 export function useSuites() {
-  const [state, set] = useState(loadSuites);
+  const web = location.protocol !== "chrome-extension:";
+  const [state, set] = useState(() => {
+    const stored = loadSuites();
+    return web && !stored.active ? { ...stored, active: "general" } : stored;
+  });
   const [show, setShow] = useState(
-    !state.active &&
-      !toolRoute(location.pathname) &&
-      !new URLSearchParams(location.search).has("tool") &&
-      !["extension", "tools", "prompt"].includes(
-        new URLSearchParams(location.search).get("workspace") || "",
-      ) &&
-      !(
-        location.protocol === "chrome-extension:" &&
-        (location.hash ||
-          new URLSearchParams(location.search).has("verto") ||
-          new URLSearchParams(location.search).has("tool") ||
-          new URLSearchParams(location.search).has("transfer"))
-      ),
+    web
+      ? new URLSearchParams(location.search).get("workspace") === "suites"
+      : !state.active &&
+          !toolRoute(location.pathname) &&
+          !new URLSearchParams(location.search).has("tool") &&
+          !["extension", "tools", "prompt"].includes(
+            new URLSearchParams(location.search).get("workspace") || "",
+          ) &&
+          !(
+            location.protocol === "chrome-extension:" &&
+            (location.hash ||
+              new URLSearchParams(location.search).has("verto") ||
+              new URLSearchParams(location.search).has("tool") ||
+              new URLSearchParams(location.search).has("transfer"))
+          ),
   );
+  // Opening any web workspace establishes General as the default, even when
+  // the visitor enters through a direct tool link. Choosing a suite is optional.
+  useEffect(() => {
+    if (!web || loadSuites().active) return;
+    try {
+      localStorage.setItem(storage, JSON.stringify(state));
+    } catch {
+      // General is still available when storage is restricted.
+    }
+  }, []);
   useEffect(() => {
     function sync(event: StorageEvent) {
       if (event.key === storage) {

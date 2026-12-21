@@ -12,7 +12,6 @@ import {
   Music2,
   Play,
   FileUp,
-  ChevronDown,
   RotateCcw,
   CodeXml,
 } from "lucide-react";
@@ -21,7 +20,7 @@ import {
   tools as browserTools,
   groups as browserGroups,
 } from "./extension/catalog";
-import { catalog, spec } from "./tools";
+import { catalog, searchTools, spec, type DirectoryTool } from "./tools";
 import "@fontsource-variable/inter";
 import "./welcome.css";
 
@@ -250,6 +249,119 @@ function Folder() {
 const popular = "compress merge remove resize trim convert qr zip"
   .split(" ")
   .map(spec);
+const toolIds = catalog.map(({ id }) => id);
+function directorySearchPath(query: string) {
+  const value = query.trim();
+  return value ? "tools/?q=" + encodeURIComponent(value) : "tools/";
+}
+function resultPath(tool: DirectoryTool, query: string) {
+  return tool.preset
+    ? directorySearchPath(query) + "&open=1"
+    : toolPath(tool.id);
+}
+
+function ToolSearch() {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const matches = query.trim() ? searchTools(toolIds, query) : [];
+  const visible = open && !!query.trim();
+  return (
+    <form
+      className="hero-tool-search"
+      role="search"
+      aria-label="Find an Omniverto tool"
+      action="tools/"
+      onFocus={() => setOpen(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && visible) {
+          event.preventDefault();
+          input.current?.focus();
+          setOpen(false);
+        }
+      }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        location.assign(
+          matches.length === 1
+            ? resultPath(matches[0], query)
+            : directorySearchPath(query),
+        );
+      }}
+    >
+      <div className="lookup">
+        <Search size={22} aria-hidden="true" />
+        <input
+          ref={input}
+          type="search"
+          name="q"
+          autoComplete="off"
+          maxLength={200}
+          placeholder="Find a tool"
+          aria-label="Find a tool"
+          aria-controls="hero-tool-results"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setOpen(true);
+          }}
+          onClick={() => setOpen(true)}
+        />
+        {query && (
+          <button
+            type="button"
+            className="clear-tool-search"
+            aria-label="Clear tool search"
+            onClick={() => {
+              setQuery("");
+              input.current?.focus();
+            }}
+          >
+            <X size={17} aria-hidden="true" />
+          </button>
+        )}
+        <button type="submit" aria-label="Search tools">
+          <ArrowRight size={20} />
+        </button>
+      </div>
+      <div
+        id="hero-tool-results"
+        className="hero-tool-results"
+        hidden={!visible}
+      >
+        {matches.length > 0 && (
+          <span className="tool-search-status" role="status">
+            {matches.length} matching {matches.length === 1 ? "tool" : "tools"}
+          </span>
+        )}
+        {matches.slice(0, 5).map((tool) => (
+          <a href={resultPath(tool, query)} key={tool.id}>
+            <tool.Icon className={tool.color} size={20} aria-hidden="true" />
+            <span>{tool.label}</span>
+            <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+        ))}
+        {!matches.length && (
+          <p role="status">No matching tools. Try a file type or action.</p>
+        )}
+        {(matches.length > 5 || !matches.length) && (
+          <a
+            className="hero-search-more"
+            href={matches.length ? directorySearchPath(query) : "tools/"}
+          >
+            {matches.length
+              ? `See all ${matches.length} matching tools`
+              : "Browse all tools"}
+            <ArrowRight size={16} aria-hidden="true" />
+          </a>
+        )}
+      </div>
+    </form>
+  );
+}
 const examples = [
   {
     prompt: "Resize to 800px, convert to JPG and zip",
@@ -317,6 +429,9 @@ function SuitesPreview() {
           Drop in a file to see compatible tools. Quick suggestions learn from
           your recent work, so you can repeat an edit and download in one go.
         </p>
+        <a className="more" href="?workspace=suites">
+          Choose a suite <ArrowRight />
+        </a>
       </div>
     </section>
   );
@@ -465,14 +580,8 @@ function ExtensionPreview() {
 
 function Welcome() {
   const [menu, toggle] = useState(false);
-  const [search, filter] = useState("");
   const [index, pick] = useState(0);
   const example = examples[index];
-  const matches = search.trim()
-    ? catalog.filter((t) =>
-        t.label.toLowerCase().includes(search.trim().toLowerCase()),
-      )
-    : popular;
   return (
     <>
       <header
@@ -543,10 +652,11 @@ function Welcome() {
             <a className="action yellow" href="?workspace">
               Open Omniverto <ArrowRight />
             </a>
-            <a href="#tools">
-              Explore tools <ChevronDown />
+            <a href="tools/">
+              Browse tools <ArrowRight />
             </a>
           </div>
+          <ToolSearch />
           <Showcase />
         </section>
         <section id="verto">
@@ -632,27 +742,14 @@ function Welcome() {
             Drag, paste or select files. Compare before and after, process a
             batch and download individual files or a ZIP.
           </p>
-          <label className="lookup">
-            <Search />
-            <input
-              type="search"
-              placeholder={"Search all " + catalog.length + " tools"}
-              aria-label="Find a tool"
-              value={search}
-              onChange={(e) => filter(e.target.value)}
-            />
-          </label>
-          <div className="matches" data-searching={!!search.trim()}>
-            {matches.map(({ id, label, Icon, color }) => (
+          <div className="matches">
+            {popular.map(({ id, label, Icon, color }) => (
               <a key={id} href={toolPath(id)}>
                 <Icon className={color} />
                 {label}
                 <ArrowUpRight />
               </a>
             ))}
-            {!matches.length && (
-              <p role="status">No matching tools. Try “image” or “PDF”.</p>
-            )}
           </div>
           <a className="more" href="tools/">
             Browse all {catalog.length} tools <ArrowRight />

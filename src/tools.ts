@@ -373,6 +373,12 @@ export function videoToGif() {
 }
 
 const searchAliases: Record<string, string[]> = {
+  convert: ["png to jpg", "png to jpeg"],
+  merge: ["merge pdfs", "combine pdfs", "join pdfs"],
+  split: ["split pdfs"],
+  pdf: ["image to pdf", "jpg to pdf", "jpeg to pdf", "png to pdf"],
+  pdfCompress: ["compress pdfs"],
+  resize: ["resize photo", "resize photos"],
   text: ["extract text from pdf", "pdf to text"],
   tiles: ["sprite sheet splitter", "split sprite sheet"],
   favicon: ["favicon", "make favicon"],

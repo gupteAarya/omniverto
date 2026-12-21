@@ -20,6 +20,7 @@ import {
   type QuickAdjustment,
 } from "./quick-image";
 import {
+  initialPreset,
   initialTool,
   startsInDirectory,
   useToolNavigation,
@@ -419,8 +420,8 @@ function App() {
   }, [bookmarks]);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [files, F] = useState<File[]>([]),
-    [steps, S] = useState<Step[]>(() =>
-      initialTool ? [step(initialTool)] : [],
+    [steps, S] = useState<Step[]>(
+      () => initialPreset ?? (initialTool ? [step(initialTool)] : []),
     ),
     [results, R] = useState<File[]>([]),
     [history, H] = useState<RecentOutput[]>([]);
@@ -434,7 +435,10 @@ function App() {
   const [panel, setPanel] = useState(
       startsInDirectory ||
         entry === "tools" ||
-        (startPage.startInTools && !location.hash && !vertoId)
+        (startPage.startInTools &&
+          entry !== "prompt" &&
+          !location.hash &&
+          !vertoId)
         ? "tools"
         : "",
     ),
@@ -455,7 +459,9 @@ function App() {
   const [future, setFuture] = useState<Step[][]>([]);
   const [changed, setChanged] = useState<Step[]>([]);
   const [origin, setOrigin] = useState<RequestOrigin | null>(null);
-  const [workflow, setWorkflow] = useState(initialTool ? "work" : "");
+  const [workflow, setWorkflow] = useState(
+    initialTool || initialPreset ? "work" : "",
+  );
   const agentOpen = !!origin && !!workflow;
   const [bookmarkPopup, setBookmarkPopup] = useState(false);
   const [bookmarkVisible, setBookmarkVisible] = useState(false);
@@ -547,7 +553,11 @@ function App() {
     hoverOpened.current = false;
     return cancelHover;
   }, [panel, modal, workflow, suites.show]);
-  const [allSearch, setAllSearch] = useState("");
+  const [allSearch, setAllSearch] = useState(() =>
+    startsInDirectory || entry === "tools"
+      ? (new URLSearchParams(location.search).get("q") ?? "").slice(0, 200)
+      : "",
+  );
   const searchInput = useRef<HTMLInputElement>(null);
   function changeSearch(value: string) {
     captureGrid();
@@ -629,6 +639,12 @@ function App() {
   const picker = useRef<HTMLInputElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
+    if (
+      !initialTool &&
+      !initialPreset &&
+      (startsInDirectory || entry === "tools")
+    )
+      startPage.noticeToolsVisit();
     if (location.hash) window.history.replaceState(null, "", location.pathname);
     void checkModel().then(U);
     if (vertoId) {
