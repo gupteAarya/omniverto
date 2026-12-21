@@ -1629,3 +1629,53 @@ body {
     box-shadow: 0 6px 20px #17224236;
   }
 }
+.quick-pdf-order {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-self: center;
+  max-width: min(100%, 1000px);
+  min-width: 0;
+  padding: 4px 10px;
+  background: #f8faffed;
+  border-radius: 10px;
+  color: #40485e;
+  font-size: 0.8rem;
+}
+.quick-pdf-order strong {
+  flex: none;
+}
+.quick-pdf-order ol {
+  display: flex;
+  min-width: 0;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+.quick-pdf-order li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  white-space: nowrap;
+}
+.quick-pdf-order li + li::before {
+  content: "→";
+  color: #737d91;
+  margin-right: 3px;
+}
+.quick-pdf-order li span {
+  font-weight: 650;
+}
+@media (max-width: 520px) {
+  .quick-pdf-order {
+    gap: 5px;
+    font-size: 0.75rem;
+    padding: 3px 7px;
+    width: 100%;
+  }
+}

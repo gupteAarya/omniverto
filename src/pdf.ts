@@ -1,3 +1,4 @@
+import { parsePdfPages } from "./pdf-selection";
 import { PDFDocument, StandardFonts, degrees } from "pdf-lib";
 import { read, encode, num, check, point, canvas } from "./image";
 import type { Params } from "./tools";
@@ -112,6 +113,19 @@ export async function combine(files: File[], images: boolean) {
   }
   return save(d);
 }
+export async function splitPdf(file: File, range: string) {
+  const doc = await PDFDocument.load(await file.arrayBuffer());
+  const count = doc.getPageCount();
+  check(count > 0 && count <= 200, "Split up to 200 pages at a time.");
+  const selected = parsePdfPages(range, count);
+  const outputs: { page: number; blob: Blob }[] = [];
+  for (const page of selected) {
+    const one = await PDFDocument.create();
+    one.addPage((await one.copyPages(doc, [page - 1]))[0]);
+    outputs.push({ page, blob: await save(one) });
+  }
+  return outputs;
+}
 export async function pdfTool(f: File, id: string, p: Params) {
   if (id === "render")
     return Promise.all(
@@ -143,23 +157,6 @@ export async function pdfTool(f: File, id: string, p: Params) {
   }
   const d = await PDFDocument.load(await f.arrayBuffer()),
     n = d.getPageCount();
-  if (id === "split") {
-    check(n <= 200, "Split up to 200 pages at a time.");
-    const pages = new Set<number>();
-    for (const range of (p.pages === "all" ? "1-" + n : p.pages).split(",")) {
-      check(/^\s*\d+(-\d+)?\s*$/.test(range), "Use pages like 1,3-5.");
-      const [a, b = a] = range.split("-").map(Number);
-      check(a >= 1 && a <= b && b <= n, "Invalid page selection.");
-      for (let i = a; i <= b; i++) pages.add(i - 1);
-    }
-    const out = [];
-    for (const i of pages) {
-      const one = await PDFDocument.create();
-      one.addPage((await one.copyPages(d, [i]))[0]);
-      out.push(await save(one));
-    }
-    return out;
-  }
   check(
     ["sign", "rotate", "watermark"].includes(id),
     "Choose a PDF tool for this file.",

@@ -1,3 +1,4 @@
+import { PdfEditor } from "./PdfEditor";
 import { chosen } from "./step-choices";
 import { ColourWheel, SampleColour } from "./ColourWheel";
 import { LivePreview, Comparison, previewMode } from "./Comparison";
@@ -1476,7 +1477,15 @@ export function InlineEditor({
   }
   return <EditorBody files={batch} s={s} update={update} />;
 }
-function EditorBody({ files, s, update }: { files: File[] } & Edit) {
+function EditorBody(props: { files: File[] } & Edit) {
+  if (
+    ["merge", "split"].includes(props.s.id) &&
+    props.files.every((file) => fileKind(file) === "pdf")
+  )
+    return <PdfEditor {...props} />;
+  return <GenericEditorBody {...props} />;
+}
+function GenericEditorBody({ files, s, update }: { files: File[] } & Edit) {
   const [selected, select] = useState(0);
   const index = Math.min(selected, files.length - 1);
   const file = files[index],

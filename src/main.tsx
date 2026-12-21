@@ -1,3 +1,11 @@
+import {
+  isPdfExport,
+  inspectPdfBatch,
+  pdfExportPlan,
+  pdfPlanState,
+  usePdfBatch,
+  verifyPdfExport,
+} from "./quick-pdf";
 import { studioDownloadLabel } from "./studio-download";
 import {
   isQuickImage,
@@ -265,6 +273,14 @@ function describe({ id, p }: Step) {
       );
     case "convert":
       return "Export as " + p.format.toUpperCase();
+    case "merge":
+      return p.inputOrder === "Original"
+        ? "Use attachment order"
+        : "File order " + p.inputOrder;
+    case "split":
+      return p.pages === "all"
+        ? "All pages as separate PDFs"
+        : "Pages " + p.pages + " as separate PDFs";
     case "rename":
       return "Apply " + p.pattern;
     case "zip":
@@ -1168,7 +1184,8 @@ function App() {
       !quick &&
       !agentOpen &&
       workflow === "work" &&
-      !!studioDownloadLabel(steps, files);
+      (!!studioDownloadLabel(steps, files) ||
+        (steps.length === 1 && isPdfExport(steps[0].id, files)));
     const imageCandidate = quick ?? (directStudio ? steps[0] : undefined);
     try {
       const inputs = zip ? results : files;
@@ -1179,6 +1196,16 @@ function App() {
       const expected = quickImage
         ? await checkQuickImageInputs(inputs, quickImage)
         : [];
+      const pdfCandidate =
+        imageCandidate ??
+        (download && !zip && steps.length === 1 ? steps[0] : undefined);
+      const quickPdf =
+        pdfCandidate && isPdfExport(pdfCandidate.id, inputs)
+          ? pdfCandidate
+          : undefined;
+      const pdfExpected = quickPdf
+        ? pdfExportPlan(quickPdf, await inspectPdfBatch(inputs))
+        : undefined;
       const operations = quick ? [quick] : zip ? [step("zip")] : steps.slice();
       const out = await run(
         inputs,
@@ -1208,7 +1235,9 @@ function App() {
       );
       const proof = quickImage
         ? await verifyQuickImage(inputs, out, quickImage, expected)
-        : undefined;
+        : quickPdf && pdfExpected
+          ? await verifyPdfExport(quickPdf, out, pdfExpected)
+          : undefined;
       if (download) {
         const product =
           out.length > 1 ? await archive(out, "omniverto") : out[0];
@@ -1294,8 +1323,24 @@ function App() {
     </div>
   );
   const manual = !agentOpen && view === "work";
-  const directLabel = manual ? studioDownloadLabel(steps, files) : undefined;
   const inStudio = !!workflow && !agentOpen;
+  const pdfStudio =
+    manual && steps.length === 1 && isPdfExport(steps[0].id, files);
+  const pdfBatch = usePdfBatch(
+    files,
+    files.length > 0 &&
+      files.every((file) => fileKind(file) === "pdf") &&
+      ((!panel && !workflow) || pdfStudio),
+  );
+  const studioPdfState = pdfStudio
+    ? pdfPlanState(steps[0], pdfBatch)
+    : undefined;
+  const directLabel = manual
+    ? studioPdfState
+      ? (studioPdfState.plan?.label ??
+        (steps[0].id === "merge" ? "Download merged PDF" : "Download pages"))
+      : studioDownloadLabel(steps, files)
+    : undefined;
   const homeShortcuts =
     !panel && !workflow
       ? files.length
@@ -1308,6 +1353,16 @@ function App() {
         .map(({ id }) => quickPreset(id, files, history).item)
     : [];
   const homeImageNotes = quickHomeNotes(homeImageActions);
+  const homePdfActions = files.length
+    ? homeShortcuts
+        .filter(({ id }) => isPdfExport(id, files))
+        .map(({ id }) => quickPreset(id, files, history).item)
+    : [];
+  const homeMerge = homePdfActions.find((item) => item.id === "merge");
+  const homeMergeOrder = homeMerge
+    ? (pdfPlanState(homeMerge, pdfBatch).plan?.order.map((doc) => doc.file) ??
+      files)
+    : [];
   function openQuick(item: Step) {
     setQuickId(item.id);
     setQuickDraft(item);
@@ -1848,6 +1903,7 @@ function App() {
             execute={() => void process()}
             download={directLabel ? () => void process(false, true) : undefined}
             downloadLabel={directLabel}
+            downloadDisabled={!!studioPdfState && !studioPdfState.plan}
             receipt={
               quickReceipt?.inputs === files && quickReceipt.plan === steps
                 ? quickReceipt.text
@@ -2039,12 +2095,35 @@ function App() {
                       const imageItem = homeImageActions.find(
                         (item) => item.id === id,
                       );
-                      if (imageItem) {
-                        const action = quickImageAction(
-                          imageItem,
-                          files.length,
-                        );
-                        const issue = quickImageIssue(imageItem);
+                      const pdfItem = homePdfActions.find(
+                        (item) => item.id === id,
+                      );
+                      const exportItem = imageItem ?? pdfItem;
+                      if (exportItem) {
+                        const pdfState = pdfItem
+                          ? pdfPlanState(pdfItem, pdfBatch)
+                          : undefined;
+                        const pdfPlan = pdfState?.plan;
+                        const action = imageItem
+                          ? quickImageAction(imageItem, files.length)
+                          : {
+                              title: pdfPlan?.title ?? label,
+                              displayDetail:
+                                pdfPlan?.detail ??
+                                (pdfBatch.loading
+                                  ? "Checking pages…"
+                                  : "Review files"),
+                              label: pdfPlan
+                                ? pdfPlan.title +
+                                  " · " +
+                                  pdfPlan.detail +
+                                  " · " +
+                                  pdfPlan.label
+                                : label,
+                            };
+                        const issue = imageItem
+                          ? quickImageIssue(imageItem)
+                          : pdfState?.issue;
                         return (
                           <div
                             className="quick-image-action"
@@ -2057,12 +2136,21 @@ function App() {
                                 className="primary quick-image-download"
                                 aria-label={action.label}
                                 aria-description={
-                                  quickImageNotes(imageItem).join(" ") ||
-                                  undefined
+                                  imageItem
+                                    ? quickImageNotes(imageItem).join(" ") ||
+                                      undefined
+                                    : undefined
                                 }
-                                disabled={!!busy || !!issue}
+                                aria-describedby={
+                                  id === "merge"
+                                    ? "home-merge-order"
+                                    : undefined
+                                }
+                                disabled={
+                                  !!busy || !!issue || (!!pdfItem && !pdfPlan)
+                                }
                                 onClick={() =>
-                                  void process(false, true, imageItem)
+                                  void process(false, true, exportItem)
                                 }
                               >
                                 {quickRunning === id ? (
@@ -2089,22 +2177,42 @@ function App() {
                                 type="button"
                                 className="quick-image-edit"
                                 aria-label={
-                                  id === "convert"
-                                    ? "Edit conversion format or add steps"
-                                    : "Edit " +
-                                      label.toLowerCase() +
-                                      " settings or add steps"
+                                  id === "merge"
+                                    ? "Edit merge file order"
+                                    : id === "split"
+                                      ? "Choose pages to split"
+                                      : id === "convert"
+                                        ? "Edit conversion format or add steps"
+                                        : "Edit " +
+                                          label.toLowerCase() +
+                                          " settings or add steps"
                                 }
-                                title="Edit settings or add steps"
-                                aria-haspopup="dialog"
+                                title={
+                                  id === "merge"
+                                    ? "Edit file order"
+                                    : id === "split"
+                                      ? "Choose pages"
+                                      : "Edit settings or add steps"
+                                }
+                                aria-haspopup={pdfItem ? undefined : "dialog"}
                                 disabled={!!busy}
-                                onClick={() => openQuick(imageItem)}
+                                onClick={() =>
+                                  pdfItem
+                                    ? choose(id, [pdfItem])
+                                    : openQuick(exportItem)
+                                }
                               >
                                 <SlidersHorizontal
                                   size={17}
                                   aria-hidden="true"
                                 />
-                                <span>Edit</span>
+                                <span>
+                                  {id === "merge"
+                                    ? "Order"
+                                    : id === "split"
+                                      ? "Pages"
+                                      : "Edit"}
+                                </span>
                               </button>
                             </div>
                           </div>
@@ -2151,6 +2259,18 @@ function App() {
                   View all tools <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
+              {homeMergeOrder.length > 0 && (
+                <div id="home-merge-order" className="quick-pdf-order">
+                  <strong>Merge order</strong>
+                  <ol aria-label="Merge order before download">
+                    {homeMergeOrder.map((file, i) => (
+                      <li key={i}>
+                        <span>{i + 1}.</span> {file.name}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
               {homeImageNotes.length > 0 && (
                 <p id="home-image-notes" className="quick-image-note">
                   {homeImageNotes.map((note, index) => (

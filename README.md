@@ -35,6 +35,12 @@ For each file type, shortcuts favor tools used most often in successful runs in 
 
 When image conversion, compression or resizing is suggested, the shortcut displays its output format or target and downloads in one click. **Edit** opens the relevant settings, a preview and the option to build steps. Image compression verifies each file against its size range, and resizing verifies the actual pixel dimensions. Home confirms the measured output and offers an adjustment when the size range or dimensions cannot be met. JPG fills transparent areas with white, compression may reduce dimensions, and batches are labelled as ZIP downloads. The original files stay attached to Home. For other shortcuts, choose **Download now** to run the suggested tool locally or **Build steps** to edit it and add more tools. The popup shows the last compatible settings from Recents when available, otherwise the defaults. Only supported numeric settings and fixed choices are reused. Tools requiring private details or manual setup open in the editor. Multiple outputs download in one ZIP and remain individually available in Recents.
 
+### Merge and split PDFs
+
+Home reads PDF page counts locally. The merge shortcut shows the attachment order and the total number of pages. Use **Order** to drag documents or move them with the arrows. The split shortcut downloads all pages by default. **Pages** opens a visual page picker with selectable thumbnails, page ranges and a larger preview. Each selected page becomes a separate PDF, named using its original page number. Custom ranges apply to every attached PDF and must exist in each file. **All pages** includes the full contents of every file.
+
+A merged result downloads as one PDF. A single selected page downloads as one PDF, and multiple pages download as a ZIP. Page counts are checked before starting each direct download. Original files remain attached so the selection and order can be corrected and downloaded again. Splitting supports up to 200 pages per source PDF. Encrypted PDFs must be unlocked first.
+
 ## Review and run steps
 
 Add files and describe the result. For example, start with **Compress these images under 500 KB each**, then try **Also resize them to 1080px and zip everything**. **Actually make that 200 KB** updates the size target. You can skip compression for files already within range. Those files keep their current format, even if it differs from the selected compression format.

@@ -194,7 +194,7 @@ test("file order controls determine the pages in the merged PDF", async ({
 
   await page.getByLabel("Move 200.pdf earlier").click({ timeout: 4000 });
 
-  await page.getByRole("button", { name: "Run tool" }).click();
+  await page.getByRole("button", { name: "Review result" }).click();
   const bytes = await page
     .locator("a[download]")
     .first()

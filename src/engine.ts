@@ -246,13 +246,16 @@ async function execute(
     );
   }
   if (id === "zip") return [await archive(files, p.name)];
-  if (id === "merge" || id === "pdf")
+  if (id === "merge" || id === "pdf") {
+    if (id === "merge")
+      check(files.length >= 2, "Add at least two PDFs to merge.");
     return [
       file(
         await (await import("./pdf")).combine(files, id === "pdf"),
         id === "merge" ? "merged.pdf" : "images.pdf",
       ),
     ];
+  }
   if (id === "gif")
     return [
       file(
@@ -316,6 +319,14 @@ async function execute(
       out.push(file(await extract(f, isPDF), name + ".txt"));
       continue;
     }
+    if (id === "split") {
+      check(isPDF, "Select a PDF.");
+      for (const { page, blob } of await (
+        await import("./pdf")
+      ).splitPdf(f, p.pages))
+        out.push(file(blob, name + "-" + page + ".pdf"));
+      continue;
+    }
     if (isPDF) {
       const blobs = await (await import("./pdf")).pdfTool(f, id, p);
       for (const [j, b] of blobs.entries())
@@ -323,7 +334,7 @@ async function execute(
           file(
             b,
             name +
-              (["split", "render"].includes(id) ? "-" + (j + 1) : "") +
+              (id === "render" ? "-" + (j + 1) : "") +
               "." +
               (id === "render" ? p.format : "pdf"),
           ),

@@ -30,6 +30,7 @@ type Props = {
   execute: () => void;
   download?: () => void;
   downloadLabel?: string;
+  downloadDisabled?: boolean;
   receipt?: string;
   adjustment?: { label: string; apply: () => void };
 };
@@ -46,6 +47,7 @@ export function ToolStudio({
   execute,
   download,
   downloadLabel,
+  downloadDisabled,
   receipt,
   adjustment,
 }: Props) {
@@ -88,7 +90,7 @@ export function ToolStudio({
   const run = (
     <button
       className="primary"
-      disabled={!!mismatch || !!busy}
+      disabled={!!mismatch || !!busy || !!downloadDisabled}
       onClick={download ?? execute}
     >
       {download ? (
@@ -167,7 +169,7 @@ export function ToolStudio({
             <button
               type="button"
               className="studio-review"
-              disabled={!!busy || !!mismatch}
+              disabled={!!busy || !!mismatch || !!downloadDisabled}
               onClick={execute}
             >
               Review result

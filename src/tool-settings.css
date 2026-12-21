@@ -541,3 +541,9 @@ main[data-studio] > :is(.home-overlay, .app-header) {
     flex: none;
   }
 }
+
+@media (max-width: 360px) {
+  .studio-body:not(.with-steps) .studio-actions .add-next svg:last-child {
+    display: none;
+  }
+}
