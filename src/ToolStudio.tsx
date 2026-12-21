@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  Download,
   File,
   Plus,
   Trash2,
@@ -27,6 +28,10 @@ type Props = {
   removeFile: (at: number) => void;
   change: (steps: Step[]) => void;
   execute: () => void;
+  download?: () => void;
+  downloadLabel?: string;
+  receipt?: string;
+  adjustment?: { label: string; apply: () => void };
 };
 export function ToolStudio({
   steps,
@@ -39,6 +44,10 @@ export function ToolStudio({
   removeFile,
   change,
   execute,
+  download,
+  downloadLabel,
+  receipt,
+  adjustment,
 }: Props) {
   const [selected, select] = useState(0);
   const index = Math.min(selected, steps.length - 1);
@@ -80,10 +89,14 @@ export function ToolStudio({
     <button
       className="primary"
       disabled={!!mismatch || !!busy}
-      onClick={execute}
+      onClick={download ?? execute}
     >
-      <Check size={18} />
-      {multi ? "Run all steps" : "Run tool"}
+      {download ? (
+        <Download size={18} aria-hidden="true" />
+      ) : (
+        <Check size={18} />
+      )}
+      {download ? downloadLabel : multi ? "Run all steps" : "Run tool"}
     </button>
   );
   return (
@@ -150,18 +163,37 @@ export function ToolStudio({
               )
             }
           />
+          {download && (
+            <button
+              type="button"
+              className="studio-review"
+              disabled={!!busy || !!mismatch}
+              onClick={execute}
+            >
+              Review result
+            </button>
+          )}
         </div>
         {busy ? (
           <p role="status">{busy}</p>
         ) : message || mismatch ? (
           <div role="alert">
             {message || mismatch?.reason}
+            {adjustment && (
+              <button className="pill" onClick={adjustment.apply}>
+                {adjustment.label}
+              </button>
+            )}
             {mismatch?.fix && (
               <button onClick={() => change(mismatch.fix!)}>
                 {mismatch.label}
               </button>
             )}
           </div>
+        ) : receipt ? (
+          <p className="studio-download-receipt" role="status">
+            <Check size={16} aria-hidden="true" /> {receipt}
+          </p>
         ) : null}
         {!multi && (
           <div className="studio-actions">

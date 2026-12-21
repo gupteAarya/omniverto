@@ -10,9 +10,12 @@ export function num(s: string, min = 0, max = 16384) {
   );
   return n;
 }
+export function validCanvasSize(w: number, h: number) {
+  return w > 0 && h > 0 && w <= 16384 && h <= 16384 && w * h <= 24000000;
+}
 export function canvas(w: number, h: number) {
   check(
-    w > 0 && h > 0 && w <= 16384 && h <= 16384 && w * h <= 24000000,
+    validCanvasSize(w, h),
     "Image exceeds the 24 MP limit or has invalid dimensions.",
   );
   const c = document.createElement("canvas");
@@ -144,6 +147,15 @@ export function clearBackground(
     "Background selection covers the entire image. Reduce tolerance.",
   );
 }
+export function resizeDimensions(w: number, h: number, p: Params) {
+  const a = num(p.width),
+    b = num(p.height);
+  check(a || b, "Specify at least one dimension.");
+  const width = a || Math.max(1, Math.round((w * b) / h));
+  const height = b || Math.max(1, Math.round((h * a) / w));
+  return { width, height };
+}
+
 export async function image(f: File, id: string, p: Params, locked = false) {
   let c = await read(f);
   const src = c.canvas,
@@ -203,15 +215,12 @@ export async function image(f: File, id: string, p: Params, locked = false) {
     }
   }
   if (id === "resize") {
-    let a = num(p.width),
-      b = num(p.height);
-    check(a || b, "Specify at least one dimension.");
-    c = scale(
-      src,
-      a || Math.max(1, Math.round((w * b) / h)),
-      b || Math.max(1, Math.round((h * a) / w)),
-      p.fit,
+    const { width, height } = resizeDimensions(w, h, p);
+    check(
+      validCanvasSize(width, height),
+      "Requested resize exceeds the 24 MP or 16,384 px per-side limit. Reduce the dimensions.",
     );
+    c = scale(src, width, height, p.fit);
   }
   if (id === "crop") {
     const x = num(p.x),

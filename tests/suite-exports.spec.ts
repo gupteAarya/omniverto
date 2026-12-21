@@ -67,7 +67,7 @@ async function openTool(page: Page, id: string) {
 }
 async function exportFile(page: Page) {
   await page
-    .getByRole("button", { name: "Run tool", exact: true })
+    .getByRole("button", { name: /^(Run tool|Review result)$/ })
     .click({ timeout: 5000 });
   await page
     .locator(".output,[role=alert]")

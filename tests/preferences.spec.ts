@@ -43,8 +43,10 @@ test("a finished file can be previewed, downloaded and cleared from Recents", as
     .fill("generate qr");
   await page.locator("[data-tool=qr]").click();
   await page.locator(".fields input").first().fill("Recents sample");
-  await page.getByRole("button", { name: "Run tool" }).click();
-  await expect(page.locator(".output a[download]")).toBeVisible();
+  const initial = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PNG", exact: true }).click();
+  await initial;
+  await expect(page.locator(".studio-download-receipt")).toBeVisible();
   await page.getByRole("button", { name: "Recents", exact: true }).click();
   const download = page.waitForEvent("download");
   await page.locator(".recent-row a[download]").click();

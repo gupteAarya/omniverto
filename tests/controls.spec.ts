@@ -167,7 +167,7 @@ test("manual and assistant editors share field, picker and action styles", async
       page.getByLabel("Width (px)"),
       page.getByRole("combobox", { name: "Fit" }),
       page.getByRole("button", { name: "Add step" }),
-      page.getByRole("button", { name: "Run tool" }),
+      page.getByRole("button", { name: /^(Run tool|Download PNG)$/ }),
     ]) {
       values.push(
         await control.evaluate((el) => {

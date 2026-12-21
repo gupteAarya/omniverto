@@ -385,7 +385,7 @@ export async function run(
       if (["rename", "unzip"].includes(s.id)) continue;
       if (/\.(jpg|png|webp|gif|pdf|zip)$/i.test(f.name))
         check(
-          (await detect(f)) === ext(f.name).slice(1),
+          (await detect(f)) === ext(f.name).slice(1).toLowerCase(),
           "Output format validation failed.",
         );
     }

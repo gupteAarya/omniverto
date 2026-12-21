@@ -49,7 +49,9 @@ test("image conversion compares the encoded result before and after running", as
   await photo(page);
   await page.locator("[data-tool=convert]").click();
   await expect(page.locator(".compare-wipe")).toContainText("JPG");
-  await page.getByRole("button", { name: "Run tool" }).click();
+  await page
+    .getByRole("button", { name: "Review result", exact: true })
+    .click();
   await page.getByText("Compare before and after").click();
   await expect(
     page.locator(".result-comparison .compare-wipe img"),

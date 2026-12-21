@@ -89,12 +89,18 @@ test("uploads update shortcuts and removing the final file restores View all too
   const input = page.locator("input[type=file]");
   await expect(group(page)).toHaveCount(0);
   await input.setInputFiles(await photo(page));
-  await expect(buttons(page)).toHaveText([
-    "Download JPG",
-    "Edit",
-    "Compress image",
-    "Resize image",
-  ]);
+  await expect(
+    group(page).getByRole("button", { name: "Download JPG", exact: true }),
+  ).toBeVisible();
+  await expect(
+    group(page).getByRole("button", { name: /Compress and download ≤200 KB/ }),
+  ).toBeVisible();
+  await expect(
+    group(page).getByRole("button", {
+      name: /Resize PNG and download 800 px wide/,
+    }),
+  ).toBeVisible();
+  await expect(buttons(page)).toHaveCount(6);
   await expect(page.locator(".composer-resizing")).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("desktop.png") });
   await input.setInputFiles({
@@ -129,13 +135,21 @@ test("successful runs personalize home shortcuts and clearing Recents resets the
   await close.click();
   await expect(buttons(page).first()).toHaveText("Download JPG");
   for (const tool of ["Resize image", "Resize image", "Compress image"]) {
-    await group(page).getByRole("button", { name: tool }).click();
+    await group(page)
+      .getByRole("button", {
+        name: "Edit " + tool.toLowerCase() + " settings or add steps",
+      })
+      .click();
     await page.getByRole("button", { name: "Build steps" }).click();
-    await page.getByRole("button", { name: "Run tool" }).click();
+    await page
+      .getByRole("button", { name: "Review result", exact: true })
+      .click();
     await expect(page.locator("a[download]")).toBeVisible();
     await close.click();
   }
-  await expect(buttons(page).first()).toHaveText("Resize image");
+  await expect(
+    group(page).locator("[data-quick-tool]").first(),
+  ).toHaveAttribute("data-quick-tool", "resize");
   await page.getByRole("button", { name: "Recents", exact: true }).click();
   await expect(page.locator(".recent-row")).toHaveCount(3);
   await page.getByRole("button", { name: "Clear list" }).click();
@@ -155,14 +169,14 @@ for (const [width, height] of [
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto("/");
       await page.locator("input[type=file]").setInputFiles(await photo(page));
-      await expect(buttons(page)).toHaveCount(4);
+      await expect(buttons(page)).toHaveCount(6);
       await page.screenshot({
         path: test.info().outputPath("home-" + width + ".png"),
       });
       const dock = await page.locator(".dock").boundingBox();
       const actions = page.locator(".home-shortcuts button");
-      await expect(actions).toHaveCount(5);
-      await expect(page.locator("#jpg-background-note")).toBeInViewport({
+      await expect(actions).toHaveCount(7);
+      await expect(page.locator("#home-image-notes")).toBeInViewport({
         ratio: 0.99,
       });
       for (const action of await actions.all()) {
@@ -198,24 +212,31 @@ test("quick download repeats edited dimensions and keeps the original on Home", 
 }, info) => {
   await page.goto("/");
   await page.locator("input[type=file]").setInputFiles(await photo(page));
-  const resize = group(page).getByRole("button", { name: "Resize image" });
-  await resize.click();
+  const editResize = group(page).getByRole("button", {
+    name: "Edit resize image settings or add steps",
+  });
+  await editResize.click();
   const dialog = page.getByRole("dialog", { name: "Quick tool options" });
-  await expect(dialog).toContainText("Default settings");
+  await expect(dialog.getByLabel("Width (px)")).toHaveValue("800");
   await dialog.getByText("Build steps").click();
   await page.getByLabel("Width (px)").fill("160");
-  await page.getByRole("button", { name: "Run tool" }).click();
+  await page
+    .getByRole("button", { name: "Review result", exact: true })
+    .click();
   await expect(page.locator("a[download]")).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await resize.click();
-  await expect(dialog).toContainText("Last used settings");
-  await expect(dialog).toContainText("160");
+  await editResize.click();
+  await expect(dialog.getByLabel("Width (px)")).toHaveValue("160");
   await dialog.screenshot({
     path: info.outputPath("quick.png"),
     animations: "disabled",
   });
   const pending = page.waitForEvent("download");
-  await dialog.getByText("Download now").click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await group(page)
+    .getByRole("button", { name: /Resize PNG and download 160 px wide/ })
+    .click();
   const bytes = readFileSync(await (await pending).path());
   expect(bytes.readUInt32BE(16)).toBe(160);
   expect(bytes.readUInt32BE(20)).toBe(120);
@@ -244,7 +265,7 @@ test("quick download bundles every batch result and allows cancelling on a phone
   await expect(
     dialog.getByRole("button", { name: "Download JPGs (ZIP)" }),
   ).toBeInViewport();
-  await expect(dialog.locator("#quick-jpg-background-note")).toBeInViewport({
+  await expect(dialog.locator("#quick-image-dialog-note")).toBeInViewport({
     ratio: 0.99,
   });
   await page.screenshot({
@@ -315,7 +336,7 @@ test("one click converts a transparent PNG to JPG with the advertised white back
     "Transparent areas become white in JPG.",
   );
   await expect(
-    page.getByText("Transparent areas become white in JPG."),
+    page.getByText(/JPG and fitted resize fill transparency with white/),
   ).toBeVisible();
   const pending = page.waitForEvent("download");
   await convert.click();
@@ -374,7 +395,7 @@ test("format options download a WebP and update subsequent shortcuts while keepi
     exact: true,
   });
   await expect(direct).toBeEnabled();
-  await expect(page.locator("#jpg-background-note")).toHaveCount(0);
+  await expect(direct).not.toHaveAttribute("aria-description");
   await page.getByLabel("Remove file", { exact: true }).click();
   await page
     .locator("input[type=file]")
@@ -451,4 +472,226 @@ test("a failed direct conversion keeps its original file and can be retried", as
   await direct.click();
   expect((await pending).suggestedFilename()).toBe("Garden.jpg");
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("compression downloads within its advertised per-image limit and reports the actual bytes", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const input = page.locator("input[type=file]");
+  await input.setInputFiles(await photo(page));
+  const direct = group(page).getByRole("button", {
+    name: /Compress and download ≤200 KB · JPG/,
+  });
+  const pending = page.waitForEvent("download");
+  await direct.click();
+  const download = await pending;
+  const bytes = readFileSync(await download.path());
+  expect(bytes.length).toBeLessThanOrEqual(200000);
+  expect(download.suggestedFilename()).toBe("Garden.jpg");
+  await expect(page.locator(".quick-receipt")).toContainText(
+    (bytes.length / 1000).toLocaleString("en-US", {
+      maximumFractionDigits: 3,
+    }) + " KB",
+  );
+  await expect(page.locator(".quick-receipt")).toContainText("target met");
+  await expect(
+    page.getByRole("dialog", { name: "Quick tool options" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("group", { name: "Selected files" }),
+  ).toContainText("Garden.PNG");
+  const edit = group(page).getByRole("button", {
+    name: "Edit compress image settings or add steps",
+  });
+  await edit.click();
+  const dialog = page.getByRole("dialog", { name: "Quick tool options" });
+  await dialog.getByLabel("Maximum KB").fill("12");
+  await dialog.getByRole("combobox", { name: "Image format" }).click();
+  await page.getByRole("option", { name: "WebP", exact: true }).click();
+  const second = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: /Download ≤12 KB · WebP/ }).click();
+  const result = await second;
+  expect(readFileSync(await result.path()).length).toBeLessThanOrEqual(12000);
+  expect(result.suggestedFilename()).toBe("Garden.webp");
+  await expect(
+    group(page).getByRole("button", {
+      name: /Compress and download ≤12 KB · WebP/,
+    }),
+  ).toBeVisible();
+});
+
+test("compression keeps the requested minimum and gives a concrete adjustment when it cannot be met", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("input[type=file]").setInputFiles(await photo(page));
+  await group(page)
+    .getByRole("button", { name: "Edit compress image settings or add steps" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Quick tool options" });
+  await dialog.getByLabel("Maximum KB").fill("200");
+  await dialog.getByLabel("Minimum KB").fill("200");
+  await dialog.getByRole("button", { name: /Download 200–200 KB/ }).click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Cannot meet the requested size range",
+  );
+  await dialog.getByRole("button", { name: "Remove the minimum size" }).click();
+  await expect(dialog.getByLabel("Minimum KB")).toHaveValue("0");
+  const pending = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: /Download ≤200 KB/ }).click();
+  expect(readFileSync(await (await pending).path()).length).toBeLessThanOrEqual(
+    200000,
+  );
+  await expect(page.locator(".quick-receipt")).toContainText("target met");
+});
+
+test("resize downloads an exact PNG and supplies a valid smaller target for an extreme aspect ratio", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const input = page.locator("input[type=file]");
+  await input.setInputFiles(await photo(page));
+  const direct = group(page).getByRole("button", {
+    name: /Resize PNG and download 800 px wide/,
+  });
+  const pending = page.waitForEvent("download");
+  await direct.click();
+  let bytes = readFileSync(await (await pending).path());
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([800, 600]);
+  await expect(page.locator(".quick-receipt")).toContainText(
+    "800 × 600 px · verified",
+  );
+  await page.getByLabel("Remove file", { exact: true }).click();
+  const tall = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 8;
+    canvas.height = 1000;
+    return canvas.toDataURL().split(",")[1];
+  });
+  await input.setInputFiles({
+    name: "Tall.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(tall, "base64"),
+  });
+  await direct.click();
+  const dialog = page.getByRole("dialog", { name: "Quick tool options" });
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Requested resize exceeds",
+  );
+  await dialog.getByRole("button", { name: /Try \d+ px wide/ }).click();
+  const width = Number(await dialog.getByLabel("Width (px)").inputValue());
+  expect(width * 125).toBeLessThanOrEqual(16384);
+  expect(width * width * 125).toBeLessThanOrEqual(24000000);
+  const repaired = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: /Download \d+ px wide/ }).click();
+  bytes = readFileSync(await (await repaired).path());
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([
+    width,
+    width * 125,
+  ]);
+  await expect(page.locator(".quick-receipt")).toContainText(
+    width + " × " + width * 125 + " px",
+  );
+});
+
+test("batch compression and resizing verify each output before downloading a ZIP", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const first = await photo(page);
+  await page.locator("input[type=file]").setInputFiles(first);
+  // A successful resize makes it one of this user's batch shortcuts.
+  const initial = page.waitForEvent("download");
+  await group(page)
+    .getByRole("button", { name: /Resize PNG and download 800 px wide/ })
+    .click();
+  await initial;
+  await expect(page.locator(".quick-receipt")).toContainText("verified");
+  const firstCompression = page.waitForEvent("download");
+  await group(page)
+    .getByRole("button", { name: /Compress and download ≤200 KB/ })
+    .click();
+  await firstCompression;
+  await expect(page.locator(".quick-receipt")).toContainText("target met");
+  const second = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 100;
+    canvas.height = 50;
+    return canvas.toDataURL().split(",")[1];
+  });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "Wide.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(second, "base64"),
+  });
+  const original = group(page).getByRole("button", {
+    name: /Compress and download ≤200 KB each · JPG \(ZIP\)/,
+  });
+  await expect(original).toBeVisible();
+  const pending = page.waitForEvent("download");
+  await original.click();
+  let download = await pending;
+  expect(download.suggestedFilename()).toBe("omniverto.zip");
+  const compressed = Object.values(
+    unzipSync(readFileSync(await download.path())),
+  );
+  expect(compressed).toHaveLength(2);
+  for (const result of compressed) {
+    expect(result.length).toBeLessThanOrEqual(200000);
+    expect([...result.slice(0, 2)]).toEqual([255, 216]);
+  }
+  await expect(page.locator(".quick-receipt")).toContainText(
+    "Downloaded 2 images · largest",
+  );
+  const resize = group(page).getByRole("button", {
+    name: /Resize PNG and download 800 px wide each · PNG \(ZIP\)/,
+  });
+  const resizedPending = page.waitForEvent("download");
+  await resize.click();
+  download = await resizedPending;
+  const resized = Object.values(
+    unzipSync(readFileSync(await download.path())),
+  ).map((result) => Buffer.from(result));
+  expect(
+    resized.map((result) => [result.readUInt32BE(16), result.readUInt32BE(20)]),
+  ).toEqual([
+    [800, 600],
+    [800, 400],
+  ]);
+  await expect(page.locator(".quick-receipt")).toContainText(
+    "800 × 400–600 px · verified",
+  );
+  await expect(page.locator(".attachment-chip")).toHaveCount(2);
+});
+
+test("keeping an image within range advertises and downloads its original format", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const original = await photo(page, true);
+  await page.locator("input[type=file]").setInputFiles(original);
+  await group(page)
+    .getByRole("button", { name: "Edit compress image settings or add steps" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Quick tool options" });
+  await dialog.getByRole("combobox", { name: "Already within range" }).click();
+  await page.getByRole("option", { name: "Keep originals" }).click();
+  await expect(
+    dialog.getByText("Files within range keep their original format.", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  const pending = page.waitForEvent("download");
+  await dialog
+    .getByRole("button", { name: /Download ≤200 KB · JPG \/ original/ })
+    .click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("Garden.PNG");
+  expect(readFileSync(await download.path())).toEqual(original.buffer);
+  await expect(
+    group(page).getByRole("button", {
+      name: /Compress and download ≤200 KB · JPG \/ original/,
+    }),
+  ).toBeVisible();
 });

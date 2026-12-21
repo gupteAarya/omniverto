@@ -503,3 +503,41 @@ main[data-studio] > :is(.home-overlay, .app-header) {
     width: min(94%, 880px);
   }
 }
+
+.studio-review {
+  align-self: flex-end;
+  min-height: 40px;
+  font-size: 0.84rem;
+  color: #424c65;
+  padding-inline: 12px;
+}
+.studio-main > .studio-download-receipt {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: #effaf3;
+  color: #185c39;
+}
+.studio-download-receipt svg {
+  flex: none;
+}
+@media (max-width: 360px) {
+  .studio-body:not(.with-steps) .studio-actions {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1.18fr);
+    gap: 4px;
+  }
+  .studio-body:not(.with-steps) .studio-actions button {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .studio-body:not(.with-steps) .studio-actions .add-next {
+    max-width: none;
+    margin-left: 0;
+  }
+  .studio-body:not(.with-steps) .studio-actions button svg {
+    flex: none;
+  }
+}

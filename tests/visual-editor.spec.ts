@@ -58,7 +58,9 @@ test("custom placement is reversible on a phone", async ({ page }) => {
     .locator(".visual-surface img")
     .click({ position: { x: 80, y: 55 } });
   await expect(dialog.getByLabel("Position")).toHaveText("Custom");
-  await expect(dialog.getByText("Run tool")).toBeInViewport();
+  await expect(
+    dialog.getByRole("button", { name: "Download PNG", exact: true }),
+  ).toBeInViewport();
   await expect
     .poll(() =>
       dialog.locator(".visual-surface img").evaluate((element) => {
@@ -254,7 +256,9 @@ for (const width of [375, 1280])
     await expect(
       editor.getByRole("heading", { name: "Resize image" }),
     ).toBeVisible();
-    await expect(editor.getByText("Run tool")).toBeVisible();
+    await expect(
+      editor.getByRole("button", { name: "Download PNG", exact: true }),
+    ).toBeVisible();
   });
 test("playback speed is set on the player without a second form", async ({
   page,

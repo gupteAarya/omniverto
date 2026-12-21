@@ -1,3 +1,16 @@
+import { studioDownloadLabel } from "./studio-download";
+import {
+  isQuickImage,
+  quickImageAction,
+  quickImageNotes,
+  quickHomeNotes,
+  quickImageIssue,
+  quickImageAdjustment,
+  checkQuickImageInputs,
+  verifyQuickImage,
+  imageFormatLabel,
+  type QuickAdjustment,
+} from "./quick-image";
 import {
   initialTool,
   startsInDirectory,
@@ -118,11 +131,6 @@ const categoryIcons: Record<string, typeof ImageIcon> = {
 const size = (b: number) =>
   b >= 1e6 ? (b / 1e6).toFixed(2) + " MB" : (b / 1000).toFixed(1) + " KB";
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const imageFormatLabel = (format: string) =>
-  format === "webp" ? "WebP" : format.toUpperCase();
-const conversionDownloadLabel = (format: string, count: number) =>
-  "Download " + imageFormatLabel(format) + (count > 1 ? "s (ZIP)" : "");
-const jpgBackgroundNote = "Transparent areas become white in JPG.";
 
 function Result({ f }: { f: File }) {
   const media = useRef<HTMLMediaElement | null>(null);
@@ -416,7 +424,14 @@ function App() {
     ),
     [modal, setModal] = useState(entry === "extension" ? "extension" : "");
   const [quickId, setQuickId] = useState("");
-  const [quickFormat, setQuickFormat] = useState("jpg");
+  const [quickDraft, setQuickDraft] = useState<Step>();
+  const [quickReceipt, setQuickReceipt] = useState<{
+    inputs: File[];
+    text: string;
+    plan?: Step[];
+  }>();
+  const [quickRunning, setQuickRunning] = useState("");
+  const [quickRecovery, setQuickRecovery] = useState<QuickAdjustment>();
   const [savedPlan, setSavedPlan] = useState<Step[] | null>(null);
   const [problem, setProblem] = useState<Clarification | null>(null);
   const [chat, setChat] = useState<{ request?: string; reply?: string }[]>([]);
@@ -862,6 +877,7 @@ function App() {
       setChanged([]);
     }
     setProblem(null);
+    setQuickRecovery(undefined);
     S(next);
     R([]);
     M("");
@@ -1143,8 +1159,26 @@ function App() {
     setProblem(null);
     M("");
     B("Starting…");
+    setQuickReceipt(undefined);
+    setQuickRecovery(undefined);
+    setQuickRunning(quick?.id ?? "");
+    const directStudio =
+      download &&
+      !zip &&
+      !quick &&
+      !agentOpen &&
+      workflow === "work" &&
+      !!studioDownloadLabel(steps, files);
+    const imageCandidate = quick ?? (directStudio ? steps[0] : undefined);
     try {
       const inputs = zip ? results : files;
+      const quickImage =
+        imageCandidate && isQuickImage(imageCandidate.id, inputs)
+          ? imageCandidate
+          : undefined;
+      const expected = quickImage
+        ? await checkQuickImageInputs(inputs, quickImage)
+        : [];
       const operations = quick ? [quick] : zip ? [step("zip")] : steps.slice();
       const out = await run(
         inputs,
@@ -1172,6 +1206,9 @@ function App() {
           return value;
         },
       );
+      const proof = quickImage
+        ? await verifyQuickImage(inputs, out, quickImage, expected)
+        : undefined;
       if (download) {
         const product =
           out.length > 1 ? await archive(out, "omniverto") : out[0];
@@ -1180,15 +1217,37 @@ function App() {
         link.download = product.name;
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        if (directStudio) {
+          setQuickReceipt({
+            inputs,
+            plan: steps,
+            text:
+              proof ??
+              "Download started · " + product.name + " · " + size(product.size),
+          });
+        } else if (proof) setQuickReceipt({ inputs, text: proof });
       }
       if (!quick && !(download && zip)) R(out);
       const recent = recentOutputs(inputs, operations, out);
       H((h) => [...recent, ...h].slice(0, 20));
       if (quick) setModal("");
-      else V("results");
+      else if (!directStudio) V("results");
     } catch (e) {
-      M(err(e));
+      const message = err(e);
+      if (quick && isQuickImage(quick.id, files)) {
+        const adjustment = quickImageAdjustment(quick, e);
+        if (adjustment) {
+          setQuickId(quick.id);
+          setQuickDraft(quick);
+          setQuickRecovery(adjustment);
+          setModal("quick");
+        }
+      }
+      if (directStudio && imageCandidate)
+        setQuickRecovery(quickImageAdjustment(imageCandidate, e));
+      M(message);
     } finally {
+      setQuickRunning("");
       B("");
     }
   }
@@ -1235,6 +1294,7 @@ function App() {
     </div>
   );
   const manual = !agentOpen && view === "work";
+  const directLabel = manual ? studioDownloadLabel(steps, files) : undefined;
   const inStudio = !!workflow && !agentOpen;
   const homeShortcuts =
     !panel && !workflow
@@ -1242,10 +1302,18 @@ function App() {
         ? quickTools(files, history, suites.priority)
         : suite.quick.map(spec)
       : [];
-  const homeConversion =
-    files.length && homeShortcuts.some(({ id }) => id === "convert")
-      ? quickPreset("convert", files, history).item
-      : undefined;
+  const homeImageActions = files.length
+    ? homeShortcuts
+        .filter(({ id }) => isQuickImage(id, files))
+        .map(({ id }) => quickPreset(id, files, history).item)
+    : [];
+  const homeImageNotes = quickHomeNotes(homeImageActions);
+  function openQuick(item: Step) {
+    setQuickId(item.id);
+    setQuickDraft(item);
+    setQuickRecovery(undefined);
+    show("quick");
+  }
 
   useToolNavigation(
     panel,
@@ -1291,11 +1359,21 @@ function App() {
   );
   function quickChoice() {
     const preset = quickPreset(quickId, files, history);
-    const converting = quickId === "convert";
-    const item = converting
-      ? step(quickId, { format: quickFormat })
-      : preset.item;
+    const item = quickDraft ?? preset.item;
+    const imageAction = isQuickImage(item.id, files);
+    const action = imageAction
+      ? quickImageAction(item, files.length)
+      : undefined;
+    const issue = imageAction ? quickImageIssue(item) : "";
+    const adjustment = imageAction
+      ? (quickRecovery ?? quickImageAdjustment(item, issue))
+      : undefined;
     const { label, Icon, fields, hint } = spec(quickId);
+    function edit(patch: Record<string, string>) {
+      setQuickDraft(step(item.id, { ...item.p, ...patch }));
+      setQuickRecovery(undefined);
+      M("");
+    }
     return (
       <article className="quick-choice">
         <div className="top">
@@ -1313,20 +1391,42 @@ function App() {
           </button>
         </div>
         <div className="quick-scroll">
-          {!converting && !busy && <LivePreview files={files} s={item} />}
-          {converting ? (
-            <section className="quick-format">
-              <strong>Output format</strong>
-              <Picker
-                label="Output format"
-                options={fields[0][3]!.map((format) => ({
-                  value: format,
-                  label: imageFormatLabel(format),
-                }))}
-                value={item.p.format}
-                onSelect={setQuickFormat}
-                disabled={!!busy}
-              />
+          {!imageAction && !busy && <LivePreview files={files} s={item} />}
+          {imageAction ? (
+            <section className="quick-image-fields">
+              {fields.map(([key, title, , options]) => (
+                <div className="quick-format" key={key}>
+                  {options ? (
+                    <>
+                      <strong>{title}</strong>
+                      <Picker
+                        label={title}
+                        options={options.map((value) => ({
+                          value,
+                          label:
+                            key === "format" ? imageFormatLabel(value) : value,
+                        }))}
+                        value={item.p[key]}
+                        onSelect={(value) => edit({ [key]: value })}
+                        disabled={!!busy}
+                      />
+                    </>
+                  ) : (
+                    <label>
+                      <strong>{title}</strong>
+                      <TextInput
+                        aria-label={title}
+                        inputMode="numeric"
+                        value={item.p[key]}
+                        onChange={(event) =>
+                          edit({ [key]: event.target.value })
+                        }
+                        disabled={!!busy}
+                      />
+                    </label>
+                  )}
+                </div>
+              ))}
             </section>
           ) : (
             fields.length > 0 && (
@@ -1352,16 +1452,31 @@ function App() {
               </section>
             )
           )}
-          {converting && !busy && <LivePreview files={files} s={item} />}
-          {!converting && <p>{hint}</p>}
-          {!converting && message && <p role="alert">{message}</p>}
+          {imageAction && !busy && !issue && !message && (
+            <LivePreview files={files} s={item} />
+          )}
+          {!imageAction && <p>{hint}</p>}
+          {!imageAction && message && <p role="alert">{message}</p>}
         </div>
-        {converting && item.p.format === "jpg" && (
-          <p id="quick-jpg-background-note" className="conversion-note">
-            {jpgBackgroundNote}
+        {imageAction && quickImageNotes(item).length > 0 && (
+          <p id="quick-image-dialog-note" className="conversion-note">
+            {quickImageNotes(item).join(" ")}
           </p>
         )}
-        {converting && message && <p role="alert">{message}</p>}
+        {imageAction && (message || issue) && (
+          <div className="quick-adjustment" role="alert">
+            <p>{message || issue}</p>
+            {adjustment && (
+              <button
+                className="pill"
+                onClick={() => edit(adjustment.patch)}
+                disabled={!!busy}
+              >
+                {adjustment.label}
+              </button>
+            )}
+          </div>
+        )}
         {busy ? (
           <p role="status">
             <LoaderCircle className="planning-spinner" size={18} /> {busy}
@@ -1369,26 +1484,28 @@ function App() {
         ) : (
           <div className="quick-actions">
             <button className="pill" onClick={() => choose(quickId, [item])}>
-              <Plus size={17} />
-              Build steps
+              <Plus size={17} /> Build steps
             </button>
             <button
               className="primary"
+              disabled={!!issue}
               aria-describedby={
-                converting && item.p.format === "jpg"
-                  ? "quick-jpg-background-note"
+                imageAction && quickImageNotes(item).length
+                  ? "quick-image-dialog-note"
                   : undefined
               }
               onClick={() => void process(false, true, item)}
             >
               <Download size={17} />
-              {converting
-                ? conversionDownloadLabel(item.p.format, files.length)
+              {action
+                ? item.id === "convert"
+                  ? action.title
+                  : "Download " + action.detail
                 : "Download now"}
             </button>
           </div>
         )}
-        {files.length > 1 && !converting && (
+        {files.length > 1 && !imageAction && (
           <small>Multiple results download together as a ZIP.</small>
         )}
       </article>
@@ -1729,6 +1846,27 @@ function App() {
             }
             change={change}
             execute={() => void process()}
+            download={directLabel ? () => void process(false, true) : undefined}
+            downloadLabel={directLabel}
+            receipt={
+              quickReceipt?.inputs === files && quickReceipt.plan === steps
+                ? quickReceipt.text
+                : undefined
+            }
+            adjustment={
+              directLabel && message && quickRecovery
+                ? {
+                    label: quickRecovery.label,
+                    apply: () =>
+                      change([
+                        step(steps[0].id, {
+                          ...steps[0].p,
+                          ...quickRecovery.patch,
+                        }),
+                      ]),
+                  }
+                : undefined
+            }
           />
         ) : (
           content
@@ -1898,25 +2036,36 @@ function App() {
                     className="quick-tools"
                   >
                     {homeShortcuts.map(({ id, label, color, Icon }) => {
-                      if (id === "convert" && homeConversion) {
-                        const format = homeConversion.p.format;
+                      const imageItem = homeImageActions.find(
+                        (item) => item.id === id,
+                      );
+                      if (imageItem) {
+                        const action = quickImageAction(
+                          imageItem,
+                          files.length,
+                        );
+                        const issue = quickImageIssue(imageItem);
                         return (
-                          <div className="quick-convert" key={id}>
-                            <div className="glass quick-convert-actions">
+                          <div
+                            className="quick-image-action"
+                            key={id}
+                            data-quick-tool={id}
+                          >
+                            <div className="glass quick-image-buttons">
                               <button
                                 type="button"
-                                className="primary quick-convert-download"
-                                aria-describedby={
-                                  format === "jpg"
-                                    ? "jpg-background-note"
-                                    : undefined
+                                className="primary quick-image-download"
+                                aria-label={action.label}
+                                aria-description={
+                                  quickImageNotes(imageItem).join(" ") ||
+                                  undefined
                                 }
-                                disabled={!!busy}
+                                disabled={!!busy || !!issue}
                                 onClick={() =>
-                                  void process(false, true, homeConversion)
+                                  void process(false, true, imageItem)
                                 }
                               >
-                                {busy && !modal ? (
+                                {quickRunning === id ? (
                                   <LoaderCircle
                                     size={17}
                                     className="planning-spinner"
@@ -1925,40 +2074,39 @@ function App() {
                                 ) : (
                                   <Download size={17} aria-hidden="true" />
                                 )}
-                                {busy && !modal
-                                  ? "Converting…"
-                                  : conversionDownloadLabel(
-                                      format,
-                                      files.length,
-                                    )}
+                                <span className="quick-image-label">
+                                  <span>
+                                    {quickRunning === id
+                                      ? "Working…"
+                                      : action.title}
+                                  </span>
+                                  {action.displayDetail && (
+                                    <small>{action.displayDetail}</small>
+                                  )}
+                                </span>
                               </button>
                               <button
                                 type="button"
-                                className="quick-convert-edit"
-                                aria-label="Edit conversion format or add steps"
+                                className="quick-image-edit"
+                                aria-label={
+                                  id === "convert"
+                                    ? "Edit conversion format or add steps"
+                                    : "Edit " +
+                                      label.toLowerCase() +
+                                      " settings or add steps"
+                                }
+                                title="Edit settings or add steps"
                                 aria-haspopup="dialog"
                                 disabled={!!busy}
-                                onClick={() => {
-                                  setQuickId(id);
-                                  setQuickFormat(format);
-                                  show("quick");
-                                }}
+                                onClick={() => openQuick(imageItem)}
                               >
                                 <SlidersHorizontal
                                   size={17}
                                   aria-hidden="true"
                                 />
-                                Edit
+                                <span>Edit</span>
                               </button>
                             </div>
-                            {format === "jpg" && (
-                              <p
-                                id="jpg-background-note"
-                                className="quick-convert-note"
-                              >
-                                {jpgBackgroundNote}
-                              </p>
-                            )}
                           </div>
                         );
                       }
@@ -1979,8 +2127,7 @@ function App() {
                                 id,
                                 preset ? [preset.item] : undefined,
                               );
-                            setQuickId(id);
-                            show("quick");
+                            openQuick(preset.item);
                           }}
                           disabled={!!busy}
                         >
@@ -2004,6 +2151,27 @@ function App() {
                   View all tools <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
+              {homeImageNotes.length > 0 && (
+                <p id="home-image-notes" className="quick-image-note">
+                  {homeImageNotes.map((note, index) => (
+                    <span key={note} id={"home-image-note-" + index}>
+                      {note}{" "}
+                    </span>
+                  ))}
+                </p>
+              )}
+              {quickReceipt?.inputs === files && !quickReceipt.plan && (
+                <div className="glass quick-receipt" role="status">
+                  <Check size={16} aria-hidden="true" />
+                  {quickReceipt.text}
+                  <button
+                    aria-label="Dismiss download confirmation"
+                    onClick={() => setQuickReceipt(undefined)}
+                  >
+                    <X size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             </div>
           </>
         )}

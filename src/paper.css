@@ -1150,7 +1150,7 @@ body {
 }
 @media (prefers-reduced-motion: no-preference) {
   .quick-tools > button,
-  .quick-tools > .quick-convert {
+  .quick-tools > .quick-image-action {
     animation: quick-arrive 0.38s cubic-bezier(0.18, 0.8, 0.28, 1) backwards;
   }
   .quick-tools > :nth-child(2) {
@@ -1434,43 +1434,71 @@ body {
   }
 }
 
-/* One conversion action with a separate format and workflow control. */
-.home-shortcuts:has(.quick-convert),
-.quick-tools:has(.quick-convert) {
-  align-items: flex-start;
-}
-.quick-tools:has(.quick-convert)::after {
-  top: 13px;
-}
-.quick-convert {
+/* The same download and edit controls for all three image shortcuts. */
+.home-shortcuts:has(.quick-image-action) {
   display: grid;
-  justify-items: stretch;
-  gap: 4px;
-  flex: none;
-}
-.quick-convert-actions {
-  display: inline-flex;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   align-items: stretch;
-  justify-content: center;
+  gap: 8px;
+  width: min(100%, 1000px);
+  max-width: none;
+}
+.home-shortcuts:has(.quick-image-action) .quick-tools {
+  display: contents;
+}
+.home-shortcuts:has(.quick-image-action) .quick-tools::after {
+  display: none;
+}
+.quick-image-action {
+  min-width: 0;
+}
+.quick-image-buttons {
+  display: flex;
+  align-items: stretch;
   padding: 2px;
   gap: 2px;
+  height: 100%;
 }
-.quick-convert button {
-  white-space: nowrap;
-  font-weight: 650;
+.quick-image-buttons button {
   border-radius: 99px;
+  font-weight: 650;
+  min-width: 0;
+  width: auto;
+  height: auto;
 }
-.quick-convert .primary {
+.quick-image-buttons .primary {
   flex: 1 1 auto;
-  padding: 7px 15px;
+  padding: 7px 10px;
+  background: color-mix(in srgb, var(--accent) 42%, white);
 }
-.quick-tools .quick-convert svg {
+.quick-tools > .quick-image-action:first-child .primary,
+.quick-image-buttons .primary:hover {
+  background: var(--accent);
+}
+.quick-tools .quick-image-buttons svg {
   color: inherit;
 }
-.quick-convert-edit {
-  padding: 7px 12px;
+.quick-image-label {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
-.quick-convert-note {
+.quick-image-label small {
+  font-size: 0.76rem;
+  font-weight: 550;
+}
+.quick-image-edit {
+  flex: none;
+  padding: 7px 11px;
+}
+.home-shortcuts:has(.quick-image-action) .browse-tools {
+  align-self: stretch;
+  height: auto;
+  min-width: 0;
+}
+.quick-image-note {
   margin: 0 auto;
   padding: 3px 8px;
   text-align: center;
@@ -1481,45 +1509,123 @@ body {
   border-radius: 8px;
   max-width: 100%;
 }
+.quick-receipt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  justify-self: center;
+  padding: 4px 5px 4px 12px;
+  background: #f8fffa;
+  color: #185c39;
+  font-size: 0.86rem;
+}
+.quick-receipt > svg {
+  flex: none;
+}
+.quick-receipt button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 6px;
+}
 .quick-choice .conversion-note {
   margin: 0 0 10px;
   line-height: 1.35;
   color: #40485e;
 }
-.quick-choice .quick-format {
+.quick-choice .quick-image-fields {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
   gap: 12px;
+  margin-bottom: 12px;
+}
+.quick-format,
+.quick-format label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.quick-format label {
+  grid-column: 1 / -1;
+}
+.quick-format .control-picker,
+.quick-format .control-text {
+  width: 100%;
+  min-width: 0;
+}
+.quick-adjustment {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 10px;
+}
+.quick-adjustment p {
+  margin: 0;
+}
+.quick-adjustment button {
+  justify-self: start;
+  min-height: 44px;
 }
 @media (max-width: 820px) {
-  .home-shortcuts:has(.quick-convert) {
-    display: flex;
-    flex-wrap: wrap;
+  .home-shortcuts:has(.quick-image-action) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 580px;
   }
-  .home-shortcuts:has(.quick-convert) .quick-tools > button,
-  .home-shortcuts:has(.quick-convert) > button {
-    flex: 1 1 calc((100% - 16px) / 3);
-    width: auto;
+  .home-shortcuts:has(.quick-image-action) .quick-image-download {
     height: auto;
-    min-width: 0;
-    align-self: stretch;
-    padding-inline: 5px;
+    width: auto;
+    padding: 6px 5px;
+    min-height: 48px;
+    gap: 3px;
   }
-  .quick-convert {
-    flex: 1 0 100%;
-    min-width: 0;
-  }
-  .home-shortcuts:has(.quick-convert) .quick-convert button {
+  .home-shortcuts:has(.quick-image-action) .quick-image-edit {
     height: auto;
-  }
-  .home-shortcuts:has(.quick-convert) .quick-convert-download {
-    flex: 1 1 auto;
     width: auto;
+    min-width: 42px;
+    padding: 6px;
   }
-  .home-shortcuts:has(.quick-convert) .quick-convert-edit {
-    flex: 0 0 auto;
-    width: auto;
-    padding-inline: 14px;
+}
+@media (max-width: 520px) {
+  .quick-image-edit span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .quick-image-download > svg {
+    display: none;
+  }
+  .quick-image-note {
+    font-size: 0.75rem;
+  }
+  .quick-image-label small {
+    font-size: 0.72rem;
+  }
+}
+
+@media (max-width: 520px) and (max-height: 680px) {
+  .home-overlay:has(.quick-image-action) h1 {
+    margin: 4px auto;
+    font-size: clamp(1.48rem, 7.4vw, 2rem);
+  }
+  .home-overlay:has(.quick-image-action) .home-controls {
+    gap: 4px;
+  }
+  .home-shortcuts:has(.quick-image-action) {
+    gap: 5px;
+  }
+  .quick-image-note {
+    padding: 2px 5px;
+  }
+  .quick-receipt {
+    position: fixed;
+    z-index: 8;
+    top: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(94%, 420px);
+    box-shadow: 0 6px 20px #17224236;
   }
 }

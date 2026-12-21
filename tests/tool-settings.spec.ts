@@ -41,7 +41,7 @@ for (const [width, height] of [
         await page.screenshot({
           path: test.info().outputPath(id + width + ".png"),
         });
-        const run = editor.getByRole("button", { name: "Run tool" });
+        const run = editor.locator(".studio-actions .primary");
         await expect(run).toBeInViewport({ ratio: 0.99, timeout: 1000 });
         if (!home) {
           await expect(run).toBeDisabled();

@@ -33,7 +33,9 @@ async function fixture(page) {
   };
 }
 async function result(page) {
-  await page.getByRole("button", { name: /Run tool|Run all steps/ }).click();
+  await page
+    .getByRole("button", { name: /^(Run tool|Run all steps|Review result)$/ })
+    .click();
   await page
     .locator(".output,[role=alert]")
     .first()
@@ -177,7 +179,7 @@ test("rejects invalid crop", async ({ page }) => {
   await openDirectory(page);
   await page.locator("[data-tool=crop]").click();
   await page.getByLabel("Width (px)").fill("900");
-  await page.getByRole("button", { name: "Run tool" }).click();
+  await page.getByRole("button", { name: "Download PNG", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Crop exceeds");
 });
 test("extension instruction handoff and local AI contract", async ({
