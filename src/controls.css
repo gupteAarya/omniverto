@@ -478,3 +478,10 @@ input.control-slider {
     display: none;
   }
 }
+
+:root {
+  --field-bg: #f5f5f7;
+  --field-line: #dedee5;
+  --control-ink: var(--surface-ink, #1d1d1f);
+  --control-muted: var(--surface-muted, #52525d);
+}

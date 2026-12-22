@@ -22,6 +22,7 @@ import {
 } from "./extension/catalog";
 import { catalog, searchTools, spec, type DirectoryTool } from "./tools";
 import "@fontsource-variable/inter";
+import "./design-system.css";
 import "./welcome.css";
 
 const repository = "https://github.com/gupteAarya/omniverto";

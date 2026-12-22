@@ -100,6 +100,7 @@ import {
   type RecentOutput,
 } from "./quick-tools";
 import "@fontsource-variable/inter";
+import "./design-system.css";
 import "./style.css";
 import "./paper.css";
 import "./agent-workspace.css";

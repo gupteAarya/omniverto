@@ -523,3 +523,16 @@ textarea.suite-text {
   inherits: true;
   initial-value: #ffeb55;
 }
+
+.suite-dialog {
+  background: #f7f7f9;
+  border: 1px solid #26263316;
+  box-shadow: 0 12px 38px #22223919;
+}
+.suite-choice button:first-child {
+  background: #ffffff;
+  border-color: #26263316;
+}
+.suite-choice[data-active="true"] button:first-child {
+  background: color-mix(in srgb, var(--swatch) 19%, white);
+}

@@ -876,3 +876,17 @@ main:has(.agent-stage) .home-overlay {
     position: static;
   }
 }
+
+.flow-board,
+.request-rail {
+  border-color: var(--surface-line);
+  box-shadow: var(--surface-float);
+}
+.flow-board {
+  background:
+    radial-gradient(#6e6e801e 1px, transparent 1.2px) 0 0/18px 18px,
+    #f9f9fb;
+}
+.request-rail {
+  background: var(--surface-card);
+}

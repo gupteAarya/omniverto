@@ -1,11 +1,18 @@
 /* Paper Studio shell */
 body {
   background:
-    radial-gradient(ellipse at 95% 20%, #ffdef6, transparent 52%),
-    linear-gradient(119deg, #deedff, #f6f5ff 54%, #f2e9ff);
+    radial-gradient(ellipse at 96% 12%, #f2e1f1, transparent 52%),
+    radial-gradient(ellipse at 0% 26%, #e3ecfb, transparent 56%),
+    var(--surface-base);
 }
 .home-overlay {
-  background: linear-gradient(#f3f6ffbb, #f4f3ffc7 75%, transparent);
+  background: linear-gradient(#f5f5f7e3, #f5f5f7c7 82%, transparent);
+}
+.home-overlay::before {
+  inset: 0 0 -24px;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  mask-image: linear-gradient(black 0%, black calc(100% - 42px), transparent);
 }
 .home-overlay,
 .tools-page .app-header {
@@ -96,12 +103,12 @@ body {
   border-color: color-mix(in srgb, var(--accent) 69%, white);
 }
 .home-overlay h1 {
-  font-size: clamp(2rem, 4.25vw, 4.8rem);
+  font-size: clamp(2rem, 5.25vw, 5.2rem);
   margin: clamp(16px, 3vh, 34px) auto 8px;
   line-height: 1.08;
   letter-spacing: -0.055em;
   color: #09090b;
-  font-weight: 800;
+  font-weight: var(--workspace-title-weight);
 }
 .home-description {
   font-size: clamp(0.94rem, 1.5vw, 1.4rem);
@@ -180,14 +187,14 @@ body {
 }
 .tile strong {
   font-size: clamp(1.06rem, 1.49vw, 1.66rem);
-  font-weight: 800;
+  font-weight: var(--workspace-title-weight);
   letter-spacing: -0.045em;
-  line-height: 1.06;
+  line-height: 1.12;
 }
 .tile small {
   font-size: clamp(0.85rem, 1.03vw, 1.1rem);
-  line-height: 1.28;
-  color: #343950;
+  line-height: 1.43;
+  color: var(--surface-muted);
 }
 .open-arrow {
   position: absolute;
@@ -546,7 +553,7 @@ body {
     display: none;
   }
   .home-overlay h1 {
-    font-size: clamp(1.65rem, 8.3vw, 2.55rem);
+    font-size: clamp(1.65rem, 8.7vw, 2.65rem);
     max-width: 12em;
   }
   .home-filters,
@@ -674,7 +681,7 @@ body {
   pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23n)' d='M0 0h120v120H0z'/%3E%3C/svg%3E")
     0/120px;
-  opacity: 0.085;
+  opacity: 0.025;
 }
 [data-tool="crop"] .operation svg {
   display: none;
@@ -746,6 +753,9 @@ body {
 @media (min-width: 631px) and (max-width: 940px) {
   .art {
     max-width: 160px;
+  }
+  .tile strong {
+    font-size: clamp(1.18rem, 2.15vw, 1.3rem);
   }
 }
 
@@ -1678,4 +1688,147 @@ body {
     padding: 3px 7px;
     width: 100%;
   }
+}
+
+/* Shared porcelain surfaces and quiet glass chrome. */
+.main-menu,
+.privacy,
+.header-actions .suite-switch,
+.browse-tools,
+.drop-hint,
+.bookmarks-shortcut,
+.extension-shortcut {
+  background: #ffffffbb;
+  border: 1px solid #ffffffdf;
+  box-shadow: var(--surface-float);
+  backdrop-filter: blur(18px) saturate(125%);
+  color: var(--surface-ink);
+}
+.main-menu .menu-indicator {
+  background: var(--accent);
+  box-shadow: inset 0 1px 0 #ffffffa0;
+}
+:is(.home-filters, .catalog-filters) button {
+  background: #ffffff77;
+  border: 1px solid var(--surface-line);
+  box-shadow: none;
+}
+:is(.home-filters, .catalog-filters) button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 #ffffff90;
+}
+.home-overlay h1 {
+  letter-spacing: var(--workspace-title-tracking);
+  color: #09090b;
+}
+.home-description,
+.catalog-heading > span {
+  color: var(--surface-muted);
+}
+.home-controls .dock {
+  background: linear-gradient(
+    110deg,
+    #fffffff5 64%,
+    color-mix(in srgb, var(--accent) 8%, white)
+  );
+}
+.home-controls .dock:not(:focus-within) {
+  box-shadow: var(--surface-float);
+}
+.catalog-heading h1 {
+  font-weight: var(--workspace-title-weight);
+  letter-spacing: var(--workspace-title-tracking);
+  color: #09090b;
+}
+.library-title h1 {
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+  color: var(--surface-ink);
+}
+.all-tools-header .catalog-search {
+  background: #ffffffda;
+  border-radius: 999px;
+  border-color: var(--surface-line);
+  box-shadow: none;
+}
+.all-tools-header .catalog-search:focus-within {
+  border-color: var(--control-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.all-tools-directory .outlined-category {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid #24243820;
+  border-radius: 0;
+  padding: 0 0 8px;
+  margin-block: 8px 24px;
+}
+.all-tools-directory .outlined-category legend {
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  padding-inline: 0 12px;
+}
+.outlined-category legend small {
+  background: #e8e8ed;
+  color: #53535e;
+  font-variant-numeric: tabular-nums;
+}
+.directory .grid,
+.all-tools-directory .grid {
+  gap: clamp(10px, 1vw, 16px);
+}
+.directory .tile {
+  border: 1px solid var(--surface-line);
+  border-radius: var(--surface-radius);
+  background: var(--surface-card);
+  box-shadow: none;
+  color: var(--surface-ink);
+  gap: 8px;
+}
+.directory .tile .open-arrow {
+  color: #6a6a75;
+  stroke-width: 2;
+  width: 17px;
+  height: 17px;
+}
+.directory .tile:focus-visible {
+  border-color: var(--control-focus);
+  outline: 2px solid var(--control-focus);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .directory .tile:hover {
+    background: #fffffff5;
+    border-color: color-mix(in srgb, var(--accent) 65%, #73737e);
+    box-shadow: var(--surface-float);
+  }
+  .directory .tile:hover .open-arrow {
+    color: var(--surface-ink);
+  }
+  :is(.home-filters, .catalog-filters) button:not([aria-pressed="true"]):hover {
+    background: #ffffff;
+    box-shadow: none;
+  }
+}
+.library-list > li,
+.library-list > .setting-row,
+.device-panel .setting-row,
+.recent-empty,
+.bookmarks-page .recent-empty {
+  background: var(--surface-card);
+  border: 1px solid var(--surface-line);
+  border-radius: var(--surface-radius);
+  box-shadow: none;
+}
+.library-list strong,
+.device-panel strong {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.bookmarks-popover,
+.device-panel {
+  background: #f7f7f9f8;
+  border: 1px solid var(--surface-line);
+  box-shadow: var(--surface-modal);
 }

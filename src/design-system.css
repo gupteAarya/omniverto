@@ -1,0 +1,14 @@
+:root {
+  --surface-ink: #1d1d1f;
+  --surface-muted: #52525d;
+  --surface-base: #f5f5f7;
+  --surface-card: #fff;
+  --surface-line: #26263316;
+  --surface-radius: 18px;
+  --surface-float: 0 5px 18px #2424380d;
+  --surface-modal: 0 12px 38px #22223919;
+  --display-weight: 680;
+  --display-tracking: -0.043em;
+  --workspace-title-weight: 800;
+  --workspace-title-tracking: -0.055em;
+}
