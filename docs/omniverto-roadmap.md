@@ -42,6 +42,8 @@ Home offers compatible shortcuts. Phase 2 makes the expected results visible bef
 
 ## Phase 4 — Improve Verto’s decisions
 
+**Implemented locally.** A fixed benchmark covers common media and document operations, unsupported clauses, exact parameter values, prompt-first and file-first starts, and edit preservation. Explicit supported requests use the local parser with or without AI. Unknown compound requests require clarification, while unfamiliar single requests can fall back to the enabled model and present a proposal for confirmation. The planner checks file types, size and time constraints, and private fields. Browser tests simulate both local-model availability states.
+
 1. Build a fixed set of everyday requests covering clear instructions, missing inputs, follow-up corrections and incompatible steps. Include file-first and prompt-first starts.
 2. Compare the expected operations, their order and the resulting files. Route clear supported commands locally. When clarification is necessary, ask about the missing choice and retain earlier edits.
 3. Check the same cases with local AI available and unavailable. Keep private fields out of prompts and saved presets.
@@ -49,6 +51,8 @@ Home offers compatible shortcuts. Phase 2 makes the expected results visible bef
 **Exit check** — Every baseline request either produces the expected result or asks the expected question. “Actually make that 200 KB” keeps the chosen format, crop and other steps. No unsupported request silently produces a different output.
 
 ## Phase 5 — Make repeated work faster
+
+**Implemented locally.** Home and All tools surface compatible saved and recent steps through **Use again**. The picker shows settings, distinguishes bookmarks from tab history and prioritises the active suite. Supported image and ZIP sequences offer direct download. File-specific decisions go through the editor. The regression test opens a saved Verto plan after reload and checks the new ZIP entries, JPEG dimensions and pixel colours.
 
 1. Bring compatible bookmarks and recent settings into the flow after upload. Use the active suite to rank suggestions while keeping the full catalogue accessible.
 2. Show exactly which settings will be reused. Ask again for file-specific choices such as a signature, redaction or crop area.

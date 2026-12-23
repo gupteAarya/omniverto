@@ -197,9 +197,11 @@ test("extension instruction handoff and local AI contract", async ({
       },
     }),
   );
-  await page.goto("/index.html#Shrink%20this%20for%20me");
+  await page.goto(
+    "/index.html#Make%20my%20picture%20suitable%20for%20a%20tight%20layout",
+  );
   await expect(page.getByLabel("File instructions")).toHaveValue(
-    "Shrink this for me",
+    "Make my picture suitable for a tight layout",
   );
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(
@@ -207,6 +209,7 @@ test("extension instruction handoff and local AI contract", async ({
   ).toBeChecked();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await page.getByLabel("Plan request").click();
+  await page.getByText("Yes, use this").click();
   await expect(page.getByLabel("Width (px)")).toHaveValue("435");
 });
 test("malformed archive rejected", async ({ page }) => {
@@ -359,11 +362,12 @@ test("streams registered steps before completion", async ({ page }) => {
     page.getByRole("switch", { name: "On-device AI" }),
   ).toBeChecked();
   await page.getByRole("button", { name: "Home", exact: true }).click();
-  await page.getByLabel("File instructions").fill("Rename and zip");
+  await page.getByLabel("File instructions").fill("Prepare a named bundle");
   await page.getByLabel("Plan request").click();
   await expect(page.locator(".workflow summary")).toHaveCount(1);
   await expect(page.getByText("Run all steps")).toHaveCount(0);
   await page.evaluate(() => (window as any).finishPlan());
+  await page.getByText("Yes, use this").click();
   await expect(page.locator(".workflow summary")).toHaveCount(2);
   await expect(page.getByText("Run all steps")).toBeEnabled();
 });

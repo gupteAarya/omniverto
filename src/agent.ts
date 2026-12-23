@@ -1,9 +1,25 @@
 import { requestedStep } from "./step-choices";
+import {
+  taskClauses,
+  exactTask,
+  requireRecognizedClause,
+  containsPrivateInstruction,
+  UnclearIntent,
+  UnmatchedTask,
+} from "./local-intent";
 import { extraCommand } from "./extra-commands";
 import { catalog, namedTool, step, videoToGif, type Step } from "./tools";
-import { validatePlan, planningFields, privateField } from "./remote-plan";
+import {
+  validatePlan,
+  planningFields,
+  privateField,
+  checkPlanSettings,
+} from "./remote-plan";
 import { check } from "./image";
 import { fileKind, normalize, limitOf, variant, outputKind } from "./workflow";
+
+class PngSizeLimit extends Error {}
+
 export function parse(
   query: string,
   files: File[],
@@ -39,9 +55,7 @@ export function parse(
     }
     return [step(exact.id)];
   }
-  const clauses = query.split(
-    /(?:,?\s+(?:and then|then)\s+|(?:,\s*|\s+(?:and|&|\+)\s+)(?=(?:convert|resize|zip|rename|turn|rotate|flip|mute|trim|compress|crop|merge|extract|remove|save|export|make|add|change|split|combine|create)\b))/i,
-  );
+  const clauses = taskClauses(query);
   if (clauses.length > 1) {
     for (const clause of clauses) {
       const items = parse(clause, files, kind, preferred);
@@ -143,7 +157,11 @@ export function parse(
   }
 
   const limitKB = limitOf(q);
-  const widthPx = q.match(/(\d+)\s*(?:px|pixels?|wide|width)/)?.[1];
+  const resolution = q.match(/(\d+)\s*(?:px|pixels?)?\s*[x×]\s*(\d+)/);
+  const widthPx =
+    resolution?.[1] ??
+    q.match(/(\d+)\s*(?:px|pixels?|wide|width)/)?.[1] ??
+    q.match(/^resize\b.*\s(\d+)[.!?]?$/)?.[1];
   if (
     /\b(?:to|into|as|create|make) (?:animated )?gif\b/.test(q) &&
     kind !== "gif"
@@ -178,23 +196,50 @@ export function parse(
   if (/\b(?:video|audio|gif)\b/.test(kind)) {
     const format = q.match(/(?:to|as)\s+(mp3|wav|m4a|webm|mp4)\b/);
     if (format) {
+      if (kind === "gif" && format[1] !== "mp4")
+        throw Error(
+          "GIF to video exports MP4. Choose MP4 or add a separate conversion step.",
+        );
+      if (limitKB && /\d+\s*[-–]\s*\d+\s*(?:kb|mb)/.test(q))
+        throw Error(
+          "Media compression supports a maximum file size. Remove the minimum size.",
+        );
       const audio = ["mp3", "wav", "m4a"].includes(format[1]);
-      return [
-        step(
-          kind === "gif"
-            ? "gVideo"
-            : audio
-              ? kind === "audio"
-                ? "aConvert"
-                : "vAudio"
-              : "vConvert",
-          { format: format[1] },
-        ),
-      ];
+      const conversion = requestedStep(
+        kind === "gif"
+          ? "gVideo"
+          : audio
+            ? kind === "audio"
+              ? "aConvert"
+              : "vAudio"
+            : "vConvert",
+        { format: format[1] },
+      );
+      if (!limitKB) return [conversion];
+      if (!["mp3", "mp4"].includes(format[1]))
+        throw Error(
+          "Target-size media compression exports MP3 or MP4. Choose one of those formats or remove the size limit.",
+        );
+      const compress = requestedStep(audio ? "aCompress" : "vCompress", {
+        maxKB: limitKB,
+      });
+      return (audio && kind === "audio") || (!audio && kind === "video")
+        ? [compress]
+        : [conversion, compress];
     }
-    if (widthPx && kind !== "audio" && !/crop/.test(q))
+    if (widthPx && kind !== "audio" && !/crop/.test(q)) {
+      if (resolution)
+        throw Error(
+          "Video and GIF resizing preserve the aspect ratio. Give the output width, or choose the crop tool.",
+        );
       plan.push(requestedStep(variant("resize", kind), { width: widthPx }));
-    if (limitKB) plan.push(step(variant("compress", kind), { maxKB: limitKB }));
+    }
+    if (limitKB && /\d+\s*[-–]\s*\d+\s*(?:kb|mb)/.test(q))
+      throw Error(
+        "Media compression supports a maximum file size. Remove the minimum size.",
+      );
+    if (limitKB)
+      plan.push(requestedStep(variant("compress", kind), { maxKB: limitKB }));
     else if (/\bcompress\b|make .*smaller/.test(q))
       plan.push(step(variant("compress", kind)));
     if (plan.length) return plan;
@@ -233,22 +278,42 @@ export function parse(
         )[kind],
       ),
     ];
-  const fmt = q.match(/\b(jpe?g|png|webp)\b/)?.[1]?.replace("jpeg", "jpg");
-  const dim = q.match(/(\d+)\s*(?:px)?\s*[x×]\s*(\d+)/);
-  const width = dim?.[1] || q.match(/(\d+)\s*(?:px|pixels?|wide|width)/)?.[1];
+  const target = q.match(
+    /\b(?:to|as|into) (jpe?g|png|webp|pdf|svg|gif|mp4|webm|mp3|wav|m4a|csv|xlsx|json)\b/,
+  )?.[1];
+  const fmt = (
+    target
+      ? target.match(/^(jpe?g|png|webp)$/)?.[1]
+      : q.match(/\b(jpe?g|png|webp)\b/)?.[1]
+  )?.replace("jpeg", "jpg");
   const range = q.match(/(\d+)\s*[-–]\s*(\d+)\s*(kb|mb)/);
   const limit = q.match(/(\d+(?:\.\d+)?)\s*(kb|mb)/);
   const pdf = kind === "pdf";
   if (/\bunzip\b|extract archive/.test(q)) plan.push(step("unzip"));
   if (/remove (?:the )?background/.test(q)) plan.push(step("remove"));
-  if (/\bcrop\b/.test(q) && dim)
-    plan.push(step(variant("crop", kind), { width: dim[1], height: dim[2] }));
+  if (/\bcrop\b/.test(q) && resolution)
+    plan.push(
+      step(variant("crop", kind), {
+        width: resolution[1],
+        height: resolution[2],
+      }),
+    );
   if (/rotate/.test(q) && /90|180|270/.test(q))
     plan.push(requestedStep("rotate", { degrees: q.match(/90|180|270/)![0] }));
-  if (width && !q.includes("crop"))
+  if (widthPx && !q.includes("crop")) {
+    if (kind === "pdf")
+      throw Error(
+        "PDF page sizes use points. Choose Resize PDF pages to set both dimensions.",
+      );
     plan.push(
-      requestedStep("resize", dim ? { width, height: dim[2] } : { width }),
+      requestedStep(
+        variant("resize", kind),
+        resolution
+          ? { width: widthPx, height: resolution[2] }
+          : { width: widthPx },
+      ),
     );
+  }
   if (
     /merge|combine/.test(q) &&
     (pdf || (kind === "unknown" && q.includes("pdf")))
@@ -256,25 +321,40 @@ export function parse(
     plan.push(step("merge"));
   if (/split/.test(q))
     plan.push(
-      step("split", { pages: q.match(/pages?\s+([\d,-]+)/)?.[1] || "all" }),
+      step("split", {
+        pages: q.match(/pages?\s+([\d,\s-]+)/)?.[1].trim() || "all",
+      }),
     );
   if (/\bocr\b|extract text/.test(q)) plan.push(step("text"));
-  if (!pdf && /\bpdf\b/.test(q) && !/extract|split|merge|combine/.test(q))
+  if (
+    !pdf &&
+    /\b(?:to|as|into) pdf\b/.test(q) &&
+    !/extract|split|merge|combine/.test(q)
+  )
     plan.push(step("pdf"));
   if (fmt && (!limit || fmt === "png" || pdf))
-    plan.push(step(pdf ? "render" : "convert", { format: fmt }));
+    plan.push(requestedStep(pdf ? "render" : "convert", { format: fmt }));
   if (limit) {
-    check(
-      fmt !== "png",
-      "PNG target-size compression is unavailable. Choose JPG or WebP.",
-    );
+    if (fmt === "png")
+      throw new PngSizeLimit(
+        "Target-size compression supports JPG and WebP. PNG can’t use this size limit.",
+      );
+    if (range && ((pdf && !fmt) || plan.some((s) => s.id === "pdf")))
+      throw Error(
+        "PDF compression supports a maximum file size. Remove the minimum size.",
+      );
     const k = limit[2] === "mb" ? 1000 : 1;
     plan.push(
-      step(pdf && !fmt ? "pdfCompress" : "compress", {
-        format: fmt || "jpg",
-        maxKB: String(+(range?.[2] ?? limit[1]) * k),
-        minKB: String(+(range?.[1] || 0) * k),
-      }),
+      requestedStep(
+        (pdf && !fmt) || plan.some((s) => s.id === "pdf")
+          ? "pdfCompress"
+          : "compress",
+        {
+          ...(fmt ? { format: fmt } : {}),
+          maxKB: String(+(range?.[2] ?? limit[1]) * k),
+          ...(range ? { minKB: String(+range[1] * k) } : {}),
+        },
+      ),
     );
   }
   if (!limit && /\bcompress\b|make .*smaller/.test(q))
@@ -290,6 +370,94 @@ export function parse(
     plan.push(step("zip"));
   return plan;
 }
+export function localPlan(
+  query: string,
+  files: File[],
+  inputKind?: string,
+  preferred: string[] = [],
+) {
+  let kind =
+    inputKind ??
+    (files.length && files.every((f) => fileKind(f) === fileKind(files[0]))
+      ? fileKind(files[0])
+      : "unknown");
+  // QR payloads and exact catalogue names can themselves contain conjunctions.
+  const clauses =
+    exactTask(query) ||
+    /^(?:make|create|generate) (?:a )?qr(?: code)? (?:for |of )/i.test(
+      query.trim(),
+    )
+      ? [query]
+      : taskClauses(query);
+  const steps: Step[] = [];
+  for (const clause of clauses) {
+    const normalized = normalize(clause).toLowerCase();
+    const source = normalized.match(
+      /^(?:(?:convert|turn|resize|compress|rotate|crop|trim|merge|split|combine) (?:from )?)?(?:(?:this|these|the|my) )?(image|photo|picture|svg|png|jpe?g|webp|pdf|video|audio|gif)s?\b/,
+    )?.[1];
+    const declared =
+      source && /^(?:photo|picture|png|jpe?g|webp)$/.test(source)
+        ? "image"
+        : source;
+    const svgImage =
+      kind === "svg" && /^(image|photo|picture)$/.test(source ?? "");
+    if (declared && kind !== "unknown" && kind !== declared && !svgImage) {
+      throw new UnclearIntent(
+        `This step specifies ${declared} files, but the available input is ${kind}. Check the file or change the step.`,
+      );
+    }
+    if (declared && kind === "unknown") kind = declared;
+    if (kind === "unknown" && /\b(?:to|into|as) gif\b/.test(normalized)) {
+      throw new UnclearIntent(
+        "Should the GIF be made from images or from a video? Specify the source or attach the file.",
+      );
+    }
+    const parsed = parse(clause, files, kind, preferred);
+    requireRecognizedClause(clause, parsed, clauses.length === 1);
+    const requestedFormat = normalized.match(
+      /\b(?:to|as|into) (jpg|jpeg|png|webp|pdf|gif|mp4|webm|mp3|wav|m4a|svg|csv|json|xlsx)\b/,
+    )?.[1];
+    const expectedKind =
+      requestedFormat &&
+      (
+        {
+          jpg: "image",
+          jpeg: "image",
+          png: "image",
+          webp: "image",
+          pdf: "pdf",
+          gif: "gif",
+          mp4: "video",
+          webm: "video",
+          mp3: "audio",
+          wav: "audio",
+          m4a: "audio",
+          svg: "svg",
+          csv: "csv",
+          json: "json",
+          xlsx: "xlsx",
+        } as Record<string, string>
+      )[requestedFormat];
+    // PDF/A retains its PDF type; format conversions must not silently keep an incompatible media kind.
+    const finalKind = parsed.reduce((input, s) => outputKind(s, input), kind);
+    if (expectedKind && finalKind === "unknown")
+      throw new UnclearIntent(
+        "Attach the source file or specify its type so Verto can select the right conversion.",
+      );
+    if (expectedKind && finalKind !== expectedKind)
+      throw new UnclearIntent(
+        "The requested output format is incompatible with the available tool. Choose a supported conversion.",
+      );
+    for (const item of parsed) {
+      checkPlanSettings(item);
+      steps.push(item);
+      kind = outputKind(item, kind);
+    }
+  }
+  check(steps.length <= 12, "You can add up to 12 steps.");
+  return steps;
+}
+
 export async function plan(
   query: string,
   files: File[],
@@ -305,6 +473,10 @@ export async function plan(
     "Describe a task in up to 2,000 characters.",
   );
   if (model) {
+    if (containsPrivateInstruction(query))
+      throw new UnclearIntent(
+        "Enter private values in the tool editor. I can help choose the tool without those details.",
+      );
     const api = (window as any).LanguageModel;
     check(api, "Local AI is unavailable. Turn it off to use quick commands.");
     report("Opening the on-device model…", []);
@@ -367,7 +539,7 @@ export async function plan(
       session.destroy();
     }
   }
-  const steps = parse(query, files, kind, preferred);
+  const steps = localPlan(query, files, kind, preferred);
   check(
     steps.length,
     "Try “Resize to 800px, convert to JPG and zip” or choose a tool.",
@@ -446,26 +618,28 @@ export type Clarification = {
   reason: string;
   suggestion?: string;
   command?: string;
+  proposal?: { steps: Step[]; source: string };
 };
 // Suggestions are previews. Only build the proposed workflow after confirmation.
 export function clarify(
   query: string,
   files: File[],
-  error: string,
+  failure: unknown,
   preferred: string[] = [],
 ): Clarification {
-  const q = query.toLowerCase();
+  const error = failure instanceof Error ? failure.message : String(failure);
+  const q = normalize(query).toLowerCase();
   const file = files[0];
-  const image =
-    !file || (file.type.startsWith("image/") && !/gif/.test(file.type));
+  const image = !file || ["image", "svg"].includes(fileKind(file));
   if (!q.trim() || q.length > 2000) return { reason: error };
-  if (/png/i.test(q) && /\d\s*(kb|mb)/i.test(q) && image) {
+  if (failure instanceof PngSizeLimit && image) {
     return {
-      reason:
-        "Target-size compression supports JPG and WebP. PNG can’t use this size limit.",
+      reason: error,
       suggestion: query.replace(/\bpng\b/gi, "JPG"),
     };
   }
+  if (!(failure instanceof UnmatchedTask)) return { reason: error };
+  if (/\d/.test(q)) return { reason: error };
   if (/smaller|shrink|compress|reduce|lighter/.test(q)) {
     const kind = file?.type.split("/")[0];
     const format =
@@ -516,9 +690,5 @@ export function clarify(
       reason: "I found one matching tool. Check that it covers your request.",
       suggestion: matches[0].label,
     };
-  return {
-    reason: error.startsWith("Try ")
-      ? "I couldn’t match that request. Tell me the file type and the result you want, for example “Resize to 800px”."
-      : error,
-  };
+  return { reason: error };
 }

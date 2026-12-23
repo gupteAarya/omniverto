@@ -1,49 +1,14 @@
 import { generates } from "./suite-catalog";
 import { spec, step, type Step } from "./tools";
-import { extensionKind, fileKind, supportsInput } from "./workflow";
+import { freshChoice, reusableStep } from "./reuse";
+import { conflict, extensionKind, fileKind, supportsInput } from "./workflow";
 
-type RecentRun = { kind: string; ids: string[]; presets: Map<string, Step> };
-
-// Never keep user text, credentials or file-specific content in a shortcut.
-const numericSettings = new Set([
-  "width",
-  "height",
-  "leftPct",
-  "topPct",
-  "maxKB",
-  "minKB",
-  "quality",
-  "degrees",
-  "scale",
-  "fps",
-  "speed",
-  "volume",
-  "threshold",
-  "tolerance",
-  "dpi",
-  "amount",
-  "padding",
-  "start",
-  "end",
-  "x",
-  "y",
-  "opacity",
-  "brightness",
-  "contrast",
-  "saturation",
-  "sharpness",
-]);
-function reusable(item: Step) {
-  const fields = spec(item.id).fields;
-  return (
-    fields.length > 0 &&
-    fields.every(([key, , , options]) =>
-      options
-        ? options.includes(item.p[key])
-        : numericSettings.has(key) && /^-?\d+(?:\.\d+)?$/.test(item.p[key]),
-    )
-  );
-}
+type RecentRun = {
+  kind: string;
+  ids: string[];
+  presets: Map<string, Step>;
+  steps: Step[];
+};
 
 export function quickPreset(
   id: string,
@@ -56,27 +21,9 @@ export function quickPreset(
     ?.run.presets.get(id);
   const item = step(id, previous?.p);
   const needsSetup =
-    [
-      "sign",
-      "redact",
-      "crop",
-      "pdfCrop",
-      "vCrop",
-      "gCrop",
-      "trim",
-      "aTrim",
-      "fill",
-      "pdfEdit",
-      "protect",
-      "unlock",
-      "secureZip",
-      "watermark",
-      "pdfMark",
-      "vMark",
-      "gText",
-      "perspective",
-      "subEdit",
-    ].includes(id) || spec(id).fields.some(([key]) => !item.p[key]?.trim());
+    !!freshChoice(id) ||
+    ["protect", "unlock", "secureZip"].includes(id) ||
+    spec(id).fields.some(([key]) => !item.p[key]?.trim());
   return { item, previous: !!previous, needsSetup };
 }
 export type RecentOutput = { file: File; run: RecentRun };
@@ -98,11 +45,20 @@ export function recentOutputs(
   outputs: File[],
 ): RecentOutput[] {
   // All files from one batch share one vote, even after Recents trims the list.
+  const safe = steps.map(reusableStep);
   const run = {
+    steps: safe,
     kind: selectionKind(inputs),
     ids: [...new Set(steps.map((s) => s.id))],
     presets: new Map(
-      steps.filter(reusable).map((s) => [s.id, step(s.id, s.p)]),
+      safe
+        .filter(
+          (s, i) =>
+            !freshChoice(s.id) &&
+            Object.keys(s.p).length &&
+            Object.keys(s.p).every((key) => s.p[key] === steps[i].p[key]),
+        )
+        .map((s) => [s.id, s]),
     ),
   };
   return outputs.map((file) => ({ file, run }));
@@ -118,7 +74,7 @@ const defaults: Record<string, string[]> = {
   tiff: ["cmyk", "base64"],
   raw: ["rawPhoto"],
   hdr: ["hdr"],
-  svg: ["svgOpt", "base64"],
+  svg: ["svgOpt", "base64", "convert"],
   srt: ["subEdit"],
   css: ["minify"],
   js: ["minify"],
@@ -142,15 +98,18 @@ const batchTools: Record<string, string> = {
   audio: "aMerge",
 };
 
-function available(id: string, kind: string, count: number) {
-  if (["vMix", "vReplace"].includes(id)) return kind === "video+audio";
-  if (id === "vSub") return kind === "video+srt";
-  if (generates(id) || !supportsInput(id, kind)) return false;
-  if (["vMerge", "aMerge"].includes(id)) return count >= 2 && count <= 20;
+function countIssue(id: string, count: number) {
+  if (["vMerge", "aMerge"].includes(id))
+    return count < 2 || count > 20 ? "2–20" : undefined;
   if (["compareImages", "pdfCompare", "docDiff"].includes(id))
-    return count === 2;
+    return count !== 2 ? "exactly two" : undefined;
+  if (id === "subEdit" && count !== 1) return "exactly one";
+  if (id === "gif") return count < 2 || count > 40 ? "2–40" : undefined;
   if (
+    count < 2 &&
     [
+      "combine",
+      "merge",
       "collage",
       "duplicates",
       "makeWebp",
@@ -159,10 +118,13 @@ function available(id: string, kind: string, count: number) {
       "sprite",
     ].includes(id)
   )
-    return count > 1;
-  if (id === "gif") return count >= 2 && count <= 40;
-  if (["combine", "merge"].includes(id)) return count >= 2;
-  return true;
+    return "at least two";
+}
+
+function available(id: string, kind: string, count: number) {
+  if (["vMix", "vReplace"].includes(id)) return kind === "video+audio";
+  if (id === "vSub") return kind === "video+srt";
+  return !generates(id) && supportsInput(id, kind) && !countIssue(id, count);
 }
 
 export function fileToolFilter(files: File[]) {
@@ -228,4 +190,99 @@ export function quickTools(
     .filter((id) => available(id, kind, files.length))
     .slice(0, 3)
     .map(spec);
+}
+
+export type BookmarkPlan = { name: string; steps: Step[] };
+export type RepeatPlan = { steps: Step[]; saved: boolean };
+
+export function reuseIssue(files: File[], steps: Step[]) {
+  if (!files.length) return;
+  const id = steps[0].id;
+  if (generates(id))
+    return "This tool creates a new file without using your upload.";
+  const issue = conflict(files, steps);
+  if (issue) return issue.reason;
+  // The count after a split or extraction depends on the actual contents.
+  // Leave that check to the engine instead of assuming one output per file.
+  let count: number | undefined = files.length;
+  for (const [index, item] of steps.entries()) {
+    const { id } = item;
+    if (
+      ["vMix", "vReplace", "vSub"].includes(id) &&
+      (index || !fileToolFilter(files)(id))
+    )
+      return id === "vSub"
+        ? "Choose one video and one SRT file."
+        : "Choose one video and one audio file.";
+    const required = count !== undefined && countIssue(id, count);
+    if (required)
+      return (
+        spec(id).label +
+        " needs " +
+        required +
+        " compatible " +
+        (required === "exactly one" ? "file." : "files.")
+      );
+    if (
+      [
+        "merge",
+        "combine",
+        "pdf",
+        "gif",
+        "zip",
+        "collage",
+        "stitch",
+        "aMerge",
+        "vMerge",
+        "makeWebp",
+        "makeApng",
+        "vMix",
+        "vReplace",
+        "vSub",
+      ].includes(id)
+    )
+      count = 1;
+    else if (
+      [
+        "split",
+        "render",
+        "unzip",
+        "archive",
+        "tiles",
+        "vFrames",
+        "gFrames",
+        "embedded",
+        "responsive",
+        "carousel",
+        "printSheet",
+        "sprite",
+      ].includes(id)
+    )
+      count = undefined;
+  }
+}
+
+export function repeatPlans(
+  files: File[],
+  bookmarks: BookmarkPlan[],
+  history: RecentOutput[],
+  priority: string[],
+): RepeatPlan[] {
+  if (!files.length) return [];
+  const seen = new Set<string>();
+  const plans: RepeatPlan[] = [];
+  function add(steps: Step[], saved: boolean) {
+    const key = JSON.stringify(steps);
+    if (seen.has(key) || reuseIssue(files, steps)) return;
+    seen.add(key);
+    plans.push({ steps, saved });
+  }
+  for (const item of [...bookmarks].reverse()) add(item.steps, true);
+  const kind = selectionKind(files);
+  for (const run of new Set(history.map((entry) => entry.run)))
+    if (run.kind === kind) add(run.steps, false);
+  const rank = new Map(priority.map((id, i) => [id, i]));
+  const score = ({ steps }: RepeatPlan) =>
+    Math.min(...steps.map(({ id }) => rank.get(id) ?? priority.length));
+  return plans.sort((a, b) => score(a) - score(b));
 }

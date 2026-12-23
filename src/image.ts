@@ -23,7 +23,60 @@ export function canvas(w: number, h: number) {
   c.height = h;
   return c.getContext("2d", { willReadFrequently: true })!;
 }
+export function isSvg(file: File) {
+  return file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+}
+
+// Load as an image resource only. Never insert uploaded markup into the page.
+// A viewBox alone otherwise gets a browser-dependent default viewport.
+export async function decodeSvg(file: File) {
+  const source = await file.text();
+  const invalid =
+    "Cannot decode " +
+    file.name +
+    ". Choose a valid SVG with a size or viewBox.";
+  check(!/<!ENTITY/i.test(source), "Choose an SVG without XML entities.");
+  const doc = new DOMParser().parseFromString(source, "image/svg+xml");
+  const svg = doc.documentElement;
+  check(svg instanceof SVGSVGElement, invalid);
+  const box = svg.viewBox.baseVal;
+  const relative = (name: string) => {
+    const value = svg.getAttribute(name)?.trim();
+    return !value || value === "auto" || value.endsWith("%");
+  };
+  if (relative("width") && relative("height")) {
+    check(box.width > 0 && box.height > 0, invalid);
+    svg.setAttribute("width", String(box.width));
+    svg.setAttribute("height", String(box.height));
+  }
+  const url = URL.createObjectURL(
+    new Blob([new XMLSerializer().serializeToString(svg)], {
+      type: "image/svg+xml",
+    }),
+  );
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode().catch(() => {
+      throw Error(invalid);
+    });
+    check(
+      validCanvasSize(img.naturalWidth, img.naturalHeight),
+      "SVG dimensions must fit within 24 MP and 16,384 px per side.",
+    );
+    return img;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function read(f: File) {
+  if (isSvg(f)) {
+    const img = await decodeSvg(f);
+    const c = canvas(img.naturalWidth, img.naturalHeight);
+    c.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight);
+    return c;
+  }
   const img = await createImageBitmap(f).catch(() => {
     throw Error("Cannot decode " + f.name + " as an image.");
   });
@@ -60,7 +113,7 @@ export async function encode(
   );
 }
 export function scale(
-  src: HTMLCanvasElement,
+  src: HTMLCanvasElement | HTMLImageElement,
   w: number,
   h: number,
   fit = "Stretch",
@@ -157,6 +210,17 @@ export function resizeDimensions(w: number, h: number, p: Params) {
 }
 
 export async function image(f: File, id: string, p: Params, locked = false) {
+  // Draw vectors at the final resolution, avoiding a low-resolution bitmap
+  // intermediate when enlarging icons or other small artwork.
+  if (id === "resize" && isSvg(f)) {
+    const svg = await decodeSvg(f);
+    const { width, height } = resizeDimensions(
+      svg.naturalWidth,
+      svg.naturalHeight,
+      p,
+    );
+    return encode(scale(svg, width, height, p.fit));
+  }
   let c = await read(f);
   const src = c.canvas,
     { width: w, height: h } = src;

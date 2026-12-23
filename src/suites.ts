@@ -287,10 +287,13 @@ export function useSuites() {
     ],
     [active],
   );
-  const priority =
-    active.id === "general" && !state.saved.includes(active)
-      ? []
-      : [...new Set([...active.pins, ...active.quick, ...order])];
+  const priority = useMemo(
+    () =>
+      active.id === "general" && !state.saved.includes(active)
+        ? []
+        : [...new Set([...active.pins, ...active.quick, ...order])],
+    [active, state.saved, order],
+  );
   return {
     active,
     all,

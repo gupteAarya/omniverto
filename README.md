@@ -29,11 +29,21 @@ Generators start a sequence. Try **Gradient generator → Social media image res
 
 ## Quick tools
 
+SVG artwork can go straight into common image edits such as resizing, cropping, compression and conversion. Omniverto renders it locally as pixels. Resize draws at the requested resolution and exports PNG, so you can follow it with JPG conversion and ZIP. Use **SVG optimiser** to keep vector paths. Use self-contained artwork with explicit dimensions or a viewBox. External resources, scripts and custom XML entities are unsupported. Rendering is limited to 24 MP and 16,384 pixels per side.
+
 After an upload, Home shows three shortcuts beside **View all tools**. They match the selected file types and batch size. A second PDF makes **Merge PDF** available. A video with an SRT file suggests **Add subtitles**. A video with an audio file suggests mixing or replacing its soundtrack. Other mixed batches get general file utilities.
 
 For each file type, shortcuts favor tools used most often in successful runs in **Recents**, with newer runs breaking ties. Compatible tools from the active suite come next, followed by general suggestions. A batch counts once per tool. Clearing Recents or reloading the tab resets the ranking.
 
 When image conversion, compression or resizing is suggested, the shortcut displays its output format or target and downloads in one click. **Edit** opens the relevant settings, a preview and the option to build steps. Image compression verifies each file against its size range, and resizing verifies the actual pixel dimensions. Home confirms the measured output and offers an adjustment when the size range or dimensions cannot be met. JPG fills transparent areas with white, compression may reduce dimensions, and batches are labelled as ZIP downloads. The original files stay attached to Home. For other shortcuts, choose **Download now** to run the suggested tool locally or **Build steps** to edit it and add more tools. The popup shows the last compatible settings from Recents when available, otherwise the defaults. Only supported numeric settings and fixed choices are reused. Tools requiring private details or manual setup open in the editor. Multiple outputs download in one ZIP and remain individually available in Recents.
+
+### Use again
+
+Upload files on Home or in All tools. **Use again** appears when a bookmark or recent sequence matches the upload. It shows the steps and their settings, with tools from your active suite ranked first. Identical plans appear once. Open **Bookmarks** to see why a saved sequence does not match the current selection. File type and batch size are checked up front where possible. Counts that depend on the contents of a PDF, archive or video are checked during processing.
+
+Try “Resize to 800px, convert to JPG and zip” in Verto, run the steps and choose **Save steps**. Reload, attach a new batch, then choose **Use again → Run & download**. Direct replay supports combinations of image resize, format conversion, rotation, flip and ZIP. Other sequences open for review in the editor.
+
+Save a finished sequence from its results or the bookmark button in **Recents**. Recents holds up to 20 output files in this tab. Clearing the list or reloading removes those suggestions. Bookmarks store tool IDs and reusable settings on this device. Free text, passwords, source data, custom file order, page selections, crop areas and trim points reset to defaults, including when older bookmarks are loaded. Review sensitive choices such as signatures and redactions on each new batch.
 
 ### Merge and split PDFs
 
@@ -49,7 +59,7 @@ The assistant keeps a conversation for the open workflow. Try **Move step 2 befo
 
 Single-step tools such as QR code, barcode and gradient generators and common image editors offer **Download** directly in the editor. The export uses the current settings, retains the source and adds the result to Recents. **Review result** opens the full result view if needed. With files attached, choose **Run & download** on a ready Verto plan to save the result immediately. Multiple outputs download as one ZIP. The individual results stay available in the editor. Choose **Review result**, **Run tool** or **Run all steps** when you want to inspect results before downloading. If a step needs a file and none is attached, Run opens the file picker. Verto flags PDF compression because it can flatten forms and remove selectable text.
 
-Quick commands work locally without an account. Compatible Chrome installations can use the on-device model. The editor checks file types and suggests compatible alternatives. File extensions and reported types are hints. Invalid content, codecs and some incompatible settings are detected only during processing.
+Quick commands work locally without an account. Explicit supported requests are planned locally even when on-device AI is enabled. An unclear step in a compound request prompts for clarification, and unfamiliar single requests may use the on-device model when available. Confirm its proposed steps before running. The editor checks file types and suggests compatible alternatives. File extensions and reported types are hints. Invalid content, codecs and some incompatible settings are detected only during processing.
 
 ## Controls and motion
 
@@ -67,7 +77,7 @@ Pick a tool on Home or All tools. Add files directly in the editor, drop them on
 - Drag the yellow handles over the waveform or video frames, then choose **Play selection** to check the cut. Playback depends on browser codec support and trimming controls require a known duration. Waveforms are available for decodable audio up to 15 MB.
 - Choose **Add step** to combine tools. Use **Your steps** on the right (along the bottom on phones) to select, move or remove a step. Editing a later step processes earlier steps locally. Select **Run all steps** to export.
 
-Verto flags the first edit that needs input before you run the steps. For example, “Resize to 800px, convert to JPG and zip” runs without a second size prompt, while “Resize to 800px then crop” pauses on the resized image so you can choose the crop. Choose **Continue** to accept or **Stop** to return without exporting. A batch shares one set of settings. A saved custom file order requires the same number of inputs.
+Verto flags the first edit that needs input before you run the steps. For example, “Resize to 800px, convert to JPG and zip” runs without a second size prompt, while “Resize to 800px then crop” pauses on the resized image so you can choose the crop. Choose **Continue** to accept or **Stop** to return without exporting. A batch shares one set of settings. Reused steps start in the new upload order.
 
 ## Optional cloud planning
 
@@ -130,7 +140,7 @@ The [feature checklist](docs/feature-audit.md) maps all 70 requested operations 
 ## Implementation
 
 - `src/tools.ts` registers 178 tools, including definitions in `src/directory.ts`, `src/expansion.ts` and `src/suite-catalog.ts`. `src/suites.ts` uses their IDs for workspace membership. All seven categories remain available in every suite.
-- `src/agent.ts` maps quick commands or Chrome LanguageModel JSON to registered steps. The model requires a compatible device and may need a download. Quick commands recognize a limited vocabulary and can omit unsupported requests. Always check the preview. No arbitrary code runs from model output.
+- `src/agent.ts` maps quick commands or Chrome LanguageModel JSON to registered steps. The model requires a compatible device and may need a download. Quick commands recognize a limited vocabulary and ask for clarification when the complete request is unrecognized. The planner checks explicitly supported size limits and compatible input/output types before accepting a plan. No arbitrary code runs from model output.
 - `src/engine.ts` applies steps to a batch in order. Images, PDFs, documents, video, GIFs and audio have dedicated modules. Inspect checks common binary signatures. Downloads are created with object URLs.
 - `public/extension.js` handles Manifest V3 commands and context menus. `src/extension/` contains the side panel and capture logic. Website and extension share one build.
 - GSAP animates tool entry. Reduced-motion settings are respected.

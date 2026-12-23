@@ -1,3 +1,6 @@
+import type { RecentOutput } from "./quick-tools";
+import { planName } from "./reuse";
+import type { Step } from "./tools";
 import { Toggle } from "./Controls";
 import { canPlan, modelMessages, type ModelStatus } from "./agent";
 import { useEffect, useState } from "react";
@@ -33,7 +36,17 @@ export function PaperFolder({
   );
 }
 
-function RecentRow({ file, preview }: { file: File; preview: () => void }) {
+function RecentRow({
+  file,
+  preview,
+  plan,
+  save,
+}: {
+  file: File;
+  preview: () => void;
+  plan: Step[];
+  save?: () => void;
+}) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     const url = URL.createObjectURL(file);
@@ -58,9 +71,20 @@ function RecentRow({ file, preview }: { file: File; preview: () => void }) {
             {new Intl.NumberFormat(undefined, {
               maximumFractionDigits: 1,
             }).format(file.size / 1000)}{" "}
-            KB
+            KB · {planName(plan)}
           </small>
         </span>
+      </button>
+      <button
+        className="recent-save"
+        disabled={!save}
+        onClick={save}
+        aria-label={
+          (save ? "Bookmark steps for " : "Bookmarked steps for ") + file.name
+        }
+        title={save ? "Bookmark steps" : "Bookmarked"}
+      >
+        <Bookmark size={17} fill={save ? "none" : "currentColor"} />
       </button>
       <a href={url} download={file.name} aria-label={"Download " + file.name}>
         <Download size={18} />
@@ -70,12 +94,16 @@ function RecentRow({ file, preview }: { file: File; preview: () => void }) {
 }
 
 export function Recents({
-  files,
+  history,
+  savedKeys,
+  save,
   preview,
   browse,
   clear,
 }: {
-  files: File[];
+  history: RecentOutput[];
+  savedKeys: Set<string>;
+  save: (plan: Step[]) => void;
   preview: (f: File) => void;
   browse: () => void;
   clear: () => void;
@@ -86,14 +114,24 @@ export function Recents({
         <h1>
           <span className="highlight">Recents</span>
         </h1>
-        {files.length > 0 && <button onClick={clear}>Clear list</button>}
+        {history.length > 0 && <button onClick={clear}>Clear list</button>}
       </div>
-      {files.length ? (
+      {history.length ? (
         <>
           <p>Newest first. Reloading or closing this tab clears the list.</p>
           <ul className="library-list">
-            {files.map((f, i) => (
-              <RecentRow key={i + f.name} file={f} preview={() => preview(f)} />
+            {history.map(({ file, run }, i) => (
+              <RecentRow
+                key={i + file.name}
+                file={file}
+                preview={() => preview(file)}
+                plan={run.steps}
+                save={
+                  savedKeys.has(JSON.stringify(run.steps))
+                    ? undefined
+                    : () => save(run.steps)
+                }
+              />
             ))}
           </ul>
         </>

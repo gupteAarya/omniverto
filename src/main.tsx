@@ -31,7 +31,7 @@ import { Comparison, LivePreview } from "./Comparison";
 import { MediaControls } from "./MediaControls";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
 import {
   FileArchive,
@@ -63,6 +63,7 @@ import {
   Search,
   Trash2,
   Bookmark,
+  RotateCcw,
 } from "lucide-react";
 import {
   catalog,
@@ -90,15 +91,25 @@ import {
   outputKind,
   summary,
 } from "./workflow";
-import { remotePlan, plannerURL, privateField } from "./remote-plan";
+import { remotePlan, plannerURL, checkPlanSettings } from "./remote-plan";
+import {
+  containsPrivateInstruction,
+  UnclearIntent,
+  taskClauses,
+} from "./local-intent";
 import { archive, run } from "./engine";
 import {
   fileToolFilter,
   quickTools,
   quickPreset,
   recentOutputs,
+  repeatPlans,
+  reuseIssue,
+  type BookmarkPlan,
   type RecentOutput,
 } from "./quick-tools";
+import { freshChoice, reusableStep, planName } from "./reuse";
+import { RepeatPlans } from "./RepeatPlans";
 import "@fontsource-variable/inter";
 import "./design-system.css";
 import "./style.css";
@@ -373,44 +384,42 @@ function App() {
       })
       .catch((error) => M(error.message));
   }, []);
-  const [bookmarks, setBookmarks] = useState<{ name: string; steps: Step[] }[]>(
-    () => {
-      try {
-        const saved = JSON.parse(
-          localStorage.getItem("omniverto.bookmarks") || "[]",
-        );
-        return Array.isArray(saved)
-          ? saved.filter(
+  const [bookmarks, setBookmarks] = useState<BookmarkPlan[]>(() => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem("omniverto.bookmarks") || "[]",
+      );
+      return Array.isArray(saved)
+        ? saved
+            .filter(
               (item) =>
-                typeof item.name === "string" &&
+                typeof item?.name === "string" &&
                 Array.isArray(item.steps) &&
                 item.steps.length &&
                 item.steps.every(
                   (s: Step) =>
-                    catalog.some((t) => t.id === s.id) &&
+                    catalog.some((t) => t.id === s?.id) &&
                     s.p &&
                     typeof s.p === "object",
                 ),
             )
-          : [];
-      } catch {
-        return [];
-      }
-    },
+            .map((item: BookmarkPlan) => ({
+              name: item.name,
+              steps: item.steps.map(reusableStep),
+            }))
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const savedKeys = useMemo(
+    () => new Set(bookmarks.map(({ steps }) => JSON.stringify(steps))),
+    [bookmarks],
   );
   function saveBookmark(name: string, savedSteps: Step[]) {
-    const copy = savedSteps.map((s) =>
-      step(
-        s.id,
-        Object.fromEntries(
-          Object.entries(s.p).filter(
-            ([key]) => key !== "name" && !privateField(s.id, key),
-          ),
-        ),
-      ),
-    );
-    setBookmarks((current) => [...current, { name, steps: copy }]);
-    setSavedPlan(savedSteps);
+    const copy = savedSteps.map(reusableStep);
+    if (!savedKeys.has(JSON.stringify(copy)))
+      setBookmarks((current) => [...current, { name, steps: copy }]);
   }
   useEffect(() => {
     try {
@@ -453,7 +462,12 @@ function App() {
   }>();
   const [quickRunning, setQuickRunning] = useState("");
   const [quickRecovery, setQuickRecovery] = useState<QuickAdjustment>();
-  const [savedPlan, setSavedPlan] = useState<Step[] | null>(null);
+  const bookmarked = useMemo(
+    () =>
+      savedKeys.size > 0 &&
+      savedKeys.has(JSON.stringify(steps.map(reusableStep))),
+    [savedKeys, steps],
+  );
   const [problem, setProblem] = useState<Clarification | null>(null);
   const [chat, setChat] = useState<{ request?: string; reply?: string }[]>([]);
   const [past, setPast] = useState<Step[][]>([]);
@@ -887,6 +901,7 @@ function App() {
     const paste = (e: ClipboardEvent) => {
       if (
         modal !== "quick" &&
+        modal !== "repeat" &&
         !busy &&
         !editing &&
         e.clipboardData?.files.length
@@ -906,6 +921,11 @@ function App() {
     A("");
     R([]);
     show("work");
+  }
+  function openSaved(plan: Step[]) {
+    setBookmarkPopup(false);
+    choose(plan[0].id, plan.map(reusableStep));
+    A("Saved steps");
   }
   function change(next: Step[]) {
     if (agentOpen && steps.length) {
@@ -1054,7 +1074,10 @@ function App() {
     try {
       if (command.length > 2000)
         throw Error("Describe a task in up to 2,000 characters.");
-      const edit = directEdit(command, base);
+      const edit =
+        taskClauses(command).length === 1
+          ? directEdit(command, base)
+          : undefined;
       const local = () =>
         plan(
           command,
@@ -1068,23 +1091,30 @@ function App() {
         );
       const generate = async () => {
         if (edit) return { steps: edit, source: "Quick commands" };
-        if (cloud)
+        if (cloud) {
+          if (containsPrivateInstruction(command))
+            throw new UnclearIntent(
+              "Enter private values in the local tool editor before using a planner.",
+            );
           return remotePlan(
             command,
             kind === "unknown" ? kinds : [kind],
             signal,
             suites.priority,
           );
-        if (!useModel) return local();
-        if (
-          previous.length ||
-          (files.length && /\d+\s*(?:px|kb|mb|pixels)|\bgif\b/i.test(command))
-        ) {
-          try {
-            return await local();
-          } catch {
-            /* Ask the model about unfamiliar edits. */
-          }
+        }
+        try {
+          return await local();
+        } catch (error) {
+          // Only unfamiliar, single, non-sensitive requests should reach AI.
+          // A known task with an invalid setting or an unclear multi-step plan
+          // needs an answer from the user instead of an invented operation.
+          if (
+            !useModel ||
+            !(error instanceof UnclearIntent) ||
+            !error.mayUseModel
+          )
+            throw error;
         }
         try {
           return await plan(
@@ -1101,25 +1131,34 @@ function App() {
             base,
             suites.priority,
           );
-        } catch {
+        } catch (error) {
           if (signal.aborted) return;
           void checkModel().then(U);
-          const fallback = await local();
-          requestClarification({
-            reason:
-              "The local model couldn’t plan this request. Quick commands found a possible match.",
-            suggestion: fallback.steps
-              .map((s) => spec(s.id).label + " · " + describe(s))
-              .join(" → "),
-            command: request,
-          });
+          throw error;
         }
       };
       const result = await generate();
       if (!result || signal.aborted) return;
       const next = edit ?? integrate(base, result.steps, command);
       if (next.length > 12) throw Error("You can add up to 12 steps.");
+      next.forEach(checkPlanSettings);
+      const incompatibility = conflict(files, next);
+      if (incompatibility) {
+        requestClarification({ reason: incompatibility.reason });
+        return;
+      }
       if (useModel && status !== "available") void checkModel().then(U);
+      if (result.source !== "Quick commands") {
+        requestClarification({
+          reason:
+            "Verto interpreted your request. Confirm these suggested steps before using them.",
+          suggestion: next
+            .map((s) => spec(s.id).label + " · " + describe(s))
+            .join(" → "),
+          proposal: { steps: next, source: result.source },
+        });
+        return;
+      }
       if (previous.length) change(next);
       else {
         S(next);
@@ -1136,7 +1175,7 @@ function App() {
       requestClarification(
         cloud
           ? { reason: err(e) }
-          : clarify(command, files, err(e), suites.priority),
+          : clarify(command, files, e, suites.priority),
       );
     } finally {
       if (planner.current === controller) {
@@ -1187,9 +1226,15 @@ function App() {
     if (value) reviewed.current.set(value, files);
     editing.resume(value);
   }
-  async function process(zip = false, download = false, quick?: Step) {
+  async function process(
+    zip = false,
+    download = false,
+    shortcut?: Step | Step[],
+  ) {
+    const repeat = Array.isArray(shortcut) ? shortcut : undefined;
+    const quick = Array.isArray(shortcut) ? undefined : shortcut;
     if (busy) return;
-    if (!zip && !quick && missingFiles) {
+    if (!zip && !shortcut && missingFiles) {
       picker.current?.click();
       return;
     }
@@ -1202,12 +1247,14 @@ function App() {
     const directStudio =
       download &&
       !zip &&
-      !quick &&
+      !shortcut &&
       !agentOpen &&
       workflow === "work" &&
       (!!studioDownloadLabel(steps, files) ||
         (steps.length === 1 && isPdfExport(steps[0].id, files)));
-    const imageCandidate = quick ?? (directStudio ? steps[0] : undefined);
+    const imageCandidate =
+      quick ??
+      (repeat?.length === 1 ? repeat[0] : directStudio ? steps[0] : undefined);
     try {
       const inputs = zip ? results : files;
       const quickImage =
@@ -1219,34 +1266,46 @@ function App() {
         : [];
       const pdfCandidate =
         imageCandidate ??
-        (download && !zip && steps.length === 1 ? steps[0] : undefined);
+        (download && !repeat && !zip && steps.length === 1
+          ? steps[0]
+          : undefined);
       const quickPdf =
         pdfCandidate && isPdfExport(pdfCandidate.id, inputs)
           ? pdfCandidate
           : undefined;
-      const pdfExpected = quickPdf
+      let pdfExpected = quickPdf
         ? pdfExportPlan(quickPdf, await inspectPdfBatch(inputs))
         : undefined;
-      const operations = quick ? [quick] : zip ? [step("zip")] : steps.slice();
+      const operations =
+        repeat?.slice() ??
+        (quick ? [quick] : zip ? [step("zip")] : steps.slice());
       const out = await run(
         inputs,
         operations,
         B,
         async (batch, index, item) => {
-          if (!agentOpen || zip || !batch.length) return item;
-          const reason = pendingReview(item);
+          if (zip || shortcut || !batch.length) return item;
+          const reason = agentOpen
+            ? pendingReview(item)
+            : source === "Saved steps" && reviewed.current.get(item) !== files
+              ? freshChoice(item.id)
+              : undefined;
           if (!reason) return item;
           B("Waiting for your review…");
           const value = await new Promise<Step | null>((resume) =>
             setEditing({ files: batch, index, step: item, reason, resume }),
           );
           if (!value) throw Error("Stopped. Your settings are still here.");
+          if (quickPdf === item && pdfExpected && value !== item)
+            pdfExpected = pdfExportPlan(value, pdfExpected.order);
           const previousSteps = operations.slice();
           operations[index] = value;
           if (value !== item) {
             S(operations.slice());
-            setPast((previous) => [...previous.slice(-39), previousSteps]);
-            setFuture([]);
+            if (agentOpen) {
+              setPast((previous) => [...previous.slice(-39), previousSteps]);
+              setFuture([]);
+            }
           }
           B(
             index + 1 + " / " + operations.length + " · " + spec(item.id).label,
@@ -1278,9 +1337,18 @@ function App() {
         } else if (proof) setQuickReceipt({ inputs, text: proof });
       }
       if (!quick && !(download && zip)) R(out);
-      const recent = recentOutputs(inputs, operations, out);
+      // Bundling from results is the final step of the same job.
+      const bundled = zip && steps.length < 12;
+      const completed = bundled ? [...steps, ...operations] : operations;
+      if (bundled && !download) S(completed);
+      const recent = recentOutputs(bundled ? files : inputs, completed, out);
       H((h) => [...recent, ...h].slice(0, 20));
-      if (quick) setModal("");
+      if (repeat) {
+        S(operations);
+        setOrigin(null);
+        A("Saved steps");
+        V("results");
+      } else if (quick) setModal("");
       else if (!directStudio) V("results");
     } catch (e) {
       const message = err(e);
@@ -1321,6 +1389,8 @@ function App() {
       show("original");
     },
     onFilesChange: (next: File[]) => {
+      if (workflow && source === "Saved steps" && !next.length)
+        S(steps.map(reusableStep));
       F(next);
       R([]);
       M("");
@@ -1362,6 +1432,26 @@ function App() {
         (steps[0].id === "merge" ? "Download merged PDF" : "Download pages"))
       : studioDownloadLabel(steps, files)
     : undefined;
+  const repeats = useMemo(
+    () =>
+      !workflow && (!panel || panel === "tools") && files.length
+        ? repeatPlans(files, bookmarks, history, suites.priority)
+        : [],
+    [workflow, panel, files, bookmarks, history, suites.priority],
+  );
+  const repeatButton = repeats.length > 0 && (
+    <button
+      type="button"
+      className="glass repeat-trigger"
+      aria-haspopup="dialog"
+      disabled={!!busy}
+      onClick={() => show("repeat")}
+    >
+      <RotateCcw size={16} /> Use again
+      {!panel && <span>{planName(repeats[0].steps)}</span>}
+      {repeats.length > 1 && <b>{repeats.length}</b>}
+    </button>
+  );
   const homeShortcuts =
     !panel && !workflow
       ? files.length
@@ -1414,19 +1504,17 @@ function App() {
   const bookmarkButton = (
     <button
       title={
-        savedPlan === steps
+        bookmarked
           ? "Bookmarked"
           : steps.length === 1
             ? "Bookmark tool"
             : "Bookmark steps"
       }
-      disabled={!steps.length || !!busy || savedPlan === steps}
-      onClick={() =>
-        saveBookmark(steps.map((s) => spec(s.id).label).join(" → "), steps)
-      }
+      disabled={!steps.length || !!busy || bookmarked}
+      onClick={() => saveBookmark(planName(steps), steps)}
     >
       <Bookmark size={16} />{" "}
-      {savedPlan === steps
+      {bookmarked
         ? "Bookmarked"
         : steps.length === 1
           ? "Bookmark tool"
@@ -1857,6 +1945,7 @@ function App() {
               <Result key={i + f.name} f={f} />
             ))}
             <div className="actions">
+              {!agentOpen && bookmarkButton}
               <button onClick={() => show("work")}>Edit steps</button>
               {results.length > 1 && (
                 <button onClick={() => process(true)}>Bundle ZIP</button>
@@ -1920,7 +2009,16 @@ function App() {
             removeFile={(at) =>
               composerProps.onFilesChange(files.filter((_, i) => at !== i))
             }
-            change={change}
+            change={(next, edited) => {
+              if (
+                edited &&
+                source === "Saved steps" &&
+                files.length &&
+                !["sign", "redact"].includes(edited.id)
+              )
+                reviewed.current.set(edited, files);
+              change(next);
+            }}
             execute={() => void process()}
             download={directLabel ? () => void process(false, true) : undefined}
             downloadLabel={directLabel}
@@ -2280,6 +2378,7 @@ function App() {
                   View all tools <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
+              {repeatButton}
               {homeMergeOrder.length > 0 && (
                 <div id="home-merge-order" className="quick-pdf-order">
                   <strong>Merge order</strong>
@@ -2346,21 +2445,28 @@ function App() {
           }
           onUpdate={applyEdit}
           onSave={
-            savedPlan === steps
-              ? undefined
-              : () =>
-                  saveBookmark(
-                    steps.map((s) => spec(s.id).label).join(" → "),
-                    steps,
-                  )
+            bookmarked ? undefined : () => saveBookmark(planName(steps), steps)
           }
           onZip={() => void process(true, true)}
           blocked={!!mismatch}
           source={source}
           issue={problem || (message ? { reason: message } : null)}
           onConfirm={(suggestion) => {
-            Q(suggestion);
-            void ask(suggestion, true);
+            if (problem?.proposal) {
+              const { steps: proposed, source: proposedSource } =
+                problem.proposal;
+              const issue = conflict(files, proposed);
+              if (issue) {
+                setProblem({ reason: issue.reason });
+                return;
+              }
+              applyEdit(proposed, summary(steps, proposed));
+              A(proposedSource);
+              Q("");
+            } else {
+              Q(suggestion);
+              void ask(suggestion, true);
+            }
           }}
           onRevise={() => {
             setProblem(null);
@@ -2467,6 +2573,7 @@ function App() {
                   role="group"
                   aria-label="Selected files"
                 >
+                  {repeatButton}
                   {files.map((file, index) => (
                     <button
                       key={index}
@@ -2580,7 +2687,9 @@ function App() {
       )}
       {panel === "recent" && (
         <Recents
-          files={history.map((entry) => entry.file)}
+          history={history}
+          savedKeys={savedKeys}
+          save={(plan) => saveBookmark(planName(plan), plan)}
           clear={() => H([])}
           browse={openAllTools}
           preview={(file) => {
@@ -2647,15 +2756,7 @@ function App() {
                 <li className="bookmark-row" key={index}>
                   <button
                     className="bookmark-open"
-                    onClick={() => {
-                      S(item.steps.map((s) => step(s.id, s.p)));
-                      R([]);
-                      setProblem(null);
-                      setOrigin(null);
-                      A("Saved steps");
-                      setBookmarkPopup(false);
-                      show("work");
-                    }}
+                    onClick={() => openSaved(item.steps)}
                   >
                     <div className="bookmark-art">
                       <PaperArt tool={spec(item.steps[0].id)} />
@@ -2663,10 +2764,10 @@ function App() {
                     <span>
                       <strong>{item.name}</strong>
                       <small>
-                        {item.steps.length === 1
-                          ? "Tool"
-                          : `${item.steps.length} steps`}{" "}
-                        · Open and edit
+                        {reuseIssue(files, item.steps) ??
+                          (item.steps.length === 1
+                            ? "Tool · Open and edit"
+                            : item.steps.length + " steps · Open and edit")}
                       </small>
                     </span>
                   </button>
@@ -2741,7 +2842,7 @@ function App() {
       {!modal && dropTarget}
       <dialog
         className={
-          modal === "quick"
+          modal === "quick" || modal === "repeat"
             ? "quick-dialog"
             : modal === "extension"
               ? "extension-guide"
@@ -2750,13 +2851,15 @@ function App() {
                 : undefined
         }
         aria-label={
-          modal === "quick"
-            ? "Quick tool options"
-            : modal === "extension"
-              ? "Chrome extension"
-              : modal === "privacy"
-                ? "On-device processing"
-                : undefined
+          modal === "repeat"
+            ? "Use again"
+            : modal === "quick"
+              ? "Quick tool options"
+              : modal === "extension"
+                ? "Chrome extension"
+                : modal === "privacy"
+                  ? "On-device processing"
+                  : undefined
         }
         ref={dialog}
         onCancel={(e) => {
@@ -2767,7 +2870,21 @@ function App() {
           if (e.target === dialog.current && !busy) show("");
         }}
       >
-        {modal === "quick" ? quickChoice() : modal && content}
+        {modal === "repeat" ? (
+          <RepeatPlans
+            plans={repeats}
+            files={files}
+            busy={busy}
+            message={message}
+            close={() => show("")}
+            edit={openSaved}
+            download={(items) => void process(false, true, items)}
+          />
+        ) : modal === "quick" ? (
+          quickChoice()
+        ) : (
+          modal && content
+        )}
         {modal && dropTarget}
       </dialog>
     </main>

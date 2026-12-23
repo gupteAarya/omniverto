@@ -1,0 +1,105 @@
+button.repeat-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: 8px;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 8px 15px;
+  font-size: 0.9rem;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.repeat-trigger span {
+  min-width: 0;
+  max-width: min(46vw, 25rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--surface-muted);
+  font-weight: 500;
+  padding-left: 9px;
+  border-left: 1px solid #1d1d1f28;
+}
+.repeat-trigger b {
+  border-radius: 20px;
+  background: var(--accent);
+  padding: 2px 7px;
+}
+.repeat-trigger:hover,
+.recent-save:hover {
+  background: var(--wash);
+}
+.repeat-choice p {
+  margin: 5px 0 0;
+  line-height: 1.45;
+  color: var(--surface-muted);
+  overflow-wrap: anywhere;
+}
+.repeat-choice > p {
+  margin-top: 12px;
+}
+.repeat-choice section + section {
+  margin-top: 12px;
+}
+.repeat-choice ol {
+  margin: 14px 0;
+  padding: 0;
+}
+.repeat-choice li,
+.repeat-source,
+.repeat-actions {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.repeat-choice li {
+  align-items: start;
+  margin: 12px 0;
+}
+.repeat-choice li .badge {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.repeat-choice li strong {
+  font-size: 1rem;
+  letter-spacing: -0.025em;
+}
+.repeat-choice li p {
+  font-size: 0.82rem;
+  margin-top: 3px;
+}
+.repeat-source {
+  color: var(--surface-muted);
+  font-weight: 600;
+  font-size: 0.82rem;
+  gap: 6px;
+}
+.repeat-actions {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.repeat-actions button {
+  min-height: 42px;
+  flex: 1 0 auto;
+  padding-inline: 12px;
+  font-weight: 650;
+}
+.recent-row .recent-save {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--surface-card);
+}
+.recent-file small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 480px) {
+  .library-list .recent-row {
+    gap: 5px;
+  }
+}

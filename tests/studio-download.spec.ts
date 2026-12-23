@@ -85,6 +85,42 @@ test("image edits download the exact requested dimensions without a separate res
   ).toBeVisible();
 });
 
+test("SVG resize verifies dimensions and reports malformed artwork in the editor", async ({
+  page,
+}) => {
+  await page.goto("/tools/resize-image/");
+  const editor = page.getByRole("region", { name: "File editor" });
+  const input = page.locator("input[type=file]");
+  const download = editor.getByRole("button", {
+    name: "Download PNG",
+    exact: true,
+  });
+  await input.setInputFiles({
+    name: "artwork.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><circle cx="20" cy="15" r="10"/></svg>',
+    ),
+  });
+  await editor.getByLabel("Width (px)").fill("160");
+  const pending = page.waitForEvent("download");
+  await download.click();
+  const bytes = readFileSync(await (await pending).path());
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([160, 120]);
+  await expect(editor.locator(".studio-download-receipt")).toContainText(
+    "160 × 120 px · verified",
+  );
+  await page.reload();
+  await input.setInputFiles({
+    name: "broken.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from("<svg><broken>"),
+  });
+  await download.click();
+  await expect(editor).toContainText("Cannot decode broken.svg");
+  await expect(editor.locator(".studio-download-receipt")).toHaveCount(0);
+});
+
 test("PDF compression and multi-step plans retain the review-first action", async ({
   page,
 }) => {

@@ -26,7 +26,7 @@ type Props = {
   close: () => void;
   addFiles: () => void;
   removeFile: (at: number) => void;
-  change: (steps: Step[]) => void;
+  change: (steps: Step[], edited?: Step) => void;
   execute: () => void;
   download?: () => void;
   downloadLabel?: string;
@@ -157,13 +157,13 @@ export function ToolStudio({
             files={files}
             steps={steps}
             index={index}
-            update={(patch) =>
+            update={(patch, source) => {
+              const edited = { ...current, p: { ...current.p, ...patch } };
               change(
-                steps.map((s, i) =>
-                  i === index ? { ...s, p: { ...s.p, ...patch } } : s,
-                ),
-              )
-            }
+                steps.map((s, i) => (i === index ? edited : s)),
+                source === "metadata" ? undefined : edited,
+              );
+            }}
           />
           {download && (
             <button

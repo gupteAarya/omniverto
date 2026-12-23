@@ -1,26 +1,10 @@
 import { imageFormatLabel } from "./quick-image";
 import { type Step } from "./tools";
-import { fileKind } from "./workflow";
+import { fileKind, imageEditors } from "./workflow";
 
 // These single-step tools have editable settings and a useful live preview.
 // PDF variants and tools whose primary result is an inspection report retain
 // their review-first action.
-const imageEditors = new Set([
-  "convert",
-  "compress",
-  "resize",
-  "crop",
-  "rotate",
-  "flip",
-  "remove",
-  "watermark",
-  "combine",
-  "upscale",
-  "obscure",
-  "editor",
-  "strip",
-  "scan",
-]);
 const generators: Record<string, string> = {
   qr: "PNG",
   barcode: "PNG",
@@ -36,7 +20,7 @@ export function studioDownloadLabel(steps: Step[], files: File[]) {
   if (generators[id]) return "Download " + generators[id];
   if (
     !imageEditors.has(id) ||
-    !files.every((file) => fileKind(file) === "image")
+    !files.every((file) => ["image", "svg"].includes(fileKind(file)))
   )
     return;
   if (files.length > 1 && id !== "combine") return "Download ZIP";

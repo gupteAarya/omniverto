@@ -1,5 +1,11 @@
 import { detect } from "./engine";
-import { check, num, resizeDimensions, validCanvasSize } from "./image";
+import {
+  check,
+  decodeSvg,
+  num,
+  resizeDimensions,
+  validCanvasSize,
+} from "./image";
 import { type Params, type Step } from "./tools";
 import { fileKind } from "./workflow";
 
@@ -7,7 +13,7 @@ export function isQuickImage(id: string, files: File[]) {
   return (
     ["convert", "compress", "resize"].includes(id) &&
     files.length > 0 &&
-    files.every((f) => fileKind(f) === "image")
+    files.every((f) => ["image", "svg"].includes(fileKind(f)))
   );
 }
 
@@ -163,6 +169,10 @@ export function quickImageAdjustment(
 }
 
 async function dimensions(file: File) {
+  if (fileKind(file) === "svg") {
+    const img = await decodeSvg(file);
+    return { width: img.naturalWidth, height: img.naturalHeight };
+  }
   const bitmap = await createImageBitmap(file);
   try {
     return { width: bitmap.width, height: bitmap.height };

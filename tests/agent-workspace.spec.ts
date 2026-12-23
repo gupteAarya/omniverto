@@ -111,7 +111,7 @@ for (const width of [375, 1280]) {
     },
   );
 }
-test("an unclear model reply asks before switching to a quick command", async ({
+test("a clear request bypasses an available model and retains the exact width", async ({
   page,
 }) => {
   await page.addInitScript(() =>
@@ -131,9 +131,8 @@ test("an unclear model reply asks before switching to a quick command", async ({
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await page.getByLabel("File instructions").fill("Resize to 675px");
   await page.getByLabel("Plan request").click();
-  await expect(page.getByRole("alert")).toContainText("possible match");
-  await expect(page.locator(".flow-board summary")).toHaveCount(0);
-  await page.getByText("Yes, use this").click();
+  await expect(page.locator(".flow-board summary")).toHaveCount(1);
+  await expect(page.locator(".agent-question")).toHaveCount(0);
   await expect(page.getByLabel("Width (px)")).toHaveValue("675");
 });
 
@@ -163,7 +162,7 @@ test("centered planning can be closed before a late model response", async ({
   await page.getByRole("button", { name: /Tool Suites/ }).click();
   await page.getByRole("button", { name: "Use Student & Applicant" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "student");
-  await page.getByLabel("File instructions").fill("Zip my files");
+  await page.getByLabel("File instructions").fill("Package my project neatly");
   await page.getByLabel("Plan request").click();
   const board = page.locator(".flow-board");
   await expect(board.getByRole("status")).toContainText("Matching");
