@@ -1,4 +1,5 @@
 import { Comparison } from "../Comparison";
+import { Picker } from "../Controls";
 import { useEffect, useState, useRef } from "react";
 import { Check, RefreshCw, Paperclip, FileUp } from "lucide-react";
 import { activeTab, type Tab } from "./page";
@@ -277,32 +278,30 @@ function Editor({ field, tab }: { field: TargetField; tab: Tab }) {
             <div className="targets">
               <label>
                 Format
-                <select
+                <Picker
+                  label="Format"
                   value={rules.format}
-                  onChange={(e) =>
-                    set({
-                      ...rules,
-                      format: e.target.value as typeof rules.format,
-                    })
+                  options={rules.choices.map((f) => ({
+                    value: f,
+                    label: f.toUpperCase(),
+                  }))}
+                  onSelect={(format) =>
+                    set({ ...rules, format: format as typeof rules.format })
                   }
-                >
-                  {rules.choices.map((f) => (
-                    <option key={f} value={f}>
-                      {f.toUpperCase()}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
               {rules.format !== "pdf" && (
                 <label>
                   Fit
-                  <select
+                  <Picker
+                    label="Fit"
                     value={rules.fit}
-                    onChange={(e) => set({ ...rules, fit: e.target.value })}
-                  >
-                    <option value="Contain">Add margins</option>
-                    <option value="Cover">Crop to fit</option>
-                  </select>
+                    options={[
+                      { value: "Contain", label: "Add margins" },
+                      { value: "Cover", label: "Crop to fit" },
+                    ]}
+                    onSelect={(fit) => set({ ...rules, fit })}
+                  />
                 </label>
               )}
               {(

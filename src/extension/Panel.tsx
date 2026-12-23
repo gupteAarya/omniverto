@@ -28,7 +28,10 @@ import { Picker, ResultPreview, CopyButton } from "./Results";
 import { record } from "./record";
 import { sendFile } from "./transfer";
 import "@fontsource-variable/inter";
+import "../design-system.css";
+import "../controls.css";
 import "./panel.css";
+import { Picker as ControlPicker } from "../Controls";
 
 const dummy = "https://omniverto.example";
 const modes: Record<string, string[]> = {
@@ -355,20 +358,19 @@ function Panel() {
           </div>
         </div>
         {!id || id === "settings" ? (
-          <label className="suite">
-            <theme.Icon />
-            <select
-              aria-label="Tool suite"
+          <div className="suite">
+            <theme.Icon aria-hidden="true" />
+            <ControlPicker
+              label="Tool suite"
               value={suite.id}
-              onChange={(e) => suites.select(e.target.value)}
-            >
-              {suites.all.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={suites.all.map((s) => ({
+                value: s.id,
+                label: s.name,
+                Icon: themes[s.theme].Icon,
+              }))}
+              onSelect={suites.select}
+            />
+          </div>
         ) : null}
         {id && (
           <div className="bar">
@@ -422,15 +424,22 @@ function Panel() {
               <button
                 className={suite.theme === "student" ? "primary" : "secondary"}
                 onClick={() => select("smart")}
+                aria-label="Smart Upload"
               >
-                <FileUp />
-                Smart Upload
+                <span className="feature-icon">
+                  <FileUp />
+                </span>
+                <span className="feature-copy">
+                  <strong>Smart Upload</strong>
+                  <small>Prepare form files</small>
+                </span>
               </button>
             )}
             {(!search || "verto".includes(search.toLowerCase())) && (
               <button
                 className="secondary"
                 title="Ask Verto or find a tool · Alt + Shift + K"
+                aria-label="Verto"
                 onClick={async () => {
                   warn("");
                   const response = await chrome.runtime.sendMessage({
@@ -439,8 +448,13 @@ function Panel() {
                   if (response?.error) warn(response.error);
                 }}
               >
-                <Command />
-                Verto
+                <span className="feature-icon">
+                  <Command />
+                </span>
+                <span className="feature-copy">
+                  <strong>Verto</strong>
+                  <small>Ask or find tools</small>
+                </span>
               </button>
             )}
           </div>
@@ -767,18 +781,18 @@ function Panel() {
                     ).map(([name, value, set]) => (
                       <label key={name}>
                         {name}
-                        <select
+                        <ControlPicker
+                          label={name}
                           value={value}
-                          onChange={(e) => set(e.target.value)}
-                        >
-                          {languages.map((l) => (
-                            <option key={l} value={l}>
-                              {new Intl.DisplayNames(["en"], {
+                          onSelect={set}
+                          options={languages.map((l) => ({
+                            value: l,
+                            label:
+                              new Intl.DisplayNames(["en"], {
                                 type: "language",
-                              }).of(l)}
-                            </option>
-                          ))}
-                        </select>
+                              }).of(l) ?? l,
+                          }))}
+                        />
                       </label>
                     ))}
                   </div>

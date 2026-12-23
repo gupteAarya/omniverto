@@ -35,7 +35,7 @@ test("recognises upload units, dimensions and unsupported fields", () => {
   ).toEqual([]);
 });
 test("reviews local conversions, blocks stale fields and opens a tool through Verto", async ({}, info) => {
-  test.setTimeout(60000);
+  test.setTimeout(75000);
   // Give a disposable test build access to just the fixture in place of the physical toolbar click.
   const path = info.outputPath("fixture-extension");
   cpSync(resolve("dist"), path, { recursive: true });
@@ -76,7 +76,10 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
         .getByRole("button", { name, exact: true })
         .evaluate((el) => (el as HTMLButtonElement).click());
     await panel.setViewportSize({ width: 340, height: 760 });
-    await panel.getByLabel("Tool suite").selectOption("student");
+    await panel.getByRole("combobox", { name: "Tool suite" }).click();
+    await panel
+      .getByRole("option", { name: "Student & Applicant", exact: true })
+      .click();
     await expect(
       panel.getByRole("button", { name: "Smart Upload" }),
     ).toHaveClass(/primary/);
@@ -189,6 +192,10 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
       .poll(() => site.evaluate(() => document.activeElement?.tagName))
       .toBe("DIV");
     await site.keyboard.type("Resize to 800px, convert to JPG and zip");
+    await site.screenshot({
+      path: info.outputPath("verto-request.png"),
+      animations: "disabled",
+    });
     const planned = context.waitForEvent("page");
     await site.keyboard.press("Enter");
     const app = await planned;
@@ -259,7 +266,10 @@ test("targets drop-only widgets, open shadow roots and permitted embedded docume
       panel
         .getByRole("button", { name, exact: typeof name === "string" })
         .evaluate((el) => (el as HTMLButtonElement).click());
-    await panel.getByLabel("Tool suite").selectOption("student");
+    await panel.getByRole("combobox", { name: "Tool suite" }).click();
+    await panel
+      .getByRole("option", { name: "Student & Applicant", exact: true })
+      .click();
     await click("Smart Upload");
     await expect(panel.locator(".field-list button")).toHaveCount(3);
     const load = async (name: string | RegExp) => {

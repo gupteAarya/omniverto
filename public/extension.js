@@ -68,27 +68,27 @@ function verto(items, suite) {
   const style = document.createElement("style");
   style.textContent = `
     *{box-sizing:border-box}
-    dialog{position:fixed;margin:10vh auto auto;width:min(554px,94vw);padding:12px;color:#171820;background:linear-gradient(155deg,color-mix(in srgb,var(--accent) 23%,white),#fafbfe 42%);border:1px solid white;border-radius:24px;box-shadow:0 24px 90px #15192840;font:15px/1.45 system-ui;color-scheme:light}
+    dialog{position:fixed;margin:10vh auto auto;width:min(590px,94vw);padding:16px;color:#1d1d1f;background:#f5f5f7f5;border:1px solid #ffffffd9;border-radius:24px;box-shadow:0 20px 70px #15192838;backdrop-filter:blur(20px) saturate(125%);font:15px/1.45 system-ui;color-scheme:light}
     dialog::backdrop{background:#17193244;backdrop-filter:blur(5px)}
     header,section,footer,button{display:flex;align-items:center;gap:10px}
     header{padding:2px 6px 12px}
-    b{font-size:20px;letter-spacing:-.8px;box-shadow:inset 0 -9px var(--accent)}
+    b{font-size:23px;font-weight:800;letter-spacing:-1px;box-shadow:inset 0 -9px #ffeb55}
     header small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600;color:var(--focus)}
-    section{padding:12px 15px;background:white;border-radius:16px;box-shadow:0 2px 10px #17182008;border:1px solid #15162714}
+    section{padding:12px 15px;background:white;border-radius:999px;border:1px solid #15162714}
     section:focus-within{border-color:var(--focus);box-shadow:0 0 0 3px var(--accent)}
     section:before{content:"↗";font:600 20px system-ui;color:var(--focus)}
     input{min-width:0;flex:1;border:0;background:none;outline:none;font:inherit;font-size:16px;color:inherit}
     main{max-height:52dvh;overflow:auto;padding:4px 3px;scrollbar-width:thin;scrollbar-color:var(--accent) transparent}
-    button{width:100%;font:inherit;font-weight:540;color:inherit;text-align:left;border:0;background:none;padding:7px 10px;border-radius:13px;cursor:pointer}
+    button{width:100%;font:inherit;font-weight:600;color:inherit;text-align:left;border:0;background:none;padding:8px 10px;border-radius:12px;cursor:pointer}
     header button{margin-left:auto;width:30px;height:30px;background:#ffffffac;justify-content:center;font-size:19px;border-radius:50%}
-    button[aria-selected=true]{background:color-mix(in srgb,var(--accent) 55%,white)}
+    button[aria-selected=true]{background:color-mix(in srgb,var(--accent) 62%,white)}
     button:hover{box-shadow:inset 0 0 0 1px var(--focus)}
     button img{width:34px;height:34px;padding:7px;border-radius:10px}
     button small{margin-left:auto}
     main button[aria-selected=true] small:after{content:" ↵";font-size:15px;margin-left:6px}
-    main button:not([aria-selected=true]):not(:hover) small{visibility:hidden}
-    main button.break{margin-top:12px;position:relative}
-    main button.break:before{content:"";position:absolute;top:-7px;left:8px;right:8px;border-top:1px solid #19192716}
+    main button:not([aria-selected=true]) small{color:#6b6b76}
+    main button.break{margin-top:26px;position:relative}
+    main button.break:before{content:"All tools";position:absolute;top:-21px;left:8px;right:8px;color:#52525d;font:600 12px system-ui}
     h2{font:650 12px system-ui;margin:15px 10px 7px;color:#525667}
     small,footer{color:#505461;font-size:12px}
     footer{padding:10px 10px 1px;border-top:1px solid #14192b12;justify-content:space-between}

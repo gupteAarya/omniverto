@@ -8,3 +8,5 @@ Omniverto uses an Apple-inspired approach to hierarchy, materials and spacing, a
 - Use an 8 px spacing rhythm. Tool cards have an 18 px corner radius, controls have 12 px corners, and action pills are fully rounded. Use hairlines for separation and reserve deeper shadows for floating controls and artwork.
 - Marketing sections alternate white, porcelain and charcoal backgrounds. The working product examples provide the visual interest. Keep direct tool links, landing search and the primary app entry immediately accessible.
 - Maintain the existing responsive tool grid, file editors, workflow layout and local preferences. Preserve clear focus outlines, reduced-motion behavior and comfortable touch controls.
+
+- In the Chrome side panel, use the same porcelain surfaces, bold tool titles, yellow brand highlight and active suite accents. Feature Smart Upload and Verto above editable shortcuts, keep tool categories compact, and reuse the accessible custom pickers and result previews.

@@ -44,6 +44,7 @@ test("page inspectors read the chosen table, font, palette and links", async ({
 test("unpacked extension saves suite shortcuts and transfers a generated file locally", async ({
   page: website,
 }, info) => {
+  test.setTimeout(120000);
   await website.goto("/");
   await website.getByRole("button", { name: "Chrome extension" }).click();
   const download = website.waitForEvent("download");
@@ -88,8 +89,25 @@ test("unpacked extension saves suite shortcuts and transfers a generated file lo
       path: info.outputPath("panel.png"),
       animations: "disabled",
     });
-    await page.getByLabel("Tool suite").selectOption("developer");
+    await page.getByRole("combobox", { name: "Tool suite" }).click();
+    await page
+      .getByRole("option", { name: "Student & Applicant", exact: true })
+      .click();
+    await page.screenshot({
+      path: info.outputPath("student-panel.png"),
+      animations: "disabled",
+    });
+    await page.getByRole("combobox", { name: "Tool suite" }).click();
+    await page.getByRole("option", { name: "Developer", exact: true }).click();
+    await page.screenshot({
+      path: info.outputPath("developer-panel.png"),
+      animations: "disabled",
+    });
     await button("Settings").click();
+    await page.screenshot({
+      path: info.outputPath("extension-settings.png"),
+      animations: "disabled",
+    });
     await button("Hide Colour picker").click();
     await button("Move CSS gradient up").click();
     await page.reload();
@@ -97,7 +115,8 @@ test("unpacked extension saves suite shortcuts and transfers a generated file lo
       "CSS gradient",
     );
     await expect(button("Colour picker")).toHaveCount(0);
-    await page.getByLabel("Tool suite").selectOption("general");
+    await page.getByRole("combobox", { name: "Tool suite" }).click();
+    await page.getByRole("option", { name: "General", exact: true }).click();
     await expect(page.locator(".quick")).toContainText("Colour picker");
     await button("Colour picker").first().click();
     await page.evaluate(() =>
@@ -112,6 +131,10 @@ test("unpacked extension saves suite shortcuts and transfers a generated file lo
     );
     await button("Pick from screen").click();
     await expect(page.locator(".colour-hero")).toContainText("Royal Blue");
+    await page.screenshot({
+      path: info.outputPath("colour-picker.png"),
+      animations: "disabled",
+    });
     await page
       .getByRole("slider", { name: "Colour wheel" })
       .press("ArrowRight");
