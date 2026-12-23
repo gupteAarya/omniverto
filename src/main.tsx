@@ -609,14 +609,18 @@ function App() {
   );
   useLayoutEffect(() => {
     const grid = gridRef.current;
-    const overlay = grid?.parentElement?.querySelector(".home-overlay");
-    if (panel || !grid || !overlay) return;
+    const home = grid?.parentElement;
+    const overlay = home?.querySelector(".home-overlay");
+    if (panel || !home || !overlay) return;
     const sync = () =>
-      grid.style.setProperty("--header-height", overlay.clientHeight + "px");
+      home.style.setProperty("--header-height", overlay.clientHeight + "px");
     sync();
     const observer = new ResizeObserver(sync);
     observer.observe(overlay);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      home.style.removeProperty("--header-height");
+    };
   }, [panel, gridRef]);
   const appRef = useRef<HTMLElement>(null);
   const previousPanel = useRef(panel);

@@ -5,14 +5,29 @@ body {
     radial-gradient(ellipse at 0% 26%, #e3ecfb, transparent 56%),
     var(--surface-base);
 }
-.home-overlay {
-  background: linear-gradient(#f5f5f7e3, #f5f5f7c7 82%, transparent);
-}
-.home-overlay::before {
-  inset: 0 0 -24px;
+/* Tint and backdrop blur use the same mask so they fade together. The layer
+   sits outside the scrollable header, which can be clipped on short screens. */
+.home-page:not([data-studio]):not(:has(.agent-stage))::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--header-height, 400px) + 48px);
+  z-index: 2;
   pointer-events: none;
-  backdrop-filter: blur(8px);
-  mask-image: linear-gradient(black 0%, black calc(100% - 42px), transparent);
+  background: var(--home-blur-tint, #f5f5f7cc);
+  backdrop-filter: blur(10px);
+  --home-blur-mask: linear-gradient(
+    black calc(100% - 120px),
+    #000f calc(100% - 104px),
+    #000e calc(100% - 84px),
+    #000b calc(100% - 64px),
+    #0007 calc(100% - 44px),
+    #0003 calc(100% - 24px),
+    #0001 calc(100% - 10px),
+    transparent
+  );
+  -webkit-mask-image: var(--home-blur-mask);
+  mask-image: var(--home-blur-mask);
 }
 .home-overlay,
 .tools-page .app-header {
@@ -641,6 +656,9 @@ body {
     position: relative;
     max-height: none;
   }
+  .home-page:not([data-studio]):not(:has(.agent-stage))::before {
+    display: none;
+  }
   .home-tools {
     position: relative;
     padding-top: 0;
@@ -718,19 +736,19 @@ body {
 }
 .home-tools,
 .all-tools-scroll {
-  mask-image: linear-gradient(
-    black calc(100% - 92px),
-    transparent calc(100% - 10px)
-  );
+  --top-fade: black 0%;
+  --bottom-fade:
+    black calc(100% - min(96px, 28%)), #000e calc(100% - min(76px, 22%)),
+    #000a calc(100% - min(56px, 16%)), #0005 calc(100% - min(34px, 10%)),
+    #0001 calc(100% - min(14px, 4%)), transparent 100%;
+  --directory-mask: linear-gradient(var(--top-fade), var(--bottom-fade));
+  -webkit-mask-image: var(--directory-mask);
+  mask-image: var(--directory-mask);
 }
 .all-tools-scroll[data-scrolled] {
-  mask-image: linear-gradient(
-    transparent,
-    #000a 14px,
-    black 36px,
-    black calc(100% - 92px),
-    transparent calc(100% - 10px)
-  );
+  --top-fade:
+    transparent 0%, #0001 min(8px, 2%), #0004 min(20px, 6%),
+    #0009 min(34px, 10%), #000e min(50px, 15%), black min(64px, 20%);
 }
 @media (max-width: 630px) {
   .home-controls .entry input {

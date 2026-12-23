@@ -29,6 +29,75 @@ test("header shields tools while scrolling stays available", async ({
   await expect(page.locator(".all-tools-scroll-frame")).toBeVisible();
 });
 
+test("background blur follows the responsive header and fades with the suite tint", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 885, height: 827 });
+  await page.goto("/?workspace");
+  const home = page.locator(".home-page");
+  const fade = () =>
+    home.evaluate((element) => {
+      const header = element.querySelector(".home-overlay")!;
+      const grid = element.querySelector(".home-tools")!;
+      const style = getComputedStyle(element, "::before");
+      return {
+        headerHeight: header.clientHeight,
+        padding: parseFloat(getComputedStyle(grid).paddingTop),
+        height: parseFloat(style.height),
+        mask: style.maskImage,
+        tint: style.backgroundColor,
+        blur: style.backdropFilter,
+        pointerEvents: style.pointerEvents,
+      };
+    });
+  for (const width of [885, 320]) {
+    await page.setViewportSize({ width, height: width === 885 ? 827 : 568 });
+    await expect
+      .poll(async () => {
+        const { height, headerHeight, padding } = await fade();
+        return [height - headerHeight, padding - headerHeight];
+      })
+      .toEqual([48, 0]);
+    const style = await fade();
+    expect(style.mask).toContain("linear-gradient");
+    expect(style.mask).toContain("rgba(0, 0, 0, 0");
+    expect(style.blur).toBe("blur(10px)");
+    expect(style.pointerEvents).toBe("none");
+    await page.screenshot({
+      path: test.info().outputPath(`home-${width}.png`),
+    });
+  }
+  await page.setViewportSize({ width: 885, height: 827 });
+  const general = await fade();
+  await page.getByRole("button", { name: /Tool Suites/ }).click();
+  await page.getByRole("button", { name: "Use Developer" }).click();
+  await expect.poll(async () => (await fade()).tint).not.toBe(general.tint);
+  expect((await fade()).mask).toBe(general.mask);
+  await page.getByRole("button", { name: "All tools", exact: true }).click();
+  const directory = page.locator(".all-tools-scroll");
+  const atTop = await directory.evaluate(
+    (element) => getComputedStyle(element).maskImage,
+  );
+  await directory.evaluate((element) => {
+    element.scrollTop = 200;
+  });
+  await expect(directory).toHaveAttribute("data-scrolled", "");
+  expect(
+    await directory.evaluate((element) => getComputedStyle(element).maskImage),
+  ).not.toBe(atTop);
+  await page.screenshot({
+    path: test.info().outputPath("catalog-scrolled.png"),
+  });
+  await directory.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await expect(directory).not.toHaveAttribute("data-scrolled", "");
+  expect(
+    await directory.evaluate((element) => getComputedStyle(element).maskImage),
+  ).toBe(atTop);
+});
+
 for (const width of [375, 1280]) {
   test(`menu and tool descriptions at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

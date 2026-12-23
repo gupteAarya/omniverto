@@ -6,8 +6,7 @@ main[data-studio] {
   display: flex;
   flex-direction: column;
 }
-main[data-studio] :is(.all-tools-view, .home-tools),
-main[data-studio] .home-overlay::before {
+main[data-studio] :is(.all-tools-view, .home-tools) {
   display: none;
 }
 main[data-studio] > :is(.home-overlay, .app-header) {

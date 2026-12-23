@@ -31,12 +31,8 @@ html[data-theme]:not([data-theme="general"]) body {
 [data-theme="business"] {
   --texture: linear-gradient(135deg, #e0e9fa70, transparent);
 }
-html[data-theme]:not([data-theme="general"]) .home-overlay {
-  background: linear-gradient(
-    #ffffff99,
-    color-mix(in srgb, var(--wash) 64%, transparent) 65%,
-    transparent
-  );
+html[data-theme]:not([data-theme="general"]) .home-page {
+  --home-blur-tint: color-mix(in srgb, var(--wash) 76%, transparent);
 }
 .header-actions {
   display: flex;
