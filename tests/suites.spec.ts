@@ -15,6 +15,14 @@ for (const width of [320, 390, 768, 1024, 1440])
     const dialog = page.getByRole("dialog");
     await expect(page.getByLabel("File instructions")).toBeVisible();
     await expect(dialog).toHaveCount(0);
+    await expect(page.locator(".main-menu .menu-indicator")).toHaveCSS(
+      "width",
+      "44px",
+    );
+    await expect(page.locator(".main-menu .menu-indicator")).toHaveCSS(
+      "height",
+      "44px",
+    );
     await expect(page.locator("html")).toHaveAttribute("data-theme", "general");
     await page.getByRole("button", { name: /Tool Suites/ }).click();
     await expect(dialog).toContainText("Tool Suites");
