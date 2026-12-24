@@ -246,7 +246,14 @@ function Palette({ text }: { text: string }) {
 }
 export function ResultPreview({ id, out }: { id: string; out: Output }) {
   const text = out.text ?? "";
-  const lines = text.split("\n");
+  const lines = out.date
+    ? [
+        out.date.toISOString(),
+        out.date.toLocaleString(),
+        String(+out.date / 1000),
+        String(+out.date),
+      ]
+    : text.split("\n");
   function body() {
     if (id === "palette") return <Palette text={text} />;
     if (id === "font")
@@ -354,7 +361,8 @@ export function ResultPreview({ id, out }: { id: string; out: Output }) {
               ? "Page colours"
               : "Result"}
         </h2>
-        <CopyButton value={text} />
+        {out.date && <code>{text}</code>}
+        <CopyButton value={text} label={out.date ? "Copy result" : undefined} />
       </div>
       {body()}
     </section>

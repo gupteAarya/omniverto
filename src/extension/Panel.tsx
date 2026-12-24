@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { catalog } from "../tools";
 import { SmartUpload } from "./SmartUpload";
 import { FileUp, Command } from "lucide-react";
 import { createRoot } from "react-dom/client";
@@ -20,7 +21,8 @@ import {
   Pipette,
 } from "lucide-react";
 import { useSuites, themes } from "../suites";
-import { groups, pins, tools } from "./catalog";
+import { convertTimestamp } from "../text-conversions";
+import { groups, pins, tools, sharedUtilities } from "./catalog";
 import { pageAction, preview, qr, type Output } from "./actions";
 import { convert, translate, contrast, eye } from "./utilities";
 import { PermissionHelp } from "./Guide";
@@ -34,10 +36,11 @@ import "./panel.css";
 import { Picker as ControlPicker } from "../Controls";
 
 const dummy = "https://omniverto.example";
+const defaultWebsite = /^https:\/\//i.test(import.meta.env.VITE_SITE_URL || "")
+  ? import.meta.env.VITE_SITE_URL
+  : dummy;
 const modes: Record<string, string[]> = {
-  url: ["Encode", "Decode"],
   base64: ["Encode", "Decode"],
-  json: ["Pretty", "Compact"],
   format: ["Clean lines", "Unique lines", "One line"],
   case: ["lower", "UPPER", "Title", "kebab-case"],
 };
@@ -121,13 +124,18 @@ function Panel() {
   const prefs: Prefs =
     JSON.parse(localStorage.getItem(key) || "null") ?? defaults;
   useEffect(() => {
-    void chrome.storage.local.set({ [key]: prefs.quick });
+    void chrome.storage.local.set({ [key]: prefs });
   }, [key, version, suite.theme]);
   function save(next: Prefs) {
     localStorage.setItem(key, JSON.stringify(next));
     refresh(version + 1);
   }
-  const [site, setSite] = useState(localStorage.getItem("website") || dummy);
+  const [site, setSite] = useState<string>(() => {
+    const saved = localStorage.getItem("website");
+    return !saved || saved === dummy || saved === dummy + "/"
+      ? defaultWebsite
+      : saved;
+  });
   const [menu, setMenu] = useState(false);
   const [id, setId] = useState(""),
     [search, setSearch] = useState(""),
@@ -145,6 +153,7 @@ function Panel() {
   const [busy, setBusy] = useState(false),
     [stop, setStop] = useState<null | (() => void)>(null);
   const current = tools.find((t) => t[0] === id);
+  const setting = sharedUtilities.get(id)?.fields[1];
   const textTool = current?.[3] === 3 && id !== "pageQR";
   const quick = prefs.quick
     .map((k) => tools.find((t) => t[0] === k)!)
@@ -172,11 +181,25 @@ function Panel() {
       setBusy(false);
     }
   }
-  function openApp(text = "") {
-    return chrome.tabs.create({
-      url:
-        chrome.runtime.getURL("index.html") +
-        (text ? "#" + encodeURIComponent(text.slice(0, 2000)) : ""),
+  async function openApp(text = "") {
+    const prompt = text.trim().slice(0, 2000);
+    if (!prompt) {
+      await chrome.tabs.create({ url: chrome.runtime.getURL("index.html") });
+      return;
+    }
+    const response = await chrome.runtime.sendMessage({
+      action: "askVerto",
+      prompt,
+    });
+    if (response?.error) throw Error(response.error);
+  }
+  function openFileTool(tool: string) {
+    void run(async () => {
+      await chrome.tabs.create({
+        url: chrome.runtime.getURL(
+          "index.html?tool=" + encodeURIComponent(tool),
+        ),
+      });
     });
   }
   function execute(tool: string, src = "") {
@@ -193,7 +216,7 @@ function Panel() {
     result({});
     warn("");
     message("");
-    setMode(modes[tool]?.[0] || "");
+    setMode(sharedUtilities.get(tool)?.fields[1][2] || modes[tool]?.[0] || "");
     setInput(request?.text || "");
     setSearch("");
     if (
@@ -205,7 +228,7 @@ function Panel() {
     )
       return;
     if (tool === "plan") {
-      void openApp(request?.text);
+      void run(() => openApp(request?.text));
       setId("");
       return;
     }
@@ -313,13 +336,37 @@ function Panel() {
         message("Preparing translation on this device…");
         return { text: await translate(input, source, target) };
       }
+      if (id === "time") return convertTimestamp(input, mode);
       return { text: convert(id, input, mode) };
     });
+  }
+  const website =
+    site === dummy || site === dummy + "/" ? "./index.html" : site;
+  const query = search.trim().toLowerCase();
+  const words = query.split(/\s+/);
+  const fileMatches =
+    !id && query
+      ? catalog.filter(({ label }) =>
+          words.every((word) => label.toLowerCase().includes(word)),
+        )
+      : [];
+  function submitSearch() {
+    const browserTool = visible.find(
+      ([, label]) => label.toLowerCase() === query,
+    );
+    const file = fileMatches.find(({ label }) => label.toLowerCase() === query);
+    if (query === "smart upload" || query === "smart") select("smart");
+    else if (browserTool) select(browserTool[0]);
+    else if (file) openFileTool(file.id);
+    else if (words.length === 1 && visible.length) select(visible[0][0]);
+    else if (words.length === 1 && fileMatches.length)
+      openFileTool(fileMatches[0].id);
+    else void run(() => openApp(search));
   }
   const visible = tools.filter(
     ([k, name]) =>
       !prefs.hidden.includes(k) &&
-      name.toLowerCase().includes(search.trim().toLowerCase()),
+      words.every((word) => name.toLowerCase().includes(word)),
   );
   const match = tools.filter(([, name]) =>
     name.toLowerCase().includes(search.trim().toLowerCase()),
@@ -343,7 +390,7 @@ function Panel() {
               title="Open website"
               target="_blank"
               rel="noreferrer"
-              href={site}
+              href={website}
             >
               <ExternalLink />
             </a>
@@ -407,7 +454,19 @@ function Panel() {
             <Search />
             <input
               type="search"
-              placeholder="Find a tool"
+              placeholder={id ? "Find a tool" : "Ask Verto or find a tool…"}
+              aria-label={id ? "Find a tool" : "Ask Verto or find a tool"}
+              maxLength={2000}
+              onKeyDown={(e) => {
+                if (
+                  !id &&
+                  query &&
+                  !busy &&
+                  e.key === "Enter" &&
+                  !e.nativeEvent.isComposing
+                )
+                  submitSearch();
+              }}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -418,6 +477,17 @@ function Panel() {
       {status && <p role="status">{status}</p>}
       {!id ? (
         <>
+          {query && (
+            <button
+              className="primary panel-plan"
+              disabled={busy}
+              onClick={() => void run(() => openApp(search))}
+            >
+              <Command />
+              Create steps with Verto
+              <ArrowUpRight />
+            </button>
+          )}
           <div className="launchers">
             {(!search ||
               "smart upload form".includes(search.toLowerCase())) && (
@@ -467,12 +537,9 @@ function Panel() {
               <div className="grid">{quick.map(card)}</div>
             </section>
           )}
-          {!visible.length &&
-            !["smart upload form", "verto"].some((s) =>
-              s.includes(search.toLowerCase()),
-            ) && (
-              <p>No tools here. Check your search or visibility settings.</p>
-            )}
+          {!query && !visible.length && (
+            <p>No tools here. Check your visibility settings.</p>
+          )}
           {groups.map((title, i) => {
             const list = visible.filter((t) => t[3] === i);
             return list.length ? (
@@ -484,6 +551,20 @@ function Panel() {
               </section>
             ) : null;
           })}
+          {!!fileMatches.length && (
+            <section className="file-matches">
+              <h2>
+                File tools <small>{fileMatches.length}</small>
+              </h2>
+              {fileMatches.map(({ id, label, Icon }) => (
+                <button key={id} onClick={() => openFileTool(id)}>
+                  <Icon />
+                  {label}
+                  <ArrowUpRight />
+                </button>
+              ))}
+            </section>
+          )}
           <footer>
             <button
               onClick={() =>
@@ -495,7 +576,7 @@ function Panel() {
             >
               Send selection to Verto <ArrowUpRight />
             </button>
-            <a href={site} target="_blank" rel="noreferrer">
+            <a href={website} target="_blank" rel="noreferrer">
               Visit Omniverto <ExternalLink />
             </a>
           </footer>
@@ -628,8 +709,8 @@ function Panel() {
           </form>
           {site.startsWith(dummy) && (
             <p>
-              Before launch, replace the example address with your live website
-              URL.
+              The website button opens the bundled app until you save a live
+              HTTPS address.
             </p>
           )}
         </>
@@ -797,6 +878,23 @@ function Panel() {
                     ))}
                   </div>
                 </>
+              )}
+              {setting && (
+                <label>
+                  {setting[1]}
+                  <ControlPicker
+                    label={setting[1]}
+                    value={mode}
+                    options={setting[3]!.map((value) => ({
+                      label: value,
+                      value,
+                    }))}
+                    onSelect={(value) => {
+                      setMode(value);
+                      result({});
+                    }}
+                  />
+                </label>
               )}
               {modes[id] && (
                 <div className="modes">

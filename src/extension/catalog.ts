@@ -1,3 +1,4 @@
+import { specialty } from "../suite-catalog";
 import {
   Camera,
   Scan,
@@ -30,6 +31,11 @@ import {
   Globe,
   type LucideIcon,
 } from "lucide-react";
+export const sharedUtilities = new Map([
+  ["url", specialty.get("urlCodec")!],
+  ["json", specialty.get("jsonFormat")!],
+  ["time", specialty.get("timestamp")!],
+]);
 export const groups = [
   "Capture & recording",
   "Design & inspection",
@@ -60,10 +66,10 @@ export const tools: [string, string, LucideIcon, number][] = [
   ["textQR", "Text QR code", TextSelect, 3],
   ["translate", "Translate selection", Languages, 3],
   ["count", "Word & character count", WholeWord, 3],
-  ["url", "URL codec", Globe, 3],
-  ["json", "JSON formatter", Braces, 3],
+  ["url", sharedUtilities.get("url")!.label, Globe, 3],
+  ["json", sharedUtilities.get("json")!.label, Braces, 3],
   ["base64", "Base64 codec", Binary, 3],
-  ["time", "Timestamp converter", Clock, 3],
+  ["time", sharedUtilities.get("time")!.label, Clock, 3],
   ["format", "Clipboard formatter", Clipboard, 3],
   ["case", "Text case", CaseSensitive, 3],
 ];

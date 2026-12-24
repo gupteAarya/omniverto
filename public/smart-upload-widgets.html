@@ -67,8 +67,33 @@
       <output></output>
     </section>
     <iframe title="Embedded form" src="smart-upload-embedded.html"></iframe>
+    <section>
+      <h2>When a site clears your file</h2>
+      <p>
+        Add the test field, then choose Rescan in Smart Upload. Attach the sample
+        to Delayed clear. This page removes it immediately so you can try the
+        manual download option. No file leaves your device.
+      </p>
+      <button id="add-clear">Add test field</button>
+      <p role="status" id="clear-status"></p>
+    </section>
   </main>
   <script>
+    document.querySelector("#add-clear").onclick = (event) => {
+      const label = document.createElement("label");
+      const field = document.createElement("input");
+      field.type = "file";
+      field.accept = ".png";
+      label.append("Delayed clear ", field);
+      field.onchange = () => {
+        setTimeout(() => {
+          field.value = "";
+          document.querySelector("#clear-status").textContent =
+            "File cleared. Check Smart Upload for the unconfirmed attachment warning.";
+        }, 50);
+      };
+      event.currentTarget.replaceWith(label);
+    };
     async function verify(section, file, w, h) {
       const bitmap = await createImageBitmap(file);
       section.querySelector("output").textContent =

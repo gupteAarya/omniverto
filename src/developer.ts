@@ -1,3 +1,4 @@
+import { formatJSON, convertURL, convertTimestamp } from "./text-conversions";
 import { canvas, num, check, read, encode, scale } from "./image";
 import { output, stem, json, integer, join } from "./export-helpers";
 import type { Params } from "./tools";
@@ -111,26 +112,13 @@ async function source(f: File, id: string, p: Params) {
     output(value, name + "-" + id + ".txt", "text/plain");
   if (id === "jsonFormat")
     return output(
-      JSON.stringify(JSON.parse(s), null, num(p.spaces, 0, 4)),
+      formatJSON(s, num(p.spaces, 0, 4)),
       name + ".json",
       "application/json",
     );
   if (id === "regex") return processText(id, s, p, name);
-  if (id === "urlCodec")
-    return txt(
-      p.mode === "Encode" ? encodeURIComponent(s) : decodeURIComponent(s),
-    );
-  if (id === "timestamp") {
-    const factor = p.unit === "Seconds" ? 1000 : 1;
-    if (/^-?\d+(\.\d+)?$/.test(s.trim())) {
-      const date = new Date(Number(s) * factor);
-      check(Number.isFinite(+date), "Timestamp is out of range.");
-      return txt(date.toISOString());
-    }
-    const time = Date.parse(s.trim());
-    check(Number.isFinite(time), "Use a Unix timestamp or ISO date.");
-    return txt(String(time / factor));
-  }
+  if (id === "urlCodec") return txt(convertURL(s, p.mode));
+  if (id === "timestamp") return txt(convertTimestamp(s, p.unit).text);
   if (id === "from64") {
     const b = atob(
       s.replace(/^data:image\/[\w+.-]+;base64,/i, "").replace(/\s/g, ""),

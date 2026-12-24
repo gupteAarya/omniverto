@@ -16,11 +16,16 @@ export type Field = {
   snapshot: string;
 };
 // Runs in Chrome's isolated world. Identity survives rescans, never a replaced node.
-export function uploadFields(attachment: Attachment | null) {
+export async function uploadFields(attachment: Attachment | null) {
   const world = globalThis as typeof globalThis & {
-    omnivertoFields?: WeakMap<Element, string>;
+    omnivertoFields?: WeakMap<Element | File, string>;
   };
   const ids = (world.omnivertoFields ??= new WeakMap());
+  const identity = (item: Element | File) => {
+    if (!ids.has(item))
+      ids.set(item, crypto.getRandomValues(new Uint32Array(4)).join("-"));
+    return ids.get(item)!;
+  };
   const fields: Field[] = [];
   const embeds = new Set<string>();
   const origin = window.origin;
@@ -135,19 +140,18 @@ export function uploadFields(attachment: Attachment | null) {
         (accept
           ? accept.toUpperCase() + " upload"
           : (input ? "File " : "Drop area ") + (fields.length + 1));
-      const hint = clean(
-        [
-          ref("aria-describedby"),
-          el.title,
-          nearby
-            .replace(label, "")
-            .replace(/\b[\w.-]+\.\w+\s+\d+(?:\.\d+)?\s*(KB|MB)\b/gi, ""),
-          el.dataset.maxFileSize || wrapper?.dataset.maxFileSize || "",
-        ].join(" "),
-      );
-      if (!ids.has(el))
-        ids.set(el, crypto.getRandomValues(new Uint32Array(4)).join("-"));
-      const id = ids.get(el)!;
+      const hints = [
+        ref("aria-describedby"),
+        el.title,
+        nearby
+          .replace(label, "")
+          .replace(/\b[\w.-]+\.\w+\s+\d+(?:\.\d+)?\s*(KB|MB)\b/gi, ""),
+        el.dataset.maxFileSize || wrapper?.dataset.maxFileSize || "",
+      ]
+        .map(clean)
+        .filter(Boolean);
+      const hint = clean([...new Set(hints)].join(" "));
+      const id = identity(el);
       const existing = Array.from(input?.files || [], (f) => f.name).join(", ");
       const snapshot = JSON.stringify([
         location.href,
@@ -158,6 +162,7 @@ export function uploadFields(attachment: Attachment | null) {
         hint,
         accept,
         existing,
+        Array.from(input?.files || [], identity),
         input?.multiple,
       ]);
       if (attachment?.snapshot === snapshot) {
@@ -180,16 +185,21 @@ export function uploadFields(attachment: Attachment | null) {
           );
           return { ...scan, dispatched: true };
         }
+        const address = location.href;
         input.files = dt.files;
         input.dispatchEvent(
           new Event("input", { bubbles: true, composed: true }),
         );
         input.dispatchEvent(new Event("change", { bubbles: true }));
+        // Let reactive widgets clear or replace the input. Never dispatch a second time.
+        await new Promise((resolve) => setTimeout(resolve, 350));
         return {
           ...scan,
           dispatched: true,
           attached:
+            location.href === address &&
             input.isConnected &&
+            input.type === "file" &&
             input.files?.length === 1 &&
             input.files[0] === file,
         };
@@ -286,7 +296,7 @@ export function requirements(field: Pick<Field, "label" | "hint" | "accept">) {
     );
   const named = formats(text);
   const allowed =
-    field.accept && field.accept !== "*/*" ? formats(field.accept) : named;
+    field.accept && field.accept !== "*/*" ? formats(field.accept) : [...named];
   if (/image\/\*/i.test(field.accept)) allowed.push("jpg", "png", "webp");
   const choices = Array.from(
     new Set(
@@ -321,6 +331,7 @@ export function requirements(field: Pick<Field, "label" | "hint" | "accept">) {
     }
   return {
     choices,
+    detectedFormats: named.length ? named : allowed,
     format: named.find((f) => choices.includes(f)) || choices[0] || "",
     width,
     height,
@@ -339,14 +350,30 @@ export async function prepare(file: File, r: Rules, accept: string) {
     throw Error(
       "Choose a JPG, PNG, WebP, BMP, GIF or PDF for a supported field.",
     );
-  if (+min < 0 || +max < 0 || (+max && +min > +max))
+  if (image && [width, height].some((n) => !Number.isInteger(+n) || +n < 0))
+    throw Error(
+      "Use whole pixel dimensions or leave them blank for automatic sizing.",
+    );
+  if (
+    ![+min, +max].every((n) => Number.isFinite(n) && n >= 0) ||
+    (+max && +min > +max)
+  )
     throw Error("Check the file size range.");
   const steps: Step[] = [];
+  let resize = image && !!(+width || +height);
+  if (resize && format === src) {
+    const original = await createImageBitmap(file);
+    resize = !!(
+      (+width && original.width !== +width) ||
+      (+height && original.height !== +height)
+    );
+    original.close();
+  }
   if (!image && src !== "pdf") steps.push(step("pdf"));
   if (image) {
     if (src === "pdf")
       steps.push(step("render", { format: "png", scale: "2" }));
-    if (+width || +height)
+    if (resize)
       steps.push(
         step("resize", { width: width || "0", height: height || "0", fit }),
       );
@@ -359,6 +386,7 @@ export async function prepare(file: File, r: Rules, accept: string) {
     return result[0];
   };
   let out = steps.length ? await execute(file, steps) : file;
+  let issue = "";
   if (
     ((+max && out.size > +max * 1000) || (image && out.size < +min * 1000)) &&
     format !== "png"
@@ -370,40 +398,59 @@ export async function prepare(file: File, r: Rules, accept: string) {
           minKB: String(Math.ceil(+min)),
         })
       : step("pdfCompress", { maxKB: String(Math.floor(+max)) });
-    out = image
-      ? await execute(file, [
-          ...steps.filter((s) => s.id !== "convert"),
-          compress,
-        ])
-      : await execute(out, [compress]);
+    try {
+      out = image
+        ? await execute(file, [
+            ...steps.filter((s) => s.id !== "convert"),
+            compress,
+          ])
+        : await execute(out, [compress]);
+    } catch (error) {
+      issue =
+        error instanceof Error
+          ? error.message
+          : "Could not compress to this size.";
+    }
   }
-  let dimensions = "";
+  let dimensions: { width: number; height: number } | undefined;
   if (image) {
     const bitmap = await createImageBitmap(out);
     const { width: w, height: h } = bitmap;
     bitmap.close();
     if ((+width && +width !== w) || (+height && +height !== h))
-      throw Error("The output dimensions differ from the requested size.");
-    dimensions = w + " × " + h + " px";
+      issue = "The output dimensions differ from the requested size.";
+    dimensions = { width: w, height: h };
   }
   if ((await detect(out)) !== format)
     throw Error("Could not produce the selected format.");
-  if (!out.size || out.size < +min * 1000 || (+max && out.size > +max * 1000))
-    throw Error(
-      "Result is " +
-        out.size +
-        " bytes, outside the requested range. Try a different image or format.",
-    );
+  if (!out.size) throw Error("The result is empty.");
+  if (out.size < +min * 1000 || (+max && out.size > +max * 1000))
+    issue ||=
+      "Outside the requested size range. Try a different image or format.";
   if (out.size > 20000000)
-    throw Error("Direct attachment supports files up to 20 MB.");
+    issue ||=
+      "Direct attachment supports files up to 20 MB. Download and attach manually.";
   const ext =
     format === "jpg" && /\.jpeg\b/i.test(accept) && !/\.jpg\b/i.test(accept)
       ? "jpeg"
       : format;
+  const suffix = file.name.split(".").pop()?.toLowerCase();
+  const validName =
+    file.name.includes(".") &&
+    (suffix === ext ||
+      (format === "jpg" &&
+        suffix === "jpeg" &&
+        (!/\.jpg\b/i.test(accept) || /\.jpeg\b/i.test(accept))));
+  const unchanged = out === file && validName && file.type === types[format];
   return {
-    file: new File([out], file.name.replace(/\.[^.]*$/, "") + "." + ext, {
-      type: types[format],
-    }),
+    unchanged,
+    file: unchanged
+      ? file
+      : new File([out], file.name.replace(/\.[^.]*$/, "") + "." + ext, {
+          type: types[format],
+        }),
     dimensions,
+    format,
+    issue,
   };
 }

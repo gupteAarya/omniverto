@@ -118,22 +118,59 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
       await expect(
         panel.getByText("Before", { exact: true }).first(),
       ).toBeVisible();
-      await expect(panel.getByAltText("Prepared file")).toBeVisible();
+      await expect(panel.getByAltText("Prepared file")).toBeVisible({
+        timeout: 15000,
+      });
     }
     await prepare();
+    const checks = panel.getByRole("table", { name: "File requirements" });
+    await expect(checks).toContainText("200 px");
+    await expect(checks).toContainText("20 KB");
+    await expect(checks.locator('[data-mismatch="true"]')).toHaveCount(0);
+    const download = panel.getByRole("link", {
+      name: "Download prepared file",
+    });
+    await expect(download).toBeVisible();
     expect(
       await panel.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(340);
     expect(await site.locator("#photo").inputValue()).toBe("");
     await panel.getByLabel("Width (px)").fill("180");
     await expect(panel.locator(".file-view").last()).toContainText("180 × 230");
-    await panel.getByLabel("Width (px)").fill("200");
+    await expect(checks.locator('[data-mismatch="true"]')).toContainText(
+      "180 px",
+    );
+    await expect(site.locator("#photo")).toHaveValue("");
+    await click("Reset");
+    await expect(panel.getByLabel("Width (px)")).toHaveValue("200");
     await expect(panel.locator(".file-view").last()).toContainText("200 × 230");
     const split = panel.getByRole("slider", { name: "Reveal original" });
     await split.press("ArrowRight");
     await expect(split).toHaveValue("51");
     await panel.screenshot({ path: info.outputPath("upload.png") });
-    await click("Attach to Exam photo");
+    await panel
+      .locator(".review")
+      .screenshot({ path: info.outputPath("review.png") });
+    await site
+      .locator("#photo")
+      .evaluate((el) =>
+        el.addEventListener("change", () =>
+          el.setAttribute(
+            "data-events",
+            (el.getAttribute("data-events") || "") + "x",
+          ),
+        ),
+      );
+    await panel
+      .getByRole("button", { name: "Attach to Exam photo" })
+      .evaluate((el) => {
+        (el as HTMLButtonElement).click();
+        (el as HTMLButtonElement).click();
+      });
+    await expect(panel.getByText(/Verified in Exam photo/)).toBeVisible();
+    await expect(site.locator("#photo")).toHaveAttribute("data-events", "x");
+    await expect(download).toBeVisible();
+    await expect(split).toBeEnabled();
     await expect(site).toHaveTitle("photo");
     const result = await site.locator("#photo").evaluate(async (el) => {
       const f = (el as HTMLInputElement).files![0];
@@ -145,15 +182,20 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
     expect(result[4]).toBeLessThanOrEqual(50000);
     await click("Certificate");
     await expect(panel.getByLabel("Maximum KB")).toHaveValue("1000");
+    await expect(panel.locator(".upload-sheet > p").first()).toHaveText(
+      "application/pdf · Max 1 MB",
+    );
     await prepare();
     await site.locator("#doc").evaluate((el) => el.replaceWith(el.cloneNode()));
     await click("Attach to Certificate");
     await expect(panel.getByRole("alert")).toContainText("changed");
+    await expect(download).toBeVisible();
     expect(await site.locator("#doc").inputValue()).toBe("");
     await click("Rescan");
     await click("Certificate");
     await prepare();
     await click("Attach to Certificate");
+    await expect(panel.getByText(/Verified in Certificate/)).toBeVisible();
     await expect(site).toHaveTitle("doc");
     expect(
       await site
@@ -165,7 +207,8 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
     await site.goto("http://127.0.0.1:4174/smart-upload-demo.html");
     const pending = site.waitForEvent("download");
     await site.getByText("Download sample PNG").click();
-    const example = await (await pending).path();
+    const example = info.outputPath("sample.png");
+    await (await pending).saveAs(example);
     await site.getByText("Add another field").click();
     await click("Rescan");
     for (const [label, id] of [
@@ -176,9 +219,14 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
     ]) {
       await click(label);
       await panel.locator("input[type=file]").setInputFiles(example);
-      await expect(panel.getByAltText("Prepared file")).toBeVisible();
+      await expect(panel.getByAltText("Prepared file")).toBeVisible({
+        timeout: 15000,
+      });
       expect(await site.locator("#" + id).inputValue()).toBe("");
       await click("Attach to " + label);
+      await expect(
+        panel.getByText("Verified in " + label, { exact: false }),
+      ).toBeVisible();
       await expect(
         site
           .locator("section")
@@ -187,6 +235,33 @@ test("reviews local conversions, blocks stale fields and opens a tool through Ve
       ).toContainText("Pass");
     }
     await click("Back");
+    const search = panel.getByRole("searchbox", {
+      name: "Ask Verto or find a tool",
+    });
+    await search.fill("Resize image");
+    await expect(
+      panel
+        .locator(".file-matches")
+        .getByRole("button", { name: "Resize image", exact: true }),
+    ).toBeVisible();
+    const destination = context.waitForEvent("page");
+    await search.press("Enter");
+    const fileEditor = await destination;
+    await expect(
+      fileEditor.getByLabel("Width (px)", { exact: true }).first(),
+    ).toBeVisible();
+    await fileEditor.close();
+    const prompt = "Resize to 800px, convert to JPG and zip";
+    await search.fill(prompt);
+    const planPage = context.waitForEvent("page");
+    await search.press("Enter");
+    const fromPanel = await planPage;
+    await expect(fromPanel.locator(".flow-board summary")).toHaveCount(3);
+    expect(new URL(fromPanel.url()).hash).toBe("");
+    expect(new URL(fromPanel.url()).search).toBe("");
+    await fromPanel.close();
+    await search.clear();
+    await site.bringToFront();
     await click("Verto");
     await expect
       .poll(() => site.evaluate(() => document.activeElement?.tagName))
@@ -259,7 +334,8 @@ test("targets drop-only widgets, open shadow roots and permitted embedded docume
     await site.goto(base + "smart-upload-demo.html");
     const pending = site.waitForEvent("download");
     await site.getByText("Download sample PNG").click();
-    const sample = await (await pending).path();
+    const sample = info.outputPath("sample.png");
+    await (await pending).saveAs(sample);
     await site.goto(base + "smart-upload-widgets.html");
     await site.bringToFront();
     const click = (name: string | RegExp) =>
@@ -275,19 +351,38 @@ test("targets drop-only widgets, open shadow roots and permitted embedded docume
     const load = async (name: string | RegExp) => {
       await click(name);
       await panel.locator("input[type=file]").setInputFiles(sample);
-      await expect(panel.getByAltText("Prepared file")).toBeVisible();
+      await expect(panel.getByAltText("Prepared file")).toBeVisible({
+        timeout: 15000,
+      });
     };
     await load("Cover image");
     await click("Drop on Cover image");
+    const unconfirmed = panel.getByText(/Attachment unconfirmed/);
+    const manual = panel.getByRole("link", { name: "Download prepared file" });
+    await expect(unconfirmed).toBeVisible();
+    await expect(manual).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: "Drop on Cover image" }),
+    ).toHaveCount(0);
     await expect(site.locator("output").first()).toContainText("Pass");
     await load("Profile photo");
     await click("Attach to Profile photo");
+    await expect(panel.getByText(/Verified in Profile photo/)).toBeVisible();
     await expect(site.locator("output").last()).toContainText("Pass");
     await load(/^Embedded badge/);
     await click("Attach to Embedded badge");
+    await expect(panel.getByText(/Verified in Embedded badge/)).toBeVisible();
     await expect(site.frameLocator("iframe").locator("output")).toContainText(
       "Pass",
     );
+    await site.getByRole("button", { name: "Add test field" }).click();
+    await click("Rescan");
+    await load("Delayed clear");
+    await click("Attach to Delayed clear");
+    await expect(unconfirmed).toBeVisible();
+    await expect(site.getByLabel("Delayed clear")).toHaveValue("");
+    await expect(site.locator("#clear-status")).toContainText("File cleared");
+    await expect(manual).toBeVisible();
     await site.route("http://blocked.test/**", (r) =>
       r.fulfill({
         contentType: "text/html",
@@ -333,6 +428,60 @@ test("targets drop-only widgets, open shadow roots and permitted embedded docume
     expect(
       await site.frameLocator("iframe").last().locator("input").inputValue(),
     ).toBe("");
+    await expect(panel.getByText(/Verified in Embedded badge/)).toBeVisible();
+    await site.setContent(
+      '<input aria-label="Photo" type="file" accept=".png"><span>Max 1 KB</span>',
+    );
+    await click("Rescan");
+    await load("Photo");
+    await expect(panel.getByRole("alert")).toContainText(
+      "Outside the requested size range",
+    );
+    await expect(
+      panel.getByRole("button", { name: "Attach to Photo" }),
+    ).toHaveCount(0);
+    await expect(manual).toBeVisible();
+    const dims = await site.evaluate(async (base64) => {
+      const src = await createImageBitmap(
+        await (await fetch("data:image/png;base64," + base64)).blob(),
+      );
+      return src.width + " × " + src.height + " px";
+    }, readFileSync(sample).toString("base64"));
+    await site.setContent(
+      '<input aria-label="Original" type=file accept=".jpg,.png"><span>' +
+        dims +
+        "</span>",
+    );
+    await click("Rescan");
+    await load("Original");
+    await expect(panel.getByText(/No changes needed/)).toBeVisible();
+    await expect(site.locator("input")).toHaveValue("");
+    await click("Attach to Original");
+    await expect(panel.getByText(/Verified in Original/)).toBeVisible();
+    const bytes = await site.locator("input").evaluate(async (el) => {
+      const data = await (el as HTMLInputElement).files![0].arrayBuffer();
+      return Array.from(
+        new Uint8Array(await crypto.subtle.digest("SHA-256", data)),
+      );
+    });
+    expect(bytes).toEqual(
+      Array.from(
+        new Uint8Array(
+          await crypto.subtle.digest("SHA-256", readFileSync(sample)),
+        ),
+      ),
+    );
+    await site.setContent("<p>Manual only</p>");
+    await click("Rescan");
+    await expect(panel.getByText(/No accessible file fields/)).toBeVisible();
+    await panel.locator("input[type=file]").setInputFiles(sample);
+    await expect(manual).toBeVisible();
+    await expect(panel.getByRole("button", { name: /Attach to/ })).toHaveCount(
+      0,
+    );
+    const manualDownload = panel.waitForEvent("download");
+    await manual.click();
+    expect(await (await manualDownload).path()).toBeTruthy();
     expect(writes).toEqual([]);
   } finally {
     await context.close();
@@ -357,4 +506,29 @@ test("custom file lists do not become upload limits or duplicate drop targets", 
     width: "160",
     height: "100",
   });
+});
+
+test("a replacement file with the same name invalidates the reviewed selection", async ({
+  page,
+}) => {
+  await page.setContent('<input type=file aria-label="Photo">');
+  const input = page.locator("input");
+  const file = {
+    name: "photo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("one"),
+  };
+  await input.setInputFiles(file);
+  const { fields } = await page.evaluate(uploadFields, null);
+  await input.setInputFiles({ ...file, buffer: Buffer.from("two") });
+  const result = await page.evaluate(uploadFields, {
+    snapshot: fields[0].snapshot,
+    data: "YQ==",
+    type: file.mimeType,
+    name: file.name,
+  });
+  expect(result.dispatched).toBe(false);
+  expect(
+    await input.evaluate((el) => (el as HTMLInputElement).files![0].text()),
+  ).toBe("two");
 });

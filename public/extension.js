@@ -238,13 +238,18 @@ function verto(items, suite) {
 }
 
 async function showVerto(tab) {
-  const items = await fetch(chrome.runtime.getURL("verto.json")).then((r) =>
+  let items = await fetch(chrome.runtime.getURL("verto.json")).then((r) =>
     r.json(),
   );
   const { vertoSuite } = await chrome.storage.local.get("vertoSuite");
   if (vertoSuite) {
     const key = "browser-tools." + vertoSuite.id;
-    vertoSuite.browser = (await chrome.storage.local.get(key))[key];
+    const prefs = (await chrome.storage.local.get(key))[key];
+    vertoSuite.browser = Array.isArray(prefs) ? prefs : prefs?.quick;
+    if (prefs?.hidden?.length)
+      items = items.filter(
+        ([id, , group]) => group !== "Browser" || !prefs.hidden.includes(id),
+      );
   }
   await chrome.scripting.executeScript({
     target: { tabId: tab.id },
@@ -272,12 +277,17 @@ async function askVerto(prompt) {
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (
     msg.action === "askVerto" &&
-    sender.tab &&
+    (sender.tab || sender.url === chrome.runtime.getURL("panel.html")) &&
     typeof msg.prompt === "string" &&
     msg.prompt.trim() &&
     msg.prompt.length <= 2000
-  )
-    void askVerto(msg.prompt);
+  ) {
+    void askVerto(msg.prompt).then(
+      () => respond({}),
+      () => respond({ error: "Could not open Verto. Try again." }),
+    );
+    return true;
+  }
   if (msg.action === "launch" && sender.tab) {
     if (msg.group === "File")
       chrome.tabs.create({

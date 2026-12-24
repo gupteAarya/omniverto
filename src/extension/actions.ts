@@ -1,6 +1,7 @@
 import { activeTab, crop, fullPage, inject, inspect, pick, png } from "./page";
 import { colour, eye } from "./utilities";
 export type Output = {
+  date?: Date;
   pickId?: string;
   fontTab?: import("./page").Tab;
   rows?: string[][];

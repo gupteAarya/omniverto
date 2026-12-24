@@ -1,3 +1,4 @@
+import { formatJSON, convertURL, convertTimestamp } from "../text-conversions";
 export function colour(hex: string) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const hi = Math.max(r, g, b),
@@ -53,12 +54,9 @@ export function convert(tool: string, input: string, mode: string) {
       Array.from(input).length +
       " characters"
     );
-  if (tool === "url")
-    return mode === "Decode"
-      ? decodeURIComponent(input)
-      : encodeURIComponent(input);
-  if (tool === "json")
-    return JSON.stringify(JSON.parse(input), null, mode === "Compact" ? 0 : 2);
+  if (tool === "url") return convertURL(input, mode);
+  if (tool === "json") return formatJSON(input, Number(mode || "2"));
+  if (tool === "time") return convertTimestamp(input, mode).text;
   if (tool === "base64") {
     if (mode === "Decode")
       return new TextDecoder("utf-8", { fatal: true }).decode(
@@ -68,26 +66,6 @@ export function convert(tool: string, input: string, mode: string) {
     for (const b of new TextEncoder().encode(input))
       binary += String.fromCharCode(b);
     return btoa(binary);
-  }
-  if (tool === "time") {
-    const value = input.trim();
-    const date = /^-?\d+$/.test(value)
-      ? new Date(
-          Number(value) * (value.replace("-", "").length <= 10 ? 1000 : 1),
-        )
-      : new Date(value);
-    if (!Number.isFinite(date.getTime()))
-      throw Error("Enter Unix seconds, milliseconds or an ISO date.");
-    return (
-      date.toISOString() +
-      "\n" +
-      date.toLocaleString() +
-      "\n" +
-      Math.floor(+date / 1000) +
-      " seconds\n" +
-      +date +
-      " ms"
-    );
   }
   if (tool === "format") {
     if (mode === "One line") return input.trim().replace(/\s+/g, " ");

@@ -15,6 +15,11 @@ test("29 distinct extension tools and local text conversions", () => {
   for (const id of ["url", "base64"])
     expect(convert(id, convert(id, "🧩 €", "Encode"), "Decode")).toBe("🧩 €");
   expect(convert("time", "1700000000", "")).toContain("2023-11-14");
+  expect(convert("time", "1700000000000", "Milliseconds")).toBe(
+    convert("time", "1700000000", "Seconds"),
+  );
+  expect(convert("time", "2023-11-14T22:13:20Z", "Seconds")).toBe("1700000000");
+  expect(convert("json", '{"a":1}', "0")).toBe('{"a":1}');
   expect(convert("case", "Hello world", "Title")).toBe("Hello World");
   expect(convert("format", " a\na\n b ", "Unique lines")).toBe("a\nb");
   expect(convert("count", "hello there", "")).toContain("2 words");
@@ -108,9 +113,24 @@ test("unpacked extension saves suite shortcuts and transfers a generated file lo
       path: info.outputPath("extension-settings.png"),
       animations: "disabled",
     });
+    await page.getByLabel("Website address").fill("https://demo.example/tools");
+    await button("Save website").click();
     await button("Hide Colour picker").click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async () =>
+            (await chrome.storage.local.get("browser-tools.developer"))[
+              "browser-tools.developer"
+            ]?.hidden,
+        ),
+      )
+      .toContain("colour");
     await button("Move CSS gradient up").click();
     await page.reload();
+    await expect(
+      page.getByRole("link", { name: "Open website" }),
+    ).toHaveAttribute("href", "https://demo.example/tools");
     await expect(page.locator(".quick .tool").first()).toHaveText(
       "CSS gradient",
     );
@@ -163,9 +183,14 @@ test("unpacked extension saves suite shortcuts and transfers a generated file lo
     await expect(page.getByLabel("HEX colour")).toHaveValue("#4169E1");
     await page.screenshot({ path: info.outputPath("colour.png") });
     await button("Back").click();
-    await button("JSON formatter").click();
+    await button("JSON formatter and validator").click();
     await page.getByLabel("Input").fill('{"hello":1}');
+    await page.getByRole("combobox", { name: "Indentation" }).click();
+    await page.getByRole("option", { name: "4", exact: true }).click();
     await button("Validate & format").click();
+    expect(await page.locator("pre").textContent()).toContain(
+      '\n    "hello": 1',
+    );
     await expect(page.locator("pre")).toContainText('"hello": 1');
     await button("Back").click();
     await button("Microphone recorder").click();

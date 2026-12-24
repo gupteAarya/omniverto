@@ -1,7 +1,15 @@
 import { Comparison } from "../Comparison";
 import { Picker } from "../Controls";
 import { useEffect, useState, useRef } from "react";
-import { Check, RefreshCw, Paperclip, FileUp } from "lucide-react";
+import {
+  Check,
+  RefreshCw,
+  Paperclip,
+  FileUp,
+  CircleCheck,
+  CircleAlert,
+  Download,
+} from "lucide-react";
 import { activeTab, type Tab } from "./page";
 import {
   scanUploads,
@@ -9,6 +17,7 @@ import {
   prepare,
   requirements,
   type TargetField,
+  type Rules,
 } from "./upload";
 
 function objectUrl(blob?: Blob) {
@@ -31,6 +40,7 @@ export function SmartUpload() {
     fields: TargetField[];
     hosts: string[];
   }>();
+  const [checking, setChecking] = useState(false);
   const [index, pick] = useState(0);
   const [revision, refresh] = useState(0);
   const [error, warn] = useState("");
@@ -70,7 +80,11 @@ export function SmartUpload() {
     <section className="smart">
       <div className="row">
         <h2>Upload fields {scan && "· " + scan.fields.length}</h2>
-        <button className="secondary" onClick={() => refresh((v) => v + 1)}>
+        <button
+          disabled={checking}
+          className="secondary"
+          onClick={() => refresh((v) => v + 1)}
+        >
           <RefreshCw />
           Rescan
         </button>
@@ -86,6 +100,7 @@ export function SmartUpload() {
             <button
               key={origin}
               className="secondary"
+              disabled={checking}
               onClick={() => access(origin, true)}
             >
               Allow {new URL(origin).host}
@@ -94,20 +109,27 @@ export function SmartUpload() {
         </details>
       )}
       {error ? (
-        <p role="alert">{error}</p>
+        <>
+          <p role="alert">{error}</p>
+          <Editor />
+        </>
       ) : !scan ? (
         <p>Checking this page…</p>
       ) : !scan.fields.length ? (
-        <p>
-          No available file fields. Open the upload form, then rescan. Some
-          widgets require a manual file selection.
-        </p>
+        <>
+          <p>
+            No accessible file fields. Rescan after opening the form, or prepare
+            a file here and select it manually.
+          </p>
+          <Editor tab={scan.tab} />
+        </>
       ) : (
         <>
           <div className="field-list">
             {scan.fields.map((f, i) => (
               <button
                 key={f.id}
+                disabled={checking}
                 aria-pressed={index === i}
                 onClick={() => pick(i)}
               >
@@ -125,6 +147,7 @@ export function SmartUpload() {
             scan.fields[index].origin !== new URL(scan.tab.url).origin && (
               <button
                 className="secondary"
+                disabled={checking}
                 onClick={() => access(scan.fields[index].origin, false)}
               >
                 Revoke access to {new URL(scan.fields[index].origin).host}
@@ -132,6 +155,8 @@ export function SmartUpload() {
             )}
           <Editor
             key={scan.fields[index].id}
+            busy={checking}
+            onChecking={setChecking}
             field={scan.fields[index]}
             tab={scan.tab}
           />
@@ -140,19 +165,143 @@ export function SmartUpload() {
     </section>
   );
 }
-function Editor({ field, tab }: { field: TargetField; tab: Tab }) {
-  const [rules, set] = useState(() => requirements(field));
+type Prepared = Awaited<ReturnType<typeof prepare>>;
+
+function Checks({
+  detected,
+  rules,
+  output,
+}: {
+  detected: Rules;
+  rules: Rules;
+  output: Prepared;
+}) {
+  const { file, dimensions, format } = output;
+  const formats = detected.detectedFormats;
+  const rows = [
+    {
+      label: "Format",
+      target: formats.map((f) => f.toUpperCase()).join(" / "),
+      actual: format.toUpperCase(),
+      match: !formats.length || formats.includes(format),
+    },
+  ];
+  if (dimensions) {
+    for (const key of ["width", "height"] as const) {
+      rows.push({
+        label: key === "width" ? "Width" : "Height",
+        target: detected[key] && detected[key] + " px",
+        actual: dimensions[key] + " px",
+        match: !+detected[key] || +detected[key] === dimensions[key],
+      });
+    }
+  }
+  const size =
+    (file.size / 1000).toLocaleString("en", { maximumFractionDigits: 3 }) +
+    " KB";
+  const hasMinimum = detected.min || rules.min;
+  const hasMaximum = detected.max || rules.max;
+  if (hasMinimum)
+    rows.push({
+      label: "Minimum",
+      target: detected.min && detected.min + " KB",
+      actual: size,
+      match: file.size >= +detected.min * 1000,
+    });
+  if (hasMaximum || !hasMinimum)
+    rows.push({
+      label: hasMaximum ? "Maximum" : "Size",
+      target: detected.max && detected.max + " KB",
+      actual: size,
+      match: !+detected.max || file.size <= +detected.max * 1000,
+    });
+  return (
+    <>
+      <table className="upload-checks" aria-label="File requirements">
+        <thead>
+          <tr>
+            <th>Check</th>
+            <th>Detected</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.label} data-mismatch={!row.match}>
+              <th scope="row">{row.label}</th>
+              <td>{row.target || "—"}</td>
+              <td>
+                {row.actual}
+                {row.target &&
+                  (row.match ? (
+                    <CircleCheck aria-label="Matches" />
+                  ) : (
+                    <CircleAlert aria-label="Different" />
+                  ))}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.some((row) => !row.match) && (
+        <p className="rule-warning">
+          Your settings differ from the detected requirements. Check the form
+          before attaching.
+        </p>
+      )}
+    </>
+  );
+}
+
+function Editor({
+  field,
+  tab,
+  busy = false,
+  onChecking,
+}: {
+  field?: TargetField;
+  tab?: Tab;
+  busy?: boolean;
+  onChecking?: (value: boolean) => void;
+}) {
+  const detected = requirements(field ?? { accept: "", label: "", hint: "" });
+  const [rules, set] = useState(detected);
+  const [originalFormat, remember] = useState(detected.format);
+  const selection = useRef(0);
+  async function chooseSource(source?: File) {
+    const current = ++selection.current;
+    choose(undefined);
+    if (!source) return;
+    try {
+      const kind = await (await import("../engine")).detect(source);
+      if (current !== selection.current) return;
+      const format =
+        detected.choices.find(
+          (f) =>
+            f === kind &&
+            (!detected.detectedFormats.length ||
+              detected.detectedFormats.includes(f)),
+        ) || detected.format;
+      remember(format);
+      set((previous) => ({
+        ...previous,
+        format: previous.format === originalFormat ? format : previous.format,
+      }));
+      choose(source);
+    } catch (err) {
+      warn(errorText(err));
+    }
+  }
+  const defaults = { ...detected, format: originalFormat };
   const [file, choose] = useState<File>();
-  const [result, show] = useState<{
-    source: File;
-    settings: typeof rules;
-    file: File;
-  }>();
+  const [result, show] = useState<
+    Prepared & { source: File; settings: Rules }
+  >();
   const review =
     result?.source === file && result?.settings === rules ? result : undefined;
   const [error, warn] = useState("");
-  const [busy, work] = useState(false);
-  const [done, finish] = useState(false);
+  const [outcome, finish] = useState<"verified" | "unconfirmed" | "stale">();
+  const attempted = useRef(false);
   const url = objectUrl(review?.file);
   const queue = useRef(Promise.resolve());
   useEffect(() => {
@@ -164,8 +313,8 @@ function Editor({ field, tab }: { field: TargetField; tab: Tab }) {
       queue.current = queue.current.then(async () => {
         if (!live) return;
         try {
-          const output = await prepare(file, rules, field.accept);
-          if (live) show({ source: file, settings: rules, file: output.file });
+          const output = await prepare(file, rules, field?.accept ?? "");
+          if (live) show({ source: file, settings: rules, ...output });
         } catch (e) {
           if (live) warn(errorText(e));
         }
@@ -175,90 +324,84 @@ function Editor({ field, tab }: { field: TargetField; tab: Tab }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [file, rules, field.accept]);
-  async function perform(fn: () => Promise<void>) {
-    work(true);
+  }, [file, rules, field?.accept]);
+  async function attach() {
+    if (!tab || !field || !review || review.issue || attempted.current) return;
+    attempted.current = true;
+    onChecking?.(true);
     warn("");
+    let sent = false;
     try {
-      await fn();
+      const reader = new FileReader();
+      const data = await new Promise<string>((resolve, reject) => {
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(review.file);
+      });
+      const active = await activeTab();
+      if (active.id !== tab.id)
+        throw Error("Return to the original tab and rescan.");
+      sent = true;
+      const result = await deliverUpload(active.id, field, {
+        snapshot: field.snapshot,
+        data,
+        name: review.file.name,
+        type: review.file.type,
+      });
+      if (!result.dispatched) {
+        finish("stale");
+        return;
+      }
+      finish(result.attached ? "verified" : "unconfirmed");
     } catch (e) {
+      if (sent) finish("unconfirmed");
+      else attempted.current = false;
       warn(errorText(e));
     } finally {
-      work(false);
+      onChecking?.(false);
     }
   }
-  async function attach() {
-    if (!review) return;
-    const reader = new FileReader();
-    const data = await new Promise<string>((resolve, reject) => {
-      reader.onload = () => resolve(String(reader.result).split(",")[1]);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(review.file);
-    });
-    const active = await activeTab();
-    if (active.id !== tab.id)
-      throw Error("Return to the original tab and rescan.");
-    const result = await deliverUpload(active.id, field, {
-      snapshot: field.snapshot,
-      data,
-      name: review.file.name,
-      type: review.file.type,
-    });
-    if (field.drop && result.dispatched) {
-      finish(true);
-      return;
-    }
-    if (!result.attached)
-      throw Error(
-        result.dispatched
-          ? "The site cleared or replaced the field. Check the form before trying again."
-          : "The form has changed. Rescan before attaching.",
-      );
-    finish(true);
-  }
-  if (done)
-    return (
-      <p role="status">
-        {field.drop
-          ? "Sent a drop to"
-          : "Attached " + review?.file.name + " to"}{" "}
-        {field.label}.{" "}
-        {field.drop
-          ? "Check the widget for the file before continuing. If it ignored the drop, use the downloaded file manually."
-          : "Check the form before submitting."}
-        {field.drop && (
-          <a href={url} download={review?.file.name} className="secondary">
-            Download prepared file
-          </a>
-        )}
-      </p>
-    );
   return (
     <div className="upload-sheet">
-      <strong>{field.label}</strong>
-      {field.embedded && <p>Embedded form · {field.origin}</p>}
-      {field.drop && (
+      <strong>{field?.label ?? "Prepare for manual upload"}</strong>
+      {field?.embedded && <p>Embedded form · {field.origin}</p>}
+      {field?.drop && (
         <p>
           Custom drop area. Check the widget after sending. Some sites only
           accept a manual drop.
         </p>
       )}
-      <p>
-        {[field.accept, field.hint].filter(Boolean).join(" · ") ||
-          "No extra instructions found. Check the form before continuing."}
-      </p>
+      {field && (
+        <p>
+          {[field.accept, field.hint].filter(Boolean).join(" · ") ||
+            "No extra instructions found. Check the form before continuing."}
+        </p>
+      )}
       {!rules.choices.length ? (
-        <p>This field doesn’t accept supported images or PDFs.</p>
+        <>
+          <p>
+            This field doesn’t accept supported images or PDFs. Prepare the
+            required format in All tools and choose it manually.
+          </p>
+          <a
+            href="./index.html?workspace=tools"
+            target="_blank"
+            rel="noreferrer"
+            className="secondary"
+          >
+            Open All tools
+          </a>
+        </>
       ) : (
         <>
-          <fieldset disabled={busy}>
+          <fieldset disabled={busy || !!outcome}>
             <label className="source">
               <FileUp />
               Choose a file
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/bmp,image/gif,application/pdf"
-                onChange={(e) => choose(e.target.files?.[0])}
+                onChange={(e) => void chooseSource(e.target.files?.[0])}
               />
             </label>
             {file && (
@@ -266,15 +409,26 @@ function Editor({ field, tab }: { field: TargetField; tab: Tab }) {
                 {file.name} · {(file.size / 1000).toFixed(1)} KB
               </p>
             )}
-            {file && (
-              <Comparison
-                before={file}
-                after={review?.file}
-                loading={!review && !error}
-                alt="Prepared file"
-              />
-            )}
-            <h2>Check the requirements</h2>
+          </fieldset>
+          {file && (
+            <Comparison
+              before={file}
+              after={review?.file}
+              loading={!review && !error}
+              alt="Prepared file"
+            />
+          )}
+          <fieldset disabled={busy || !!outcome}>
+            <div className="row">
+              <h2>File settings</h2>
+              {field &&
+                !outcome &&
+                JSON.stringify(defaults) !== JSON.stringify(rules) && (
+                  <button type="button" onClick={() => set(defaults)}>
+                    Reset
+                  </button>
+                )}
+            </div>
             <div className="targets">
               <label>
                 Format
@@ -336,24 +490,65 @@ function Editor({ field, tab }: { field: TargetField; tab: Tab }) {
           </fieldset>
           {review && (
             <div className="review">
-              <h2>Review before attaching</h2>
+              <h2>
+                {field && !outcome
+                  ? "Review before attaching"
+                  : "Prepared file"}
+              </h2>
               <strong>{review.file.name}</strong>
+              {review.unchanged && !review.issue && !outcome && (
+                <p className="attachment-verified" role="status">
+                  <CircleCheck />{" "}
+                  {JSON.stringify(defaults) === JSON.stringify(rules)
+                    ? "No changes needed. "
+                    : ""}
+                  Your original file fits these settings.
+                </p>
+              )}
+              <Checks detected={detected} rules={rules} output={review} />
+              {review.issue && <p role="alert">{review.issue}</p>}
+              {field && !review.issue && !outcome && (
+                <>
+                  <p>
+                    {field.existing && "Replaces " + field.existing + ". "}
+                    Attaching shares this file with {new URL(field.origin).host}
+                    . The site may upload it immediately.
+                  </p>
+                  <button
+                    disabled={busy || !url}
+                    className="primary"
+                    onClick={attach}
+                  >
+                    <Paperclip />
+                    {busy
+                      ? "Checking attachment…"
+                      : (field.drop ? "Drop on " : "Attach to ") + field.label}
+                  </button>
+                </>
+              )}
+              {outcome === "verified" && (
+                <p role="status" className="attachment-verified">
+                  <CircleCheck /> Verified in {field?.label}. The field kept the
+                  file. Check the form before submitting.
+                </p>
+              )}
+              {outcome === "unconfirmed" && (
+                <p role="status" className="rule-warning">
+                  Attachment unconfirmed. Check {field?.label} for the file
+                  before adding it manually. The site may have already uploaded
+                  it.
+                </p>
+              )}
+              {outcome === "stale" && (
+                <p role="alert">
+                  The form has changed. Nothing was attached. Rescan or add the
+                  file manually.
+                </p>
+              )}
               <a href={url} download={review.file.name} className="secondary">
-                Download to inspect
+                <Download />
+                Download prepared file
               </a>
-              <p>
-                {field.existing && "Replaces " + field.existing + ". "}Attaching
-                shares this file with {new URL(field.origin).host}. The site may
-                upload it immediately.
-              </p>
-              <button
-                disabled={busy}
-                className="primary"
-                onClick={() => perform(attach)}
-              >
-                <Paperclip />
-                {field.drop ? "Drop on" : "Attach to"} {field.label}
-              </button>
             </div>
           )}
           {error && <p role="alert">{error}</p>}
