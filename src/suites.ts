@@ -3,7 +3,7 @@ import { useEffect, useState, useLayoutEffect, useMemo } from "react";
 import { toolRoute } from "./tool-routes";
 import { catalog } from "./tools";
 import { groups } from "./directory";
-import { specialties } from "./suite-catalog";
+import { allSpecialties as specialties } from "./suite-catalog";
 import {
   Layers3,
   CodeXml,

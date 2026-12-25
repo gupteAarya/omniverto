@@ -1,6 +1,6 @@
 # Requested feature coverage
 
-Omniverto has 178 tools after the Tool Suites expansion. The [suite guide](../README.md#tool-suites) covers the additional 49 tools. Of the 70 items in this checklist, 67 have dedicated new tools and three use earlier tools. This table shows what to select in **All tools** and the scope of each export. See the [README](../README.md) for limits.
+This audit covers the original 178 tools through the Tool Suites expansion. [Phase 7](phase-7.md) adds another 226. The [suite guide](../README.md#tool-suites) covers the additional 49 tools. Of the 70 items in this checklist, 67 have dedicated new tools and three use earlier tools. This table shows what to select in **All tools** and the scope of each export. See the [README](../README.md) for limits.
 
 The Chrome tests in [expansion.spec.ts](../tests/expansion.spec.ts) use generated files. Set FFMPEG to include the media cases.
 

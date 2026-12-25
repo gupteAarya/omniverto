@@ -1,3 +1,4 @@
+import { workbench } from "./workbench";
 import { imageFormatLabel } from "./quick-image";
 import { type Step } from "./tools";
 import { fileKind, imageEditors } from "./workflow";
@@ -17,6 +18,17 @@ const generators: Record<string, string> = {
 export function studioDownloadLabel(steps: Step[], files: File[]) {
   if (steps.length !== 1) return;
   const { id, p } = steps[0];
+  if (id === "screenshot") return "Download PNG";
+  const tool = workbench.get(id);
+  if (tool)
+    return files.length > 1
+      ? "Download ZIP"
+      : "Download " +
+          (tool.output === "image"
+            ? "PNG"
+            : tool.output === "text"
+              ? "TXT"
+              : tool.output.toUpperCase());
   if (generators[id]) return "Download " + generators[id];
   if (
     !imageEditors.has(id) ||

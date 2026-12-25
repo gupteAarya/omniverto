@@ -273,10 +273,15 @@ const summaries: Record<string, string> = {
   vCompress: "Shrink a video to a target size.",
   archive: "Switch between ZIP and TAR archives.",
 };
-import { specialties } from "./suite-catalog";
+import { allSpecialties as specialties } from "./suite-catalog";
 import { expansion } from "./expansion";
 const colours: Record<string, string> = {
   Images: "green",
+  Text: "blue",
+  Data: "green",
+  Developer: "teal",
+  Design: "pink",
+  Calculators: "purple",
   PDFs: "red",
   Videos: "purple",
   Audio: "teal",
@@ -373,6 +378,18 @@ export function videoToGif() {
 }
 
 const searchAliases: Record<string, string[]> = {
+  screenshot: [
+    "code screenshot",
+    "screenshot editor",
+    "annotate screenshot",
+    "social post maker",
+    "twitter post",
+    "x post",
+    "facebook post",
+    "instagram post",
+    "youtube thumbnail screenshot",
+    "screenshot",
+  ],
   convert: ["png to jpg", "png to jpeg"],
   merge: ["merge pdfs", "combine pdfs", "join pdfs"],
   split: ["split pdfs"],

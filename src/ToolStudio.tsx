@@ -25,6 +25,7 @@ type Props = {
   bookmark: ReactNode;
   close: () => void;
   addFiles: () => void;
+  onCapture: (file: File) => void;
   removeFile: (at: number) => void;
   change: (steps: Step[], edited?: Step) => void;
   execute: () => void;
@@ -42,6 +43,7 @@ export function ToolStudio({
   bookmark,
   close,
   addFiles,
+  onCapture,
   removeFile,
   change,
   execute,
@@ -142,18 +144,23 @@ export function ToolStudio({
           </div>
         )}
         <div className="studio-scroll" key={index + tool.id}>
-          {!files.length && needsFiles && (
-            <button
-              className="studio-drop"
-              onClick={addFiles}
-              aria-label="Add files"
-            >
-              <Upload size={24} />
-              <strong>Add files</strong>
-              <span>or drop them here</span>
-            </button>
-          )}
+          {!files.length &&
+            needsFiles &&
+            current.id !== "screenshot" &&
+            !steps[0].p.data?.trim() && (
+              <button
+                className="studio-drop"
+                onClick={addFiles}
+                aria-label="Add files"
+              >
+                <Upload size={24} />
+                <strong>Add files</strong>
+                <span>or drop them here</span>
+              </button>
+            )}
           <InlineEditor
+            upload={addFiles}
+            capture={onCapture}
             files={files}
             steps={steps}
             index={index}

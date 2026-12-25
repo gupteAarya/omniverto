@@ -339,7 +339,8 @@ export function LivePreview({
   selected?: number;
   onlyAfter?: boolean;
 }) {
-  const generated = generates(s.id);
+  const generated = generates(s.id) || !!s.p.data?.trim();
+  const [copy, setCopy] = useState<{ file: File; label: string }>();
   const [inputIndex, select] = useState(0);
   const at = Math.max(0, Math.min(inputIndex, files.length - 1));
   const [outputIndex, selectOutput] = useState(0);
@@ -420,6 +421,23 @@ export function LivePreview({
         error={current?.error}
         loading={enabled && !current}
       />
+      {after &&
+        /^(text\/|application\/(json|x-ndjson|xml))/.test(after.type) && (
+          <button
+            type="button"
+            className="pill"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(await after.text());
+                setCopy({ file: after, label: "Copied" });
+              } catch {
+                setCopy({ file: after, label: "Clipboard unavailable" });
+              }
+            }}
+          >
+            {copy?.file === after ? copy.label : "Copy result"}
+          </button>
+        )}
       {mode === "final" ? (
         <small>Review the finished file after running this tool.</small>
       ) : (

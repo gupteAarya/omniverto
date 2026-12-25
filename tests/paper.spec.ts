@@ -77,10 +77,18 @@ test("each non-image tool renders its own paper illustration with motion optiona
     )
     .toEqual([]);
   expect(
-    await scenes.evaluateAll(
-      (items) => new Set(items.map((item) => item.innerHTML)).size,
-    ),
-  ).toBe(catalog.length - 14);
+    await scenes.evaluateAll((items) => {
+      const seen = new Map<string, string>();
+      const duplicates: string[][] = [];
+      for (const item of items) {
+        const tool = item.getAttribute("data-motion")!;
+        const prior = seen.get(item.innerHTML);
+        if (prior) duplicates.push([prior, tool]);
+        seen.set(item.innerHTML, tool);
+      }
+      return duplicates;
+    }),
+  ).toEqual([]);
   await page.getByRole("button", { name: "PDFs", exact: true }).click();
   const merge = page.locator('[data-tool="merge"]');
   await merge.hover();
@@ -91,4 +99,28 @@ test("each non-image tool renders its own paper illustration with motion optiona
   await expect(layer).not.toHaveCSS("transform", "none");
   await page.mouse.move(0, 0);
   await expect(layer).toHaveCSS("transform", "none");
+});
+
+test("card examples show tool-specific text and code", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1366, height: 860 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("All tools").click();
+  for (const [group, examples] of [
+    ["Text", { textCase: "Aa", extractEmails: "@" }],
+    ["Developer", { jsonTypes: "TS", jsonPointer: "/id" }],
+  ] as const) {
+    await button(group).click();
+    for (const [id, sample] of Object.entries(examples)) {
+      await expect(
+        page.locator('[data-tool="' + id + '"] .concept-art text').first(),
+      ).toHaveText(sample);
+    }
+    await page.screenshot({ path: info.outputPath(group + ".png") });
+    await button("All").click();
+  }
 });

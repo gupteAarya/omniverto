@@ -8,7 +8,7 @@ import {
   UnmatchedTask,
 } from "./local-intent";
 import { extraCommand } from "./extra-commands";
-import { catalog, namedTool, step, videoToGif, type Step } from "./tools";
+import { catalog, step, videoToGif, type Step } from "./tools";
 import {
   validatePlan,
   planningFields,
@@ -31,14 +31,36 @@ export function parse(
     .match(/^(?:make|generate|create) (?:a )?qr(?: code)? (?:for |of )?(.+)$/i);
   if (qr && qr[1].toLowerCase() !== "code")
     return [step("qr", { text: qr[1] })];
+  const exact = exactTask(query);
   query = normalize(query);
   const q = query.toLowerCase(),
     plan: Step[] = [];
   const task = q
     .replace(/[.!?]$/, "")
     .replace(/^(?:(?:generate|make|create|use) (?:an? )?)/, "");
-  const exact = namedTool(q) ?? namedTool(task);
   if (exact && !(exact.id === "gif" && kind === "video")) {
+    if (exact.id === "screenshot") {
+      const layout = /^(twitter|x) post/.test(task)
+        ? "X"
+        : task.startsWith("instagram")
+          ? "Instagram"
+          : task.startsWith("facebook")
+            ? "Facebook"
+            : task.startsWith("youtube")
+              ? "YouTube"
+              : task.startsWith("code")
+                ? "Code"
+                : "Auto";
+      return [
+        step("screenshot", {
+          layout,
+          mode: task === "social post maker" ? "Post" : "Code",
+          theme: ["Instagram", "Facebook", "YouTube", "X"].includes(layout)
+            ? "Light"
+            : "Dark",
+        }),
+      ];
+    }
     if (exact.id === "urlCodec" && /^(?:decode url|url decoder)$/.test(task))
       return [step("urlCodec", { mode: "Decode" })];
     if (["watermark", "pdfMark", "vMark", "gText"].includes(exact.id)) {

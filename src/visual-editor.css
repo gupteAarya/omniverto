@@ -4,6 +4,7 @@
   flex-direction: column;
   justify-content: end;
 }
+.fields > .tool-field:has(textarea.suite-text),
 .fields > .tool-field:only-child {
   grid-column: 1/-1;
 }

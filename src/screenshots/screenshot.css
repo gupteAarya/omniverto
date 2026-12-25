@@ -1,0 +1,415 @@
+.shot-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
+  gap: clamp(16px, 2vw, 32px);
+  color: #19191d;
+  font-size: 0.89rem;
+  container-type: normal;
+}
+.shot-left,
+.shot-panel,
+.shot-editor section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.shot-left {
+  position: sticky;
+  top: 0;
+  align-self: start;
+}
+.shot-editor section {
+  padding-bottom: 18px;
+  border-bottom: 1px solid #17182918;
+}
+.shot-editor section:last-child {
+  border: none;
+}
+.shot-editor strong {
+  font-size: 1.01rem;
+  letter-spacing: -0.035em;
+}
+.shot-row,
+.shot-toolbar,
+.shot-layers,
+.shot-palette,
+.shot-meta,
+.shot-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.shot-row {
+  flex-wrap: nowrap;
+}
+.shot-row strong,
+.shot-meta span:first-child {
+  margin-right: auto;
+}
+.shot-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-transform: capitalize;
+  min-width: 0;
+}
+.shot-toolbar button,
+.shot-row button,
+.shot-layers button,
+.shot-switch button,
+.shot-stage .shot-sample {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 99px;
+  font-weight: 580;
+  font-size: 0.86rem;
+  background: #f2f3f7;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.shot-toolbar button:hover,
+.shot-row button:hover,
+.shot-layers button:hover {
+  background: #e7e8ef;
+}
+.shot-toolbar button:first-child,
+.shot-editor .shot-layers button[aria-pressed="true"] {
+  background: var(--accent);
+}
+.shot-toolbar button.primary {
+  background: var(--accent);
+  margin-left: auto;
+}
+.shot-row button {
+  padding-inline: 10px;
+}
+.shot-toolbar button svg,
+.shot-row button svg {
+  width: 17px;
+  height: 17px;
+}
+.shot-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #f4f5f8;
+  min-width: 0;
+  border-radius: 19px;
+  min-height: 200px;
+  padding: clamp(14px, 2cqw, 32px);
+  overflow: hidden;
+}
+.shot-stage [role="alert"] {
+  position: absolute;
+  text-align: center;
+  max-width: 90%;
+  padding: 10px;
+  background: white;
+  border-radius: 10px;
+}
+.shot-art,
+.shot-palette button {
+  background: repeating-conic-gradient(#e3e5eb 0 25%, white 0 50%) 0 / 16px 16px;
+}
+.shot-art {
+  position: relative;
+  touch-action: none;
+  box-shadow: 0 4px 20px #11122614;
+  cursor: grab;
+  user-select: none;
+  min-width: 0;
+  overflow: hidden;
+}
+.shot-art:active {
+  cursor: grabbing;
+}
+.shot-art canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.shot-stage .shot-sample {
+  position: absolute;
+  bottom: 6%;
+  box-shadow: 0 2px 15px #20203125;
+  background: white;
+}
+.shot-bound,
+.shot-handle {
+  position: absolute;
+  touch-action: none;
+}
+.shot-bound {
+  min-width: 10px;
+  min-height: 10px;
+  cursor: move;
+}
+.shot-bound[data-current="true"] {
+  outline: 1.5px solid #176ef7;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #ffffff59;
+}
+.shot-handle {
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  background: white;
+  border: 2px solid #176ef7;
+  color: #176ef7;
+  cursor: nwse-resize;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 2px 6px #00174440;
+}
+.shot-handle:before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.shot-meta {
+  font-size: 0.79rem;
+  color: #525666;
+  font-variant-numeric: tabular-nums;
+}
+.shot-switch {
+  gap: 3px;
+  padding: 3px;
+  border-radius: 22px;
+  background: #f2f3f7;
+}
+.shot-switch button {
+  flex: 1;
+  padding: 5px;
+  min-height: 32px;
+}
+.shot-switch button[aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 4px #2020391a;
+}
+.shot-editor .control-picker {
+  width: 100%;
+  min-width: 0;
+}
+.shot-editor textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.45;
+  min-height: 64px;
+}
+.shot-palette {
+  gap: 9px;
+  padding: 3px;
+}
+.shot-palette button {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 1px solid #20212c1c;
+  box-shadow: inset 0 1px 2px #ffffff80;
+}
+.shot-palette button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.shot-range {
+  display: grid;
+  grid-template-columns: 70px 1fr 39px;
+  gap: 8px;
+  align-items: center;
+}
+.shot-range input {
+  width: 100%;
+  min-width: 0;
+}
+.shot-range output {
+  text-align: right;
+  color: #575962;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+}
+.shot-marker {
+  background: linear-gradient(transparent 28%, #ffeb55 28%);
+  padding-inline: 3px;
+  transform: rotate(-1deg);
+}
+.shot-trim .shot-toolbar {
+  margin-bottom: 15px;
+}
+@container (max-width: 790px) {
+  .shot-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shot-left {
+    position: static;
+  }
+  .shot-stage {
+    padding: 12px;
+  }
+  .shot-toolbar {
+    gap: 5px;
+  }
+  .shot-toolbar button {
+    font-size: 0.78rem;
+    padding: 6px 10px;
+  }
+  .shot-palette {
+    gap: 8px;
+  }
+}
+@media (max-width: 850px) {
+  .shot-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shot-left {
+    position: static;
+  }
+}
+.shot-templates {
+  display: grid;
+  gap: clamp(3px, 0.7cqw, 10px);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  width: min(100%, 680px);
+}
+.shot-templates button {
+  display: grid;
+  gap: 5px;
+  place-items: center;
+  min-width: 0;
+  padding: 4px 4px 6px;
+  font-size: clamp(0.68rem, 1.85cqw, 0.79rem);
+  font-weight: 590;
+  background: transparent;
+  border-radius: 12px;
+  transition:
+    background-color 0.16s,
+    transform 0.18s ease-out;
+}
+.shot-templates svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #bad8ff, #e3d3ff 54%, #ffbeb6);
+}
+.shot-templates button:nth-child(4) svg {
+  background: linear-gradient(135deg, #ffa87d, #fecae9 65%, #b1a4ff);
+}
+.shot-templates button:nth-child(5) svg {
+  background: #d2d6df;
+}
+.shot-templates button:nth-child(6) svg {
+  background: #bbd9ff;
+}
+.shot-templates button:nth-child(7) svg {
+  background: #ffd5cf;
+}
+.shot-templates button:hover {
+  background: #f0f1f6;
+}
+.shot-templates button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 32%, white);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 68%, #17171c);
+  font-weight: 730;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .shot-templates button:hover {
+    transform: translateY(-2px);
+  }
+}
+@container (max-width:495px) {
+  .shot-templates {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .shot-templates button {
+    padding: 3px;
+    gap: 3px;
+  }
+  .shot-templates svg {
+    max-width: 65px;
+  }
+}
+.shot-detail {
+  display: grid;
+  gap: 6px;
+  font-weight: 560;
+}
+.shot-detail input {
+  width: 100%;
+  min-width: 0;
+}
+.shot-editor .shot-left:has(.shot-templates) {
+  gap: 10px;
+}
+@media (max-height: 760px) {
+  .shot-editor .shot-left {
+    position: static;
+  }
+}
+.shot-editor .shot-panel textarea.control-text,
+.shot-editor .shot-panel .control-picker {
+  border: 1px solid var(--field-line);
+  border-radius: 12px;
+  background: var(--field-bg);
+  font-weight: 500;
+  line-height: 1.45;
+  font-family: inherit;
+  font-size: 0.95rem;
+  padding: 10px 12px;
+  color: var(--control-ink);
+}
+.shot-editor .shot-panel textarea[aria-label="Code snippet"] {
+  font:
+    500 0.83rem/1.5 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+.shot-editor .shot-panel .shot-row:has(.control-toggle),
+.shot-editor .shot-panel label:has(.control-toggle) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shot-editor input.control-toggle {
+  cursor: pointer;
+  flex: none;
+  display: block;
+  width: 40px;
+  height: 24px;
+  padding: 3px;
+  border-radius: 20px;
+  border: none;
+  background: #adb1bd;
+}
+.shot-editor input.control-toggle:after {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: white;
+  box-shadow: 0 1px 3px #19182433;
+  border-radius: 50%;
+  transition: transform var(--control-fade);
+}
+.shot-editor input.control-toggle:checked {
+  background: var(--accent);
+}
+.shot-editor input.control-toggle:checked:after {
+  transform: translateX(16px);
+  background: var(--control-ink);
+}
+.shot-editor .shot-layers button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}

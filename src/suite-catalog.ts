@@ -752,13 +752,24 @@ export const specialties: Specialty[] = Object.entries(sets).flatMap(
       suite,
     })),
 );
-export const specialty = new Map(specialties.map((t) => [t.id, t]));
+import { screenshot } from "./screenshots/model";
+import { operations } from "./workbench";
+export const allSpecialties: Specialty[] = [
+  ...specialties,
+  ...operations,
+  screenshot,
+];
+export const specialty = new Map(allSpecialties.map((t) => [t.id, t]));
 export function generates(id: string) {
   return id === "qr" || specialty.get(id)?.inputs.length === 0;
 }
 export function optional(id: string, key: string) {
   return (
     ["cues", "data"].includes(key) ||
+    (id === "screenshot" &&
+      ["message", "stamp", "author", "handle", "metrics", "filename"].includes(
+        key,
+      )) ||
     (id === "vcard" && ["phone", "email"].includes(key)) ||
     (id === "wifi" && key === "password")
   );

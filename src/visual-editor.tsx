@@ -1,3 +1,5 @@
+import { ScreenshotEditor } from "./screenshots/ScreenshotEditor";
+import { workbench } from "./workbench";
 import { PdfEditor } from "./PdfEditor";
 import { chosen } from "./step-choices";
 import { ColourWheel, SampleColour } from "./ColourWheel";
@@ -200,12 +202,14 @@ function StepFields({
   s,
   update,
   visual = false,
-}: Edit & { visual?: boolean }) {
+  fileInput = false,
+}: Edit & { visual?: boolean; fileInput?: boolean }) {
   const { id, p } = s;
   return (
     <div className="fields">
       {spec(id).fields.map(([k, label, , options]) => {
         if (
+          (k === "data" && fileInput && !p.data && workbench.has(id)) ||
           k === "inputOrder" ||
           (visual && k === "cues") ||
           (k === "split" && p.mode !== "Split") ||
@@ -251,7 +255,16 @@ function StepFields({
               {["items", "cues", "data"].includes(k) ? (
                 <textarea
                   className="control-text suite-text"
-                  rows={k === "items" ? 4 : 8}
+                  rows={
+                    k === "items"
+                      ? 4
+                      : k === "data" && workbench.has(id)
+                        ? 5
+                        : 8
+                  }
+                  placeholder={
+                    k === "data" ? workbench.get(id)?.sample : undefined
+                  }
                   spellCheck={false}
                   value={p[k]}
                   onChange={(e) => edit(e.target.value)}
@@ -1400,7 +1413,11 @@ export function InlineEditor({
   index,
   update,
   active = true,
+  upload,
+  capture,
 }: {
+  upload?: () => void;
+  capture?: (file: File) => void;
   active?: boolean;
   files: File[];
   steps: Step[];
@@ -1446,6 +1463,24 @@ export function InlineEditor({
       ? generated
       : null;
   const batch = index ? result?.batch : files;
+  if (s.id === "screenshot" && batch && active)
+    return (
+      <ScreenshotEditor
+        files={batch}
+        p={s.p}
+        update={update}
+        upload={index ? undefined : upload}
+        capture={index ? undefined : capture}
+        cropEditor={(crop, patch) => (
+          <GenericEditorBody
+            files={batch}
+            s={step("crop", crop)}
+            update={patch}
+          />
+        )}
+      />
+    );
+  const example = workbench.get(s.id)?.sample;
   if (
     !visual ||
     !batch?.length ||
@@ -1470,7 +1505,23 @@ export function InlineEditor({
               : result?.error || "This tool needs a different file type."}
           </p>
         )}
-        <StepFields s={s} update={update} visual={visual} />
+        {example && !index && !files.length && !s.p.data && (
+          <button
+            className="pill"
+            type="button"
+            onClick={() => update({ data: example })}
+          >
+            Try an example
+          </button>
+        )}
+        {s.id !== "screenshot" && (
+          <StepFields
+            s={s}
+            update={update}
+            visual={visual}
+            fileInput={!!index || !!files.length}
+          />
+        )}
         <p>{spec(s.id).hint}</p>
       </div>
     );

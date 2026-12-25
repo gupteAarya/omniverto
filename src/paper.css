@@ -143,8 +143,56 @@ body {
     0 7px 22px #56477421,
     inset 0 2px 4px white;
 }
+.category-strip {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  pointer-events: auto;
+}
+.category-arrows {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  margin: 0 2px 5px 8px;
+  padding: 2px;
+  border-radius: 99px;
+  background: #ffffffa8;
+  border: 1px solid #29283d1c;
+  box-shadow: 0 3px 9px #28263d0c;
+}
+.category-arrows button {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  transition: background-color 0.15s;
+}
+.category-arrows button:enabled:hover {
+  background: color-mix(in srgb, var(--accent) 35%, white);
+}
+.category-arrows button:disabled {
+  opacity: 0.35;
+}
+.category-strip:has(.category-arrows) :is(.home-filters, .catalog-filters) {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--fade-left, 0px),
+    black calc(100% - var(--fade-right, 0px)),
+    transparent
+  );
+}
+.category-strip:has(.category-arrows button:first-child:enabled) {
+  --fade-left: 18px;
+}
+.category-strip:has(.category-arrows button:last-child:enabled) {
+  --fade-right: 18px;
+}
 .home-filters,
 .catalog-filters {
+  flex: 1;
   display: flex;
   gap: 10px;
   flex-wrap: nowrap;
@@ -586,8 +634,8 @@ body {
     justify-content: space-evenly;
   }
   .main-menu button {
-    padding: 0 5px;
-    gap: 4px;
+    padding: 0 clamp(4px, 10vw - 30px, 18px);
+    gap: clamp(4px, 3vw - 8px, 7px);
     min-width: 0;
     font-size: clamp(0.72rem, 3.25vw, 0.9rem);
   }
@@ -1857,4 +1905,18 @@ body {
   min-width: 44px;
   padding-inline: 0;
   border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .concept-art :is(.motif, .action-stamp) {
+    transition: transform 0.38s cubic-bezier(0.2, 0.82, 0.24, 1);
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .tile:is(:hover, :focus-visible) .concept-art .motif {
+    transform: translate(-2px, -4px) rotate(-4deg);
+  }
+  .tile:is(:hover, :focus-visible) .concept-art .action-stamp {
+    transform: translate(2px, 1px) scale(1.12);
+  }
 }

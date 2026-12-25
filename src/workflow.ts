@@ -15,12 +15,13 @@ const extensions: Record<string, string> = {
   docx: "docx",
   xlsx: "xlsx",
   pptx: "pptx",
-  csv: "csv",
+  csv: "csv tsv",
   json: "json",
   md: "md markdown",
   html: "htm html",
   srt: "srt",
-  text: "txt log b64 base64",
+  text: "txt log b64 base64 ndjson jsonl vtt ts",
+  xml: "xml",
   svg: "svg",
   css: "css",
   js: "js mjs cjs",
@@ -169,6 +170,8 @@ export function outputKind(s: Step, kind: string): string {
     if (s.id === "cmyk" && s.p.mode === "CMYK TIFF") return "tiff";
     if (s.id === "minify")
       return s.p.language === "Auto" ? kind : s.p.language.toLowerCase();
+    if (["ts", "vtt", "ndjson"].includes(tool.output)) return "text";
+    if (tool.output === "tsv") return "csv";
     return tool.output;
   }
   if (s.id === "archive") return s.p.format.toLowerCase();

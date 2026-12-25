@@ -96,7 +96,7 @@ test("personal tools can be ordered, pinned, removed, renamed and deleted indepe
   await click("Confirm delete");
   await page.reload();
   await click(/Tool Suites/);
-  await expect(page.getByText("Friday")).toHaveCount(0);
+  await expect(page.getByText("Friday", { exact: true })).toHaveCount(0);
 });
 
 import { defaults, keys } from "../src/suites";

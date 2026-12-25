@@ -4,6 +4,8 @@ export const privateField = (id: string, key: string) =>
   /password|^(values|data|cues|phone|email|ssid|seller|buyer|items)$/i.test(
     key,
   ) ||
+  (id === "screenshot" &&
+    /^(author|handle|message|stamp|metrics|filename)$/.test(key)) ||
   (id === "vcard" && key === "name") ||
   (id === "qr" && key === "text");
 export const planningFields = (t: ReturnType<typeof spec>) =>

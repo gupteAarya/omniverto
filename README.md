@@ -10,6 +10,27 @@ Open `/tools/` to browse the catalogue or share a tool directly, for example `/t
 
 The production build generates static HTML from the catalogue for every tool. Serve directory indexes from `dist/` before any single-page fallback. Set `VITE_SITE_URL` to the public base URL, including any deployment subdirectory, before running `npm run build`. This adds absolute canonical links and `dist/sitemap.xml`. Local builds use relative links and omit the sitemap. When renaming a tool, keep its published path in `src/tool-routes.ts`.
 
+## Text, data and file tools
+
+The [Phase 7 catalogue](docs/phase-7.md) lists the 226 additions and the competitive comparison. Browse 405 website tools across 12 categories. Use the arrows beside the categories or swipe to see more. The 29 browser actions and Smart Upload are counted separately.
+
+Open **Group and aggregate** and select **Try an example**. The example totals are Blue 26 and Red 7. Edit the input to see a new result, then copy it or download a CSV. For your own data, paste text or attach a file. Clear pasted input before attaching files. To process a sequence, paste only into the first step. Later steps receive its output.
+
+- Text operations read UTF-8 up to 512 KB per input. Text results are limited to eight million characters. Calculators use JavaScript number precision. Check rounding when converting very large or small values.
+- Spreadsheet tools accept comma-separated records and pasted tab-separated rows. Use consistent widths and unique headers for named columns. The input limits are 25,000 rows including the header, 500 columns and 250,000 cells. Most operations preserve literal cell content. Use **Spreadsheet formula guard** before opening untrusted data in a spreadsheet app.
+- The new image effects work on decoded images up to 12 megapixels and export PNG. SVG input is rasterised. Large images and multiple live edits can use substantial memory.
+- New PDF inspection and print tools accept unlocked documents with 1 to 500 pages. Check rotated sheets, annotations and form appearances before printing. Editing can invalidate signatures. Clearing document info, setting read-only flags and hiding pages do not securely erase content.
+- Processing runs in the browser. The examples are local. Use the exact tool title in Verto for a predictable match.
+
+## Screenshot maker
+
+Open [Screenshot maker](/tools/screenshot-maker/) under Design. Drop or paste one image, upload a text file, or type a code sample. On supported browsers **Capture** asks you to choose a screen, window or tab. It takes one frame, stops sharing and keeps the image on your device.
+
+- **Raw** opens uploaded images at their original size. A crop changes the output to the cropped dimensions. **Frame** adds a background, rounded corners and an optional shadow. **Code** adds a window title and controls, with basic syntax colours for pasted code. Uploaded screenshots remain images.
+- **Instagram**, **X**, **Facebook** and **YouTube** are editable visual mockups. Enter your own details. Crop away any old post controls first. These templates don't fetch account data, separate text from an image or publish posts.
+- Choose **Fit** to keep the entire image or **Fill** to cover the frame. Zoom and drag to adjust the composition. Add up to 16 captions, arrows or boxes. Drag a caption's corner to resize it, toggle the yellow highlight, or use the sliders for precise placement.
+- **Download PNG** renders the visible artwork without the editing handles. Custom sizes allow 100–4,096 pixels per side up to 12 megapixels. Original images use the shared 24-megapixel canvas limit. Text files allow up to 24 KB, code up to 8,000 characters, and social captions up to 500 characters or 14 lines. Long content may need shortening. Bookmarks omit personal details, code and annotations.
+
 ## Tool Suites
 
 New visitors see the welcome page. Search for a specific tool at the top, browse the complete catalogue, or select **Open Omniverto** to start in General immediately. Choose a suite whenever you like from the selector next to the main menu or the welcome page's suite section. Opening any direct tool link also establishes General for future visits if no suite was selected. Returning visitors go directly to their preferred start page. Use `?welcome` to revisit the introduction or `?workspace` to open the app. Home shows the selected collection. Category filters and **All tools** still reach the complete catalogue.
@@ -139,7 +160,7 @@ The [feature checklist](docs/feature-audit.md) maps all 70 requested operations 
 
 ## Implementation
 
-- `src/tools.ts` registers 178 tools, including definitions in `src/directory.ts`, `src/expansion.ts` and `src/suite-catalog.ts`. `src/suites.ts` uses their IDs for workspace membership. All seven categories remain available in every suite.
+- `src/tools.ts` registers 405 tools, including definitions in `src/directory.ts`, `src/expansion.ts`, `src/suite-catalog.ts` and `src/workbench/`. `src/suites.ts` uses their IDs for workspace membership. All twelve categories remain available in every suite.
 - `src/agent.ts` maps quick commands or Chrome LanguageModel JSON to registered steps. The model requires a compatible device and may need a download. Quick commands recognize a limited vocabulary and ask for clarification when the complete request is unrecognized. The planner checks explicitly supported size limits and compatible input/output types before accepting a plan. No arbitrary code runs from model output.
 - `src/engine.ts` applies steps to a batch in order. Images, PDFs, documents, video, GIFs and audio have dedicated modules. Inspect checks common binary signatures. Downloads are created with object URLs.
 - `public/extension.js` handles Manifest V3 commands and context menus. `src/extension/` contains the side panel and capture logic. Website and extension share one build.

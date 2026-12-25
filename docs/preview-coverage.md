@@ -1,11 +1,15 @@
 # Preview coverage
 
-This inventory maps the 178 file tools to the default policy in [Comparison.tsx](../src/Comparison.tsx). It records how previews are requested. Individual results depend on the file and browser. It is not a per-tool test report.
+This inventory maps the original 178 file tools to the default policy in [Comparison.tsx](../src/Comparison.tsx). It records how previews are requested. Individual results depend on the file and browser. It is not a per-tool test report.
 
 - Images and PDF pages share a draggable divider. Use **Side by side** when framing or aspect ratios differ. Video frames use relative clip position. Audio uses playback controls.
 - Text previews show an excerpt. Small Office files and ZIP archives can show extracted text, first-sheet rows, slide text or entry names. Unsupported formats show file details. A generator with no source has only a result.
 - Large jobs (over 12 MB or eight files) require an explicit preview in the shared batch renderer. Dedicated controls can still show the selected file. Place text directly, then choose **Compare**. Crop handles remain separate from the comparison slider.
 - A preview runs locally and does not attach, download or replace the original. The final run processes the current settings again.
+
+## Phase 7 additions (226)
+
+The [Phase 7 inventory](phase-7.md#added-tools-by-category) lists the additions. They use the automatic policy with the same large-job threshold. Text input supports a local sample, a live result and copying the full text. Pasted data shows the result directly. Image effects use the shared comparison divider. PDF edits use first-page previews and inspection reports return JSON.
 
 ## Automatic or interactive (87)
 

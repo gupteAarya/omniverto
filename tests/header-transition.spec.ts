@@ -240,3 +240,42 @@ test("favicon follows browser appearance", async ({ page }) => {
     );
   }
 });
+
+test("compact menu gives labels room and keeps Home circular", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 623, height: 828 });
+  await page.goto("/tools/");
+  const menu = page.locator(".main-menu");
+  await expect(menu.getByRole("button", { name: "All tools" })).toHaveCSS(
+    "padding-left",
+    "18px",
+  );
+  await page.screenshot({ path: info.outputPath("compact-menu.png") });
+  for (const width of [623, 480, 430, 390, 375, 360, 320]) {
+    await page.setViewportSize({ width, height: 828 });
+    const buttons = await menu.locator("button").evaluateAll((items) =>
+      items.map((el) => {
+        const { width, height, left, right } = el.getBoundingClientRect();
+        return {
+          width,
+          height,
+          left,
+          right,
+          overflow: el.scrollWidth - el.clientWidth,
+        };
+      }),
+    );
+    expect(buttons[0].width).toBe(buttons[0].height);
+    for (const [i, button] of buttons.entries()) {
+      expect(button.left).toBeGreaterThanOrEqual(
+        i === 0 ? 0 : buttons[i - 1].right,
+      );
+      expect(button.right).toBeLessThanOrEqual(width);
+      expect(button.overflow, "menu text fits at " + width).toBeLessThanOrEqual(
+        1,
+      );
+    }
+  }
+});

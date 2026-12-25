@@ -56,6 +56,8 @@ import {
   ArrowRight,
   X,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Check,
   LockKeyhole,
@@ -140,8 +142,20 @@ import {
   useGridMotion,
   useMenuIndicator,
 } from "./motion";
+import {
+  CaseSensitive,
+  Database,
+  CodeXml,
+  Palette as DesignIcon,
+  Calculator as MathIcon,
+} from "lucide-react";
 const categoryIcons: Record<string, typeof ImageIcon> = {
   Images: ImageIcon,
+  Text: CaseSensitive,
+  Data: Database,
+  Developer: CodeXml,
+  Design: DesignIcon,
+  Calculators: MathIcon,
   PDFs: FileText,
   Videos: Film,
   Audio: Music,
@@ -307,6 +321,110 @@ function describe({ id, p }: Step) {
 function CategoryIcon({ name }: { name: string }) {
   const Icon = categoryIcons[name];
   return <Icon aria-hidden="true" size={17} />;
+}
+function CategoryFilters({
+  home = false,
+  selected,
+  select,
+  clear,
+}: {
+  home?: boolean;
+  selected: string[];
+  select: (category: string) => void;
+  clear: () => void;
+}) {
+  const strip = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useLayoutEffect(() => {
+    const el = strip.current!;
+    const refresh = () => {
+      // Measure against the whole row so controls disappear after widening.
+      const overflow = el.scrollWidth > el.parentElement!.clientWidth + 1;
+      const left = overflow && el.scrollLeft > 1;
+      const right =
+        overflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setEdges((old) =>
+        old.left === left && old.right === right ? old : { left, right },
+      );
+    };
+    const observer = new ResizeObserver(refresh);
+    observer.observe(el);
+    for (const item of el.children) observer.observe(item);
+    refresh();
+    el.addEventListener("scroll", refresh);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", refresh);
+    };
+  }, [selected]);
+  function move(direction: number) {
+    const el = strip.current!;
+    el.scrollBy({
+      left: direction * el.clientWidth * 0.8,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  }
+  return (
+    <div className="category-strip">
+      <div
+        ref={strip}
+        className={home ? "home-filters" : "catalog-filters"}
+        role="group"
+        aria-label={
+          home ? "Filter tools by category" : "Filter all tools by category"
+        }
+      >
+        <button type="button" aria-pressed={!selected.length} onClick={clear}>
+          All
+        </button>
+        {Object.keys(groups).map((category) => {
+          const active = selected.includes(category);
+          return (
+            <button
+              key={category}
+              type="button"
+              aria-pressed={active}
+              onClick={() => select(category)}
+            >
+              {active && !home ? (
+                <Check size={14} aria-hidden="true" />
+              ) : (
+                <CategoryIcon name={category} />
+              )}
+              {category}
+            </button>
+          );
+        })}
+        {!home && selected.length > 0 && (
+          <button type="button" className="clear-categories" onClick={clear}>
+            Clear filters
+          </button>
+        )}
+      </div>
+      {(edges.left || edges.right) && (
+        <div className="category-arrows">
+          <button
+            type="button"
+            aria-label="Previous categories"
+            disabled={!edges.left}
+            onClick={() => move(-1)}
+          >
+            <ChevronLeft size={17} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next categories"
+            disabled={!edges.right}
+            onClick={() => move(1)}
+          >
+            <ChevronRight size={17} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 function ToolCard({
   tool,
@@ -1883,6 +2001,8 @@ function App() {
                     )}
                     {view === "work" && (
                       <InlineEditor
+                        upload={() => picker.current?.click()}
+                        capture={(file) => composerProps.onFilesChange([file])}
                         active={!i || openStep === i}
                         files={files}
                         steps={steps}
@@ -2006,6 +2126,7 @@ function App() {
             bookmark={bookmarkButton}
             close={closeWorkflow}
             addFiles={() => picker.current?.click()}
+            onCapture={(file) => composerProps.onFilesChange([file])}
             removeFile={(at) =>
               composerProps.onFilesChange(files.filter((_, i) => at !== i))
             }
@@ -2173,32 +2294,12 @@ function App() {
               </span>
             </p>
             <div className="home-controls" data-view-entrance>
-              <div
-                className="home-filters"
-                aria-label="Filter tools by category"
-              >
-                <button
-                  type="button"
-                  aria-pressed={!selectedCategories.length}
-                  className={!selectedCategories.length ? "selected" : ""}
-                  onClick={clearCategories}
-                >
-                  All
-                </button>
-                {Object.keys(groups).map((category) => (
-                  <button
-                    type="button"
-                    key={category}
-                    aria-pressed={selectedCategories.includes(category)}
-                    className={
-                      selectedCategories.includes(category) ? "selected" : ""
-                    }
-                    onClick={() => selectCategory(category)}
-                  >
-                    <CategoryIcon name={category} /> {category}
-                  </button>
-                ))}
-              </div>
+              <CategoryFilters
+                home
+                selected={selectedCategories}
+                select={selectCategory}
+                clear={clearCategories}
+              />
               {promptComposer}
               {message && !workflow && !modal && <p role="alert">{message}</p>}
               <div className="home-shortcuts">
@@ -2601,43 +2702,11 @@ function App() {
                   )}
                 </div>
               )}
-              <div
-                className="catalog-filters"
-                role="group"
-                aria-label="Filter all tools by category"
-              >
-                <button
-                  aria-pressed={!selectedCategories.length}
-                  onClick={clearCategories}
-                >
-                  All
-                </button>
-                {Object.keys(groups).map((category) => {
-                  const selected = selectedCategories.includes(category);
-                  return (
-                    <button
-                      key={category}
-                      aria-pressed={selected}
-                      onClick={() => selectCategory(category)}
-                    >
-                      {selected ? (
-                        <Check size={14} aria-hidden="true" />
-                      ) : (
-                        <CategoryIcon name={category} />
-                      )}
-                      {category}
-                    </button>
-                  );
-                })}
-                {!!selectedCategories.length && (
-                  <button
-                    className="clear-categories"
-                    onClick={clearCategories}
-                  >
-                    Clear filters
-                  </button>
-                )}
-              </div>
+              <CategoryFilters
+                selected={selectedCategories}
+                select={selectCategory}
+                clear={clearCategories}
+              />
             </div>
           </div>
           <div className="all-tools-scroll-frame" data-view-entrance>

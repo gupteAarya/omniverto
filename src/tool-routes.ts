@@ -46,7 +46,7 @@ export function pageInfo(id?: string) {
       description:
         "Browse " +
         catalog.length +
-        " tools for images, PDFs, video, audio, GIFs, documents and files. Choose a tool and work in your browser.",
+        " tools for files, text, design, data, development and calculations. Choose a tool and work in your browser.",
     };
   const tool = spec(id);
   return {

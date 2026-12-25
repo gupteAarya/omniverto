@@ -1,6 +1,6 @@
 # Omniverto improvement plan
 
-**Status** — Phases 1, 2.1, 2.2, 2.3 and 2.4 are implemented and pushed to GitHub. The remaining items are planned in order. The earlier label “Phase A” maps to Phase 1 in this plan.
+**Status** — The latest work expands the catalogue in [Phase 7](phase-7.md). The earlier label “Phase A” maps to Phase 1 in this plan.
 
 ## Two ways to finish a task
 
@@ -68,10 +68,16 @@ Home offers compatible shortcuts. Phase 2 makes the expected results visible bef
 
 **Exit check** — The selected field receives the reviewed file once, only after confirmation. Unsupported controls have a usable fallback. The extension website button points to the deployed address before release.
 
+## Phase 7 — Fill gaps in the tool catalogue
+
+1. Compare overlapping products and prioritise common tasks missing from Omniverto.
+2. Add local tools to the shared editor and expose them through search, categories, suites, direct links and Verto.
+3. Make pasted data as easy to use as uploaded files. Include examples, live results and a way to copy the output.
+
+**Exit check** — At least 400 distinct website tools with unique routes. Execute each addition and test representative outputs, including chained steps and phone layouts. See the [comparison, inventory and manual checks](phase-7.md).
+
 ## How to judge each change
 
 Use the same locally generated files before and after. Record the starting screen, actions after upload, repeat questions, time to usable controls, processing time and correctness of the downloaded file. Count taps, clicks and keyboard activations equally. Record required safety decisions separately. Compare timings on the same device with the same inputs.
 
 For every slice, check a laptop, a narrow phone, keyboard navigation and reduced motion. Keep file processing local by default. Preserve the Paper Studio design, suite accents and yellow brand highlight. Add a regression test, run the production build and report remaining limitations. Review one slice at a time before expanding the scope.
-
-**Next phase** — Extend result verification and targeted recovery across the supported tools in Phase 3.

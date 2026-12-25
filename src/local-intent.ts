@@ -30,12 +30,22 @@ export class UnclearIntent extends Error {
 export class UnmatchedTask extends UnclearIntent {}
 
 export function exactTask(query: string) {
-  const q = normalize(query)
+  // Match real tool names before applying shortcuts like "scale" → "resize".
+  function lookup(q: string) {
+    return (
+      namedTool(q) ??
+      namedTool(q.replace(/^(?:generate|make|create|use) (?:an? )?/, ""))
+    );
+  }
+  const literal = query
+    .trim()
+    .toLowerCase()
+    .replace(/[.!?]$/, "");
+  const normalized = normalize(query)
     .toLowerCase()
     .replace(/[.!?]$/, "");
   return (
-    namedTool(q) ??
-    namedTool(q.replace(/^(?:generate|make|create|use) (?:an? )?/, ""))
+    lookup(literal) ?? (normalized === literal ? undefined : lookup(normalized))
   );
 }
 

@@ -1,3 +1,4 @@
+import { workbench, processOperation } from "./workbench";
 import { check } from "./image";
 import type { Params } from "./tools";
 import type { Specialty } from "./suite-catalog";
@@ -11,6 +12,13 @@ export async function processSuite(
   report: (i: number, f: File) => void,
 ) {
   const { id, suite, inputs } = tool;
+  if (id === "screenshot") {
+    check(
+      files.every((f) => supportsInput(id, fileKind(f))),
+      "Add a screenshot or a code file.",
+    );
+    return (await import("./screenshots/render")).renderScreenshot(files, p);
+  }
   if (!inputs.length) files = [];
   if (p.data?.trim()) {
     check(!files.length, "Use pasted text or attached files, one at a time.");
@@ -21,6 +29,7 @@ export async function processSuite(
       files.length && files.every((f) => supportsInput(id, fileKind(f))),
       "Add " + inputs.join(" or ") + " files to " + tool.label + ".",
     );
+  if (workbench.has(id)) return processOperation(id, files, p, report);
   if (["vertical", "videoThumb", "videoSheet"].includes(id))
     return (await import("./transcode")).transcode(files, id, p, report);
   if (suite === "business" || ["booklet", "nup", "handOCR"].includes(id))
