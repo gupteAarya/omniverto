@@ -1,3 +1,5 @@
+import { device } from "./templates";
+import { isDevice } from "./model";
 import type { Params } from "../tools";
 import { canvas, check, encode, read } from "../image";
 import { fileKind } from "../workflow";
@@ -164,7 +166,94 @@ function annotate(c: Ctx, l: Layer, w: number, h: number): Box {
     x2 = (l.x2 * w) / 100,
     y2 = (l.y2 * h) / 100;
   const size = (Math.min(w, h) * l.size) / 100;
+  if (l.type === "Number" || l.type === "Magnify") {
+    const r = Math.max(1, size);
+    c.beginPath();
+    c.arc(x, y, r, 0, 2 * Math.PI);
+    if (l.type === "Number") {
+      c.fillStyle = l.ink;
+      c.fill();
+      c.fillStyle = ["#ffffff", "#ffeb55"].includes(l.ink) ? "black" : "white";
+      c.font = "750 " + r + "px " + sans;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(l.text, x, y, r * 1.7);
+    } else {
+      c.save();
+      c.clip();
+      c.drawImage(
+        c.canvas,
+        x - r / 2,
+        y - r / 2,
+        r,
+        r,
+        x - r,
+        y - r,
+        r * 2,
+        r * 2,
+      );
+      c.restore();
+      c.lineWidth = r * 0.06;
+      c.strokeStyle = l.ink;
+      c.stroke();
+    }
+    return { x: x - r, y: y - r, w: 2 * r, h: 2 * r };
+  }
+  if (l.type === "Pen") {
+    const pts = l.points!.map(([a, b]) => [
+      x + (a * w) / 100,
+      y + (b * h) / 100,
+    ]);
+    c.strokeStyle = l.ink;
+    c.lineWidth = size;
+    c.lineJoin = c.lineCap = "round";
+    c.beginPath();
+    pts.forEach(([a, b]) => c.lineTo(a, b));
+    c.stroke();
+    const xs = pts.map((a) => a[0]),
+      ys = pts.map((a) => a[1]),
+      minX = Math.min(...xs),
+      minY = Math.min(...ys);
+    return {
+      x: minX - size / 2,
+      y: minY - size / 2,
+      w: Math.max(...xs) - minX + size,
+      h: Math.max(...ys) - minY + size,
+    };
+  }
+  if (l.type === "Redact" || l.type === "Mosaic") {
+    const a = Math.floor(Math.min(x, x2)),
+      b = Math.floor(Math.min(y, y2));
+    const width = Math.max(1, Math.ceil(Math.max(x, x2)) - a),
+      height = Math.max(1, Math.ceil(Math.max(y, y2)) - b);
+    if (l.type === "Redact") {
+      c.fillStyle = l.ink;
+      c.fillRect(a, b, width, height);
+    } else {
+      const block = Math.max(4, size);
+      const small = canvas(
+        Math.max(1, Math.round(width / block)),
+        Math.max(1, Math.round(height / block)),
+      );
+      small.drawImage(
+        c.canvas,
+        a,
+        b,
+        width,
+        height,
+        0,
+        0,
+        small.canvas.width,
+        small.canvas.height,
+      );
+      c.imageSmoothingEnabled = false;
+      c.clearRect(a, b, width, height);
+      c.drawImage(small.canvas, a, b, width, height);
+    }
+    return { x: a, y: b, w: width, h: height };
+  }
   if (l.type !== "Caption") {
+    if (l.dashed) c.setLineDash([size * 3, size * 2]);
     c.lineWidth = size;
     c.strokeStyle = l.ink;
     c.lineJoin = c.lineCap = "round";
@@ -286,6 +375,7 @@ export function paint(target: HTMLCanvasElement, p: Params, input: Source) {
       r,
     );
   }
+  if (isDevice(layout)) area = device(c, area, layout, p.shadow === "On");
   if (input.image) {
     const bar = layout === "Code" ? Math.min(area.w * 0.074, area.h * 0.14) : 0;
     const img = input.image,
@@ -309,12 +399,16 @@ export function paint(target: HTMLCanvasElement, p: Params, input: Source) {
     travelY = Math.max(0, dh - box.h);
     c.save();
     const outer = { ...box, y: box.y - bar, h: box.h + bar };
-    const radius = social
-      ? ["X", "YouTube"].includes(layout)
-        ? Math.min(box.w * 0.045, r)
+    const radius = isDevice(layout)
+      ? layout === "Phone"
+        ? area.w * 0.115
         : 0
-      : r;
-    if (bar || (!raw && !social && p.shadow === "On"))
+      : social
+        ? ["X", "YouTube"].includes(layout)
+          ? Math.min(box.w * 0.045, r)
+          : 0
+        : r;
+    if (bar || (!raw && !social && !isDevice(layout) && p.shadow === "On"))
       plate(
         c,
         outer,
@@ -347,12 +441,20 @@ export function paint(target: HTMLCanvasElement, p: Params, input: Source) {
       r,
     );
   }
-  const boxes = layers(p).map((l) => {
+  const stack = layers(p);
+  // Cover source pixels before sampling a magnifier and again above all annotations.
+  const ordered = [
+    ...stack.filter((l) => l.type === "Redact"),
+    ...stack.filter((l) => l.type !== "Redact"),
+    ...stack.filter((l) => l.type === "Redact"),
+  ];
+  const boxes: Box[] = [];
+  for (const l of ordered) {
     c.save();
     const b = annotate(c, l, w, h);
     c.restore();
-    return b;
-  });
+    boxes[stack.indexOf(l)] = b;
+  }
   return { boxes, travelX, travelY };
 }
 export async function renderScreenshot(files: File[], p: Params) {

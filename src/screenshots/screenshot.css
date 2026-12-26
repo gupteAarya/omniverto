@@ -413,3 +413,51 @@
   overflow-wrap: anywhere;
   max-width: 100%;
 }
+.shot-toolbar.shot-devices button:first-child {
+  background: #f2f3f7;
+}
+.shot-toolbar.shot-devices button[aria-pressed="true"],
+.shot-toolbar button[aria-pressed="true"] {
+  background: var(--accent);
+}
+
+.shot-editor .shot-toolbar {
+  gap: 5px;
+}
+.shot-editor .shot-toolbar button {
+  padding-inline: 10px;
+}
+
+/* Leave room for the canvas on short laptop screens. */
+.studio-scroll:has(.shot-editor) {
+  container-type: size;
+}
+@container (min-width: 791px) {
+  .studio-scroll .shot-left {
+    gap: 8px;
+    --art-height: clamp(174px, 100cqh - 170px, 44dvh);
+  }
+  .studio-scroll .shot-left .shot-toolbar button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 0.81rem;
+  }
+  .studio-scroll .shot-templates {
+    width: min(100%, 570px);
+  }
+  .studio-scroll .shot-stage {
+    min-height: 0;
+    padding: 10px;
+  }
+  .studio-scroll .shot-panel .shot-toolbar {
+    margin-bottom: 6px;
+  }
+  .studio-scroll .shot-meta {
+    font-size: 0.8rem;
+  }
+}
+@container (height < 480px) {
+  .studio-scroll .shot-left {
+    position: static;
+  }
+}

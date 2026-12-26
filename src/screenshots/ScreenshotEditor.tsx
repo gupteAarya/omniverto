@@ -1,3 +1,13 @@
+import { PreviewContext } from "../extras/Export";
+import { useContext } from "react";
+import { devices, isDevice } from "./model";
+import {
+  Grid2X2,
+  RectangleHorizontal,
+  ListOrdered,
+  ZoomIn,
+  Pencil,
+} from "lucide-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -39,6 +49,7 @@ import { cropBox, outputSize, paint, source, type Source } from "./render";
 import "./screenshot.css";
 
 type Props = {
+  toolId: string;
   files: File[];
   p: Params;
   update: (patch: Params) => void;
@@ -79,7 +90,18 @@ async function captureScreen() {
 const resetView = { panX: "50", panY: "50", zoom: "100" };
 const choices = (items: readonly string[]) =>
   items.map((value) => ({ label: value, value }));
-const kinds = ["Caption", "Arrow", "Box"] as const;
+const kinds = [
+  "Caption",
+  "Arrow",
+  "Box",
+  "Redact",
+  "Mosaic",
+  "Number",
+  "Magnify",
+  "Pen",
+] as const;
+const pointLayer = (l: Layer) =>
+  ["Caption", "Number", "Magnify", "Pen"].includes(l.type);
 const pct = (n: number) => n + "%";
 const round = (n: number) => String(Math.round(n * 100) / 100);
 function Range({
@@ -116,6 +138,7 @@ function Range({
   );
 }
 export function ScreenshotEditor({
+  toolId,
   files,
   p,
   update,
@@ -128,6 +151,7 @@ export function ScreenshotEditor({
   const [error, warn] = useState("");
   const [screenError, screenWarn] = useState("");
   const [capturing, setCapturing] = useState(false);
+  const [drawing, draw] = useState(false);
   const [selection, select] = useState(-1);
   const [crop, setCrop] = useState<Params>();
   const [geometry, measure] = useState<ReturnType<typeof paint>>();
@@ -156,6 +180,7 @@ export function ScreenshotEditor({
   const layout = template(p, !!image);
   const social = isPost(layout);
   const raw = layout === "Raw";
+  const deviceMode = isDevice(layout);
   const showSample = !file && !p.data && p.mode !== "Blank" && !raw && !social;
   const [autoW, autoH] = (() => {
     try {
@@ -204,6 +229,50 @@ export function ScreenshotEditor({
       warn((e as Error).message);
     }
   }, [input, p, draft, crop]);
+  const publish = useContext(PreviewContext);
+  const hasMask = items.some((l) => l.type === "Mosaic" || l.type === "Redact");
+  useEffect(() => {
+    if (
+      !publish ||
+      error ||
+      !geometry ||
+      !input ||
+      crop ||
+      draft ||
+      showSample ||
+      (raw && !image) ||
+      (toolId === "mosaic" && !hasMask)
+    )
+      return;
+    let current = true;
+    const timer = setTimeout(
+      () =>
+        surface.toBlob((blob) => {
+          if (current && blob)
+            publish([
+              new File([blob], "screenshot.png", { type: "image/png" }),
+            ]);
+        }),
+      300,
+    );
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [
+    publish,
+    geometry,
+    input,
+    crop,
+    draft,
+    error,
+    showSample,
+    raw,
+    image,
+    toolId,
+    hasMask,
+    surface,
+  ]);
   function replace(next: Layer[]) {
     update({ values: JSON.stringify(next) });
   }
@@ -211,16 +280,30 @@ export function ScreenshotEditor({
     replace(items.map((l, i) => (i === selection ? { ...l, ...patch } : l)));
   }
   function add(type: Layer["type"]) {
+    draw(type === "Pen" && !drawing);
+    if (type === "Pen") return;
     const caption = type === "Caption";
     select(items.length);
     replace([
       ...items,
       {
         type,
-        text: caption ? "Your caption" : "",
+        text: caption
+          ? "Your caption"
+          : type === "Number"
+            ? String(items.filter((l) => l.type === "Number").length + 1)
+            : "",
         face: "Bold",
-        size: caption ? 6 : 0.95,
-        ink: caption ? "#161722" : "#ff455e",
+        size: caption
+          ? 6
+          : type === "Magnify"
+            ? 12
+            : type === "Number"
+              ? 4
+              : type === "Mosaic"
+                ? 2
+                : 0.95,
+        ink: caption || type === "Redact" ? "#161722" : "#ff455e",
         highlight: caption,
         x: caption ? 50 : 22,
         y: caption ? 15 + (items.length % 6) * 12 : type === "Arrow" ? 72 : 28,
@@ -232,6 +315,32 @@ export function ScreenshotEditor({
   function pointer(e: PointerEvent<HTMLDivElement>) {
     const box = e.currentTarget.getBoundingClientRect();
     if (e.type === "pointerdown") {
+      if (drawing && items.length < 16) {
+        const layer: Layer = {
+          type: "Pen",
+          ink: "#ff455e",
+          size: 0.8,
+          x: (100 * (e.clientX - box.left)) / box.width,
+          y: (100 * (e.clientY - box.top)) / box.height,
+          x2: 0,
+          y2: 0,
+          points: [[0, 0]],
+          face: "Bold",
+          text: "",
+          highlight: false,
+        };
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = {
+          x: e.clientX,
+          y: e.clientY,
+          index: items.length,
+          items: [...items, layer],
+          origin: p,
+          handle: "pen",
+        };
+        select(items.length);
+        return;
+      }
       const node = (e.target as HTMLElement).closest<HTMLElement>(
         "[data-item]",
       );
@@ -267,7 +376,10 @@ export function ScreenshotEditor({
     }
     const l = d.items[d.index],
       next = { ...l };
-    if (d.handle === "size") {
+    if (d.handle === "pen") {
+      if (l.points!.length < 600)
+        l.points!.push([+dx.toFixed(2), +dy.toFixed(2)]);
+    } else if (d.handle === "size") {
       const centerX = box.left + (box.width * l.x) / 100,
         centerY = box.top + (box.height * l.y) / 100;
       next.size = clamp(
@@ -279,7 +391,7 @@ export function ScreenshotEditor({
     } else if (d.handle === "end") {
       next.x2 = clamp(l.x2 + dx);
       next.y2 = clamp(l.y2 + dy);
-    } else if (d.handle === "start" || l.type === "Caption") {
+    } else if (d.handle === "start" || pointLayer(l)) {
       next.x = clamp(l.x + dx);
       next.y = clamp(l.y + dy);
     } else {
@@ -377,23 +489,52 @@ export function ScreenshotEditor({
         {cropEditor(crop, (patch) => setCrop({ ...crop, ...patch }))}
       </div>
     );
-  return (
-    <div className="shot-editor">
-      <div className="shot-left">
-        <TemplateStrip
-          value={layout}
-          choose={(name) => {
+  const framePicker = image && toolId !== "mosaic" && (
+    <div
+      className="shot-toolbar shot-devices"
+      role="group"
+      aria-label="Device mockups"
+    >
+      {devices.map((name) => (
+        <button
+          key={name}
+          type="button"
+          aria-pressed={layout === name}
+          onClick={() => {
             select(-1);
             update({
               layout: name,
               preset: "Automatic",
-              mode:
-                name === "Code" ? "Code" : name === "Frame" ? "Post" : p.mode,
-              theme: isPost(name) ? "Light" : "Dark",
+              fit: "Fill",
               ...resetView,
             });
           }}
-        />
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <div className="shot-editor">
+      <div className="shot-left">
+        {toolId === "screenshot" && (
+          <TemplateStrip
+            value={layout}
+            choose={(name) => {
+              select(-1);
+              update({
+                layout: name,
+                preset: "Automatic",
+                mode:
+                  name === "Code" ? "Code" : name === "Frame" ? "Post" : p.mode,
+                theme: isPost(name) ? "Light" : "Dark",
+                ...resetView,
+              });
+            }}
+          />
+        )}
+        {toolId === "mockup" && framePicker}
         <div className="shot-toolbar">
           {upload && !file && (
             <button type="button" onClick={upload}>
@@ -433,11 +574,23 @@ export function ScreenshotEditor({
             </button>
           )}
           {kinds.map((kind, i) => {
-            const Icon = [CaseSensitive, ArrowUpRight, Square][i];
+            if (toolId === "mosaic" && !["Mosaic", "Redact"].includes(kind))
+              return null;
+            const Icon = [
+              CaseSensitive,
+              ArrowUpRight,
+              Square,
+              RectangleHorizontal,
+              Grid2X2,
+              ListOrdered,
+              ZoomIn,
+              Pencil,
+            ][i];
             return (
               <button
                 key={kind}
                 type="button"
+                aria-pressed={kind === "Pen" ? drawing : undefined}
                 disabled={items.length >= 16}
                 onClick={() => add(kind)}
               >
@@ -447,17 +600,33 @@ export function ScreenshotEditor({
             );
           })}
         </div>
+        {drawing && <small>Draw on the image with your mouse or finger.</small>}
+        {toolId === "mosaic" && !hasMask && (
+          <small>
+            Choose Mosaic or Redact, then drag the box and its corners to cover
+            an area.
+          </small>
+        )}
         <div className="shot-stage">
           <div
             className="shot-art"
             style={{
               aspectRatio: w + "/" + h,
+              maxWidth: "calc(var(--art-height, 100dvh) * " + w / h + ")",
               width: "min(100%, " + ((h > w ? 43 : 44) * w) / h + "dvh)",
             }}
             onPointerDown={pointer}
             onPointerMove={pointer}
             onPointerUp={() => {
-              if (draft) update(draft);
+              if (draft?.values && draft.values.length > 32000)
+                screenWarn(
+                  "Too many pen strokes. Shorten the stroke or remove an annotation.",
+                );
+              else if (draft) {
+                screenWarn("");
+                update(draft);
+              }
+              draw(false);
               preview(undefined);
               drag.current = undefined;
             }}
@@ -474,7 +643,7 @@ export function ScreenshotEditor({
             {geometry?.boxes.map((b, i) => {
               const l = items[i];
               if (!l) return null;
-              const caption = l.type === "Caption";
+              const caption = pointLayer(l);
               const handle = (kind: string, x: number, y: number) => (
                 <span
                   className="shot-handle"
@@ -499,6 +668,7 @@ export function ScreenshotEditor({
                     }}
                   />
                   {i === selection &&
+                    l.type !== "Pen" &&
                     (caption ? (
                       handle(
                         "size",
@@ -545,6 +715,12 @@ export function ScreenshotEditor({
                 : "Drop or paste an image"}
           </span>
         </div>
+        {hasMask && (
+          <small>
+            Only solid redaction hides details completely. Recheck each area
+            after cropping, zooming or changing templates.
+          </small>
+        )}
         {screenError && <p role="alert">{screenError}</p>}
         {!!items.length && (
           <div className="shot-layers">
@@ -562,6 +738,7 @@ export function ScreenshotEditor({
         )}
       </div>
       <div className="shot-panel tool-field">
+        {toolId === "screenshot" && framePicker}
         {selected ? (
           <section>
             <div className="shot-row">
@@ -615,19 +792,42 @@ export function ScreenshotEditor({
                 </label>
               </>
             )}
-            <div className="shot-palette">
-              {colors.map((color) => (
-                <button
-                  type="button"
-                  key={color}
-                  aria-label={"Ink " + color}
-                  aria-pressed={selected.ink === color}
-                  style={{ background: color }}
-                  onClick={() => edit({ ink: color })}
+            {selected.type === "Number" && (
+              <label>
+                Number
+                <TextInput
+                  type="number"
+                  min={1}
+                  max={99}
+                  value={selected.text}
+                  onChange={(e) => edit({ text: e.target.value.slice(0, 2) })}
                 />
-              ))}
-            </div>
-            {selected.type === "Caption" ? (
+              </label>
+            )}
+            {["Arrow", "Box"].includes(selected.type) && (
+              <label>
+                Dashed{" "}
+                <Toggle
+                  checked={!!selected.dashed}
+                  onChange={(e) => edit({ dashed: e.target.checked })}
+                />
+              </label>
+            )}
+            {selected.type !== "Mosaic" && (
+              <div className="shot-palette">
+                {colors.map((color) => (
+                  <button
+                    type="button"
+                    key={color}
+                    aria-label={"Ink " + color}
+                    aria-pressed={selected.ink === color}
+                    style={{ background: color }}
+                    onClick={() => edit({ ink: color })}
+                  />
+                ))}
+              </div>
+            )}
+            {selected.type === "Redact" ? null : selected.type === "Caption" ? (
               <Range
                 name="Font size"
                 min={1}
@@ -637,19 +837,27 @@ export function ScreenshotEditor({
               />
             ) : (
               <Range
-                name="Stroke"
+                name={
+                  selected.type === "Mosaic"
+                    ? "Block size"
+                    : pointLayer(selected)
+                      ? "Size"
+                      : "Stroke"
+                }
                 min={0.2}
-                max={4}
+                max={
+                  pointLayer(selected)
+                    ? 25
+                    : selected.type === "Mosaic"
+                      ? 12
+                      : 4
+                }
                 value={selected.size}
                 set={(size) => edit({ size })}
               />
             )}
             {(
-              [
-                "x",
-                "y",
-                ...(selected.type === "Caption" ? [] : ["x2", "y2"]),
-              ] as const
+              ["x", "y", ...(pointLayer(selected) ? [] : ["x2", "y2"])] as const
             ).map((key, i) => (
               <Range
                 key={key}
@@ -872,7 +1080,7 @@ export function ScreenshotEditor({
                   </label>
                 </div>
                 {range("padding", "Padding", 0, 35)}
-                {range("radius", "Corners", 0, 20)}
+                {!deviceMode && range("radius", "Corners", 0, 20)}
               </section>
             )}
           </>

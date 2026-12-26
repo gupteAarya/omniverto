@@ -1,3 +1,5 @@
+import { ExtraEditor } from "./extras/ExtraEditor";
+import { extraIds, shotEditors } from "./extras/catalog";
 import { ScreenshotEditor } from "./screenshots/ScreenshotEditor";
 import { workbench } from "./workbench";
 import { PdfEditor } from "./PdfEditor";
@@ -1428,8 +1430,34 @@ export function InlineEditor({
   const prefix = JSON.stringify(steps.slice(0, index));
   const visual = active && hasEditor(s.id);
   const [approved, approve] = useState<{ files: File[]; prefix: string }>();
+  // Trim needs the actual upstream duration and frames. Prepare small clips
+  // when the editor is opened, without rendering every collapsed step.
+  const timeline = trims.includes(s.id);
+  const autoTimeline =
+    timeline &&
+    files.length === 1 &&
+    files[0].size <= 12000000 &&
+    steps
+      .slice(0, index)
+      .every(
+        ({ id }) =>
+          previewMode(id) === "live" ||
+          trims.includes(id) ||
+          playbackTools.includes(id) ||
+          [
+            "vRotate",
+            "vResize",
+            "vCrop",
+            "vSpeed",
+            "aSpeed",
+            "aVolume",
+            "vMark",
+            "vertical",
+          ].includes(id),
+      );
   const wait =
     index > 0 &&
+    !autoTimeline &&
     (steps.slice(0, index).some((step) => previewMode(step.id) !== "live") ||
       files.length > 8 ||
       files.reduce((sum, f) => sum + f.size, 0) > 12000000) &&
@@ -1441,7 +1469,15 @@ export function InlineEditor({
     error?: string;
   }>();
   useEffect(() => {
-    if (!active || !index || wait) return;
+    if (
+      !active ||
+      !index ||
+      wait ||
+      (generated?.files === files &&
+        generated.prefix === prefix &&
+        generated.batch)
+    )
+      return;
     let stale = false;
     const timer = setTimeout(() => {
       run(files, JSON.parse(prefix), () => {}).then(
@@ -1463,9 +1499,10 @@ export function InlineEditor({
       ? generated
       : null;
   const batch = index ? result?.batch : files;
-  if (s.id === "screenshot" && batch && active)
+  if (shotEditors.has(s.id) && batch && active)
     return (
       <ScreenshotEditor
+        toolId={s.id}
         files={batch}
         p={s.p}
         update={update}
@@ -1480,6 +1517,21 @@ export function InlineEditor({
         )}
       />
     );
+  if (
+    extraIds.has(s.id) &&
+    !shotEditors.has(s.id) &&
+    s.id !== "beautify" &&
+    batch &&
+    active
+  )
+    return (
+      <ExtraEditor
+        files={batch}
+        s={s}
+        update={update}
+        fields={(item, patch) => <StepFields s={item} update={patch} />}
+      />
+    );
   const example = workbench.get(s.id)?.sample;
   if (
     !visual ||
@@ -1490,18 +1542,28 @@ export function InlineEditor({
       <div className="basic-fields">
         {active && !visual && batch && <LivePreview files={batch} s={s} />}
         {active && wait && (
-          <button
-            className="pill"
-            type="button"
-            onClick={() => approve({ files, prefix })}
-          >
-            Preview previous steps
-          </button>
+          <>
+            {timeline && (
+              <p>
+                The timeline uses the result of the earlier steps. Prepare it
+                here to trim the processed clip.
+              </p>
+            )}
+            <button
+              className="pill"
+              type="button"
+              onClick={() => approve({ files, prefix })}
+            >
+              {timeline ? "Prepare trim timeline" : "Preview previous steps"}
+            </button>
+          </>
         )}
         {active && !wait && (visual || !batch) && files.length > 0 && (
           <p role="status">
             {index && !result
-              ? "Preparing the file from the previous step…"
+              ? timeline
+                ? "Preparing the trim timeline from earlier steps…"
+                : "Preparing the file from the previous step…"
               : result?.error || "This tool needs a different file type."}
           </p>
         )}
@@ -1514,7 +1576,7 @@ export function InlineEditor({
             Try an example
           </button>
         )}
-        {s.id !== "screenshot" && (
+        {!shotEditors.has(s.id) && (
           <StepFields
             s={s}
             update={update}

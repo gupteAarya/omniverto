@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { PreviewContext, CopyResult } from "./extras/Export";
 import { useState, useEffect, useRef } from "react";
 import { ChevronsLeftRight } from "lucide-react";
 import { run } from "./engine";
@@ -7,7 +9,7 @@ import "./comparison.css";
 
 // Never start expensive, irreversible or non-repeatable operations on each keystroke.
 const onRequest = new Set(
-  "text handOCR searchable pdfCompress render pdfCompare blank gray pdfA slides rawPhoto hdr cmyk profile htmlPDF htmlImage mdPDF docDiff wordPDF pdfWord excelPDF pdfExcel slidesPDF checksum duplicates unzip archive zip verifyPdf repair embedded makeApng makeWebp gif barcodeRead qrRead".split(
+  "versions zipExplorer silence pdfKeyword text handOCR searchable pdfCompress render pdfCompare blank gray pdfA slides rawPhoto hdr cmyk profile htmlPDF htmlImage mdPDF docDiff wordPDF pdfWord excelPDF pdfExcel slidesPDF checksum duplicates unzip archive zip verifyPdf repair embedded makeApng makeWebp gif barcodeRead qrRead".split(
     " ",
   ),
 );
@@ -340,7 +342,8 @@ export function LivePreview({
   onlyAfter?: boolean;
 }) {
   const generated = generates(s.id) || !!s.p.data?.trim();
-  const [copy, setCopy] = useState<{ file: File; label: string }>();
+  const receive = useContext(PreviewContext);
+
   const [inputIndex, select] = useState(0);
   const at = Math.max(0, Math.min(inputIndex, files.length - 1));
   const [outputIndex, selectOutput] = useState(0);
@@ -375,6 +378,7 @@ export function LivePreview({
           try {
             const outputs = await run(files, [s], () => {});
             if (live) {
+              receive?.(outputs, files.length);
               selectOutput(0);
               set({ files, s, outputs });
             }
@@ -421,23 +425,9 @@ export function LivePreview({
         error={current?.error}
         loading={enabled && !current}
       />
-      {after &&
-        /^(text\/|application\/(json|x-ndjson|xml))/.test(after.type) && (
-          <button
-            type="button"
-            className="pill"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(await after.text());
-                setCopy({ file: after, label: "Copied" });
-              } catch {
-                setCopy({ file: after, label: "Clipboard unavailable" });
-              }
-            }}
-          >
-            {copy?.file === after ? copy.label : "Copy result"}
-          </button>
-        )}
+      {after && (!receive || (out && out.length > 1)) && (
+        <CopyResult file={after} />
+      )}
       {mode === "final" ? (
         <small>Review the finished file after running this tool.</small>
       ) : (

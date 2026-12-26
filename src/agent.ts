@@ -1,3 +1,4 @@
+import { outputRequest } from "./extras/versions";
 import { requestedStep } from "./step-choices";
 import {
   taskClauses,
@@ -39,6 +40,12 @@ export function parse(
     .replace(/[.!?]$/, "")
     .replace(/^(?:(?:generate|make|create|use) (?:an? )?)/, "");
   if (exact && !(exact.id === "gif" && kind === "video")) {
+    if (exact.id === "mockup" && /^(phone|browser) mockup$/.test(task))
+      return [
+        step("mockup", {
+          layout: task.startsWith("phone") ? "Phone" : "Browser",
+        }),
+      ];
     if (exact.id === "screenshot") {
       const layout = /^(twitter|x) post/.test(task)
         ? "X"
@@ -397,12 +404,38 @@ export function localPlan(
   files: File[],
   inputKind?: string,
   preferred: string[] = [],
-) {
+): Step[] {
   let kind =
     inputKind ??
     (files.length && files.every((f) => fileKind(f) === fileKind(files[0]))
       ? fileKind(files[0])
       : "unknown");
+  // Keep shared edits before the split. Never split text embedded in a QR or caption.
+  const split =
+    !/["“”']|\b(?:qr|caption|watermark)\b|^(?:multiple )?(?:versions|outputs)\s*:/i.test(
+      query,
+    ) &&
+    query.match(
+      /^(.+?)(?:,?\s+(?:and then|then|and)\s+|,\s*)((?:export|convert|save)\b.+)$/i,
+    );
+  if (split && /(?: and |,|[+&])/i.test(split[2])) {
+    const paths = outputRequest(split[2], kind, (part) =>
+      localPlan(part, files, kind, preferred),
+    );
+    if (paths) {
+      const shared = localPlan(split[1], files, kind, preferred);
+      check(
+        !shared.some((s) => s.id === "versions" || s.id === "zip") &&
+          shared.length + paths.length <= 12,
+        "Use one set of versions after the shared edits.",
+      );
+      return [...shared, ...paths];
+    }
+  }
+  const versions = outputRequest(query, kind, (part) =>
+    localPlan(part, files, kind, preferred),
+  );
+  if (versions) return versions;
   // QR payloads and exact catalogue names can themselves contain conjunctions.
   const clauses =
     exactTask(query) ||

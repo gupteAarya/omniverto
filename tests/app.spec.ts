@@ -1,3 +1,4 @@
+import { groups } from "../src/directory";
 import { catalog } from "../src/tools";
 import { test, expect } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
@@ -300,15 +301,16 @@ test("toolbar opens the panel and Send selection to Verto passes only the select
     return { panel, requests };
   }, selected);
   expect(state).toEqual({ panel: 7, requests: null });
-  await page.goto("/panel.html");
-  const url = await page.waitForFunction(
-    () => (window as any).newTab,
-    {},
-    { timeout: 5000 },
+  const request = await page.evaluate(
+    () => JSON.parse(sessionStorage.getItem("requests")!)["request-7"],
   );
-  await page.goto(await url.jsonValue());
-  await expect(page.getByLabel("File instructions")).toHaveValue(selected);
-  await expect(page).toHaveURL(/index.html$/);
+  expect(request).toEqual({
+    tool: "plan",
+    tabId: 1,
+    text: selected,
+    time: expect.any(Number),
+  });
+  // The unpacked extension test exercises panel messaging and one-time prompt consumption.
 });
 test("inline workflow and file chips", async ({ page }) => {
   await page
@@ -506,7 +508,9 @@ test("complete directory, clipboard and original preview", async ({ page }) => {
   await expect(page.getByText(/\d+ compatible tools/)).toBeVisible();
   await expect(page.locator("[data-tool=aTrim]")).toHaveCount(0);
   await page.getByRole("button", { name: "Remove pasted.png" }).click();
-  await expect(page.locator(".outlined-category")).toHaveCount(7);
+  await expect(page.locator(".outlined-category")).toHaveCount(
+    Object.keys(groups).length,
+  );
   await page.locator("[data-tool=qrRead]").scrollIntoViewIfNeeded();
   await expect(page.locator("[data-tool=qrRead]")).toBeInViewport();
 });

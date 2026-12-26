@@ -1,0 +1,192 @@
+.extra-list,
+.extra-rows,
+.version-row {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  color: #242534;
+}
+.extra-list audio {
+  width: 100%;
+}
+.extra-list pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.94rem;
+  line-height: 1.6;
+}
+.extra-list :is(p, small),
+.export-options small {
+  color: #53596b;
+}
+.extra-list button,
+.export-options button,
+.studio-top .undo-action,
+.result-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-content: center;
+  background: #f1f2f7;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 22px;
+  font-size: 0.84rem;
+  font-weight: 560;
+}
+.extra-list button:is(:hover, [aria-pressed="true"]),
+.export-options button:hover,
+.result-actions button:hover,
+.studio-top .undo-action:enabled:hover {
+  background: var(--accent);
+}
+.extra-list .control-text,
+.result-actions .control-text,
+.export-options .control-text {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--field-line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 0.93rem;
+  background: var(--field-bg);
+}
+.extra-line,
+.extra-picks,
+.export-options,
+.result-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.extra-line span,
+.extra-line strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.extra-rows {
+  gap: 4px;
+}
+.extra-rows .extra-line {
+  padding-block: 6px;
+  border-bottom: 1px solid var(--field-line);
+}
+.size-line {
+  height: 10px;
+  background: #eeeef4;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-top: 5px;
+}
+.size-line div {
+  height: 100%;
+  background: color-mix(in srgb, var(--accent) 76%, #4a3f59);
+  border-radius: inherit;
+}
+.extra-picks,
+.export-options,
+.result-actions {
+  flex-wrap: wrap;
+}
+.version-row {
+  border: 1px solid var(--field-line);
+  border-radius: 18px;
+  background: #fff;
+  padding: 14px;
+  gap: 8px;
+}
+.version-row summary {
+  cursor: pointer;
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding-block: 8px;
+}
+.version-row b {
+  background: var(--accent);
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+}
+.export-options {
+  padding: 8px var(--gutter);
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.export-options .control-text {
+  max-width: 21rem;
+  min-width: 8rem;
+}
+.export-options small {
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+.result-actions {
+  margin-block: 8px;
+}
+.studio-top .undo-action {
+  padding: 6px;
+  flex: none;
+}
+.studio-top .undo-action:disabled {
+  opacity: 0.42;
+}
+.studio-top h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .studio-top .bookmark-art {
+    display: none;
+  }
+  .studio-top {
+    gap: 5px;
+  }
+  .studio-top h1 {
+    font-size: 1.08rem;
+  }
+  .export-options {
+    gap: 6px;
+    padding: 5px 10px;
+  }
+  .export-options .control-text {
+    font-size: 0.82rem;
+    padding: 7px;
+    min-width: 110px;
+  }
+  .export-options small {
+    order: 3;
+  }
+}
+.version-row details + details {
+  border-top: 1px solid var(--field-line);
+}
+.extra-list .version-row details > summary,
+.flow-board .step[open]:has(.step-tools) .version-row details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 2px;
+  color: #34364b;
+  line-height: 1.35;
+  list-style: none;
+}
+.version-row details > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: 0 6px 4px;
+}
+.version-row details[open] > summary::after {
+  transform: rotate(225deg);
+  margin-top: 6px;
+}

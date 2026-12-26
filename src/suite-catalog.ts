@@ -752,12 +752,14 @@ export const specialties: Specialty[] = Object.entries(sets).flatMap(
       suite,
     })),
 );
+import { extras } from "./extras/catalog";
 import { screenshot } from "./screenshots/model";
 import { operations } from "./workbench";
 export const allSpecialties: Specialty[] = [
   ...specialties,
   ...operations,
   screenshot,
+  ...extras,
 ];
 export const specialty = new Map(allSpecialties.map((t) => [t.id, t]));
 export function generates(id: string) {
@@ -766,7 +768,7 @@ export function generates(id: string) {
 export function optional(id: string, key: string) {
   return (
     ["cues", "data"].includes(key) ||
-    (id === "screenshot" &&
+    (["screenshot", "mockup", "mosaic"].includes(id) &&
       ["message", "stamp", "author", "handle", "metrics", "filename"].includes(
         key,
       )) ||

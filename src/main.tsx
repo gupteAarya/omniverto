@@ -1,3 +1,5 @@
+import { editOutputs } from "./extras/versions";
+import { rename as exportName, ResultActions } from "./extras/Export";
 import {
   isPdfExport,
   inspectPdfBatch,
@@ -167,7 +169,8 @@ const size = (b: number) =>
   b >= 1e6 ? (b / 1e6).toFixed(2) + " MB" : (b / 1000).toFixed(1) + " KB";
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-function Result({ f }: { f: File }) {
+function Result({ f, onName }: { f: File; onName?: (file: File) => void }) {
+  const original = useRef(f);
   const media = useRef<HTMLMediaElement | null>(null);
   const video = f.type.startsWith("video/");
   const zipped = /\.zip$/i.test(f.name);
@@ -221,6 +224,12 @@ function Result({ f }: { f: File }) {
             {size(f.size)}. Download to inspect the contents.
           </p>
         )}
+      {onName && (
+        <ResultActions
+          file={f}
+          onName={(name) => onName(exportName(original.current, name))}
+        />
+      )}
       <a className="line" href={url} download={f.name}>
         {zipped && <FileArchive size={22} aria-hidden="true" />}
         <span>
@@ -282,6 +291,8 @@ function StepIcon({ id }: { id: string }) {
 }
 function describe({ id, p }: Step) {
   switch (id) {
+    case "versions":
+      return JSON.parse(p.values).length + " independent outputs";
     case "resize":
       return (
         (p.width === "0" ? "Auto" : p.width) +
@@ -588,6 +599,7 @@ function App() {
   );
   const [problem, setProblem] = useState<Clarification | null>(null);
   const [chat, setChat] = useState<{ request?: string; reply?: string }[]>([]);
+  const [outputName, setOutputName] = useState("");
   const [past, setPast] = useState<Step[][]>([]);
   const [future, setFuture] = useState<Step[][]>([]);
   const [changed, setChanged] = useState<Step[]>([]);
@@ -1033,6 +1045,9 @@ function App() {
     return () => window.removeEventListener("paste", paste);
   }, [busy, files, panel, workflow, editing, modal]);
   function choose(id: string, preset?: Step[]) {
+    setPast([]);
+    setFuture([]);
+    setOutputName("");
     setProblem(null);
     setOrigin(null);
     S(preset ?? [step(id)]);
@@ -1046,7 +1061,7 @@ function App() {
     A("Saved steps");
   }
   function change(next: Step[]) {
-    if (agentOpen && steps.length) {
+    if (steps.length) {
       setPast((history) => [...history.slice(-39), steps]);
       setFuture([]);
       setChanged([]);
@@ -1063,7 +1078,9 @@ function App() {
     change(next);
     requestAnimationFrame(() => {
       const moved =
-        workflowRef.current?.querySelectorAll("details")[index + offset];
+        workflowRef.current?.querySelectorAll<HTMLDetailsElement>(
+          "details.step",
+        )[index + offset];
       if (moved) {
         moved.open = true;
         moved.querySelector("summary")?.focus();
@@ -1094,6 +1111,40 @@ function App() {
     }
     show("");
   }
+  useEffect(() => {
+    if (!workflow) {
+      setOutputName("");
+      setPast([]);
+      setFuture([]);
+    }
+  }, [workflow]);
+  useEffect(() => {
+    function handle(event: KeyboardEvent) {
+      if (
+        !workflow ||
+        workflow !== "work" ||
+        busy ||
+        editing ||
+        modal ||
+        (!event.ctrlKey && !event.metaKey) ||
+        event.altKey
+      )
+        return;
+      if (
+        (event.target as HTMLElement)?.closest(
+          "input,textarea,[contenteditable=true]",
+        )
+      )
+        return;
+      const key = event.key.toLowerCase();
+      if (key === "z" || key === "y") {
+        event.preventDefault();
+        rewind(event.shiftKey || key === "y");
+      }
+    }
+    window.addEventListener("keydown", handle);
+    return () => window.removeEventListener("keydown", handle);
+  });
   function rewind(redo: boolean, request?: string) {
     const stack = redo ? future : past;
     const next = stack.at(-1);
@@ -1117,6 +1168,7 @@ function App() {
     R([]);
     setProblem(null);
     show("work");
+    if (!agentOpen) return;
     setChanged(next.filter((item) => !steps.includes(item)));
     setChat((prev) => [
       ...prev,
@@ -1164,7 +1216,11 @@ function App() {
     const command = request.replace(reset, "");
     const kinds = [...new Set(files.map(fileKind))];
     let kind = kinds.length === 1 ? kinds[0] : "unknown";
-    for (const s of base) if (s.id !== "zip") kind = outputKind(s, kind);
+    let versionKind = kind;
+    for (const s of base) {
+      if (s.id === "versions") versionKind = kind;
+      if (s.id !== "zip") kind = outputKind(s, kind);
+    }
     if (!agentOpen) {
       const rect = appRef
         .current!.querySelector(".dock")!
@@ -1193,9 +1249,10 @@ function App() {
       if (command.length > 2000)
         throw Error("Describe a task in up to 2,000 characters.");
       const edit =
-        taskClauses(command).length === 1
+        editOutputs(command, base, versionKind) ??
+        (taskClauses(command).length === 1
           ? directEdit(command, base)
-          : undefined;
+          : undefined);
       const local = () =>
         plan(
           command,
@@ -1318,7 +1375,8 @@ function App() {
     !files.length &&
     steps.length > 0 &&
     !generates(steps[0].id) &&
-    !Object.hasOwn(steps[0].p, "data");
+    (!Object.hasOwn(steps[0].p, "data") ||
+      ["mockup", "mosaic"].includes(steps[0].id));
   const flattening = steps.some(
     (s) =>
       s.id === "pdfCompress" ||
@@ -1437,8 +1495,12 @@ function App() {
           ? await verifyPdfExport(quickPdf, out, pdfExpected)
           : undefined;
       if (download) {
-        const product =
+        const rawProduct =
           out.length > 1 ? await archive(out, "omniverto") : out[0];
+        const product = directStudio
+          ? exportName(rawProduct, outputName)
+          : rawProduct;
+        if (out.length === 1) out[0] = product;
         const link = document.createElement("a");
         link.href = URL.createObjectURL(product);
         link.download = product.name;
@@ -2062,7 +2124,13 @@ function App() {
                 <ResultComparison files={files} outputs={results} />
               )}
             {results.map((f, i) => (
-              <Result key={i + f.name} f={f} />
+              <Result
+                key={results.length + "-" + i}
+                f={f}
+                onName={(file) =>
+                  R((prev) => prev.map((entry, j) => (i === j ? file : entry)))
+                }
+              />
             ))}
             <div className="actions">
               {!agentOpen && bookmarkButton}
@@ -2119,6 +2187,11 @@ function App() {
       >
         {manual ? (
           <ToolStudio
+            name={outputName}
+            setName={setOutputName}
+            undo={past.length ? () => rewind(false) : undefined}
+            redo={future.length ? () => rewind(true) : undefined}
+            folder={(list) => composerProps.onFilesChange(list)}
             steps={steps}
             files={files}
             busy={busy}

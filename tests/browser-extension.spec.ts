@@ -90,6 +90,41 @@ test("unpacked extension saves suite shortcuts and transfers a generated file lo
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
     await expect(page.locator("section:not(.quick) .tool")).toHaveCount(29);
+    // Trigger the same session event as a context menu, using real extension APIs.
+    const selected = "Resize to 800px, convert to JPG and zip";
+    const launched = context.waitForEvent("page", { timeout: 15000 });
+    await page.evaluate(async (text) => {
+      const [tab] = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+      await chrome.storage.session.set({
+        ["request-" + tab.windowId]: {
+          tool: "plan",
+          tabId: tab.id,
+          text,
+          time: Date.now(),
+        },
+      });
+    }, selected);
+    const handoff = await launched;
+    await expect(handoff.locator(".flow-board details.step")).toHaveCount(3, {
+      timeout: 12000,
+    });
+    await expect(
+      handoff
+        .getByRole("log", { name: "Conversation" })
+        .getByText(selected, { exact: true }),
+    ).toBeVisible();
+    expect(new URL(handoff.url()).search).toBe("");
+    expect(
+      await page.evaluate(async () =>
+        Object.keys(await chrome.storage.session.get(null)).filter(
+          (k) => k.startsWith("verto-") || k.startsWith("request-"),
+        ),
+      ),
+    ).toEqual([]);
+    await handoff.close();
     await page.screenshot({
       path: info.outputPath("panel.png"),
       animations: "disabled",
@@ -416,3 +451,25 @@ for (const width of [360, 1280])
       await expect(dialog.getByLabel("Replay animation")).toBeVisible();
     },
   );
+
+test("inspect metadata, nested gradients, inline SVG and image dimensions", async ({
+  page,
+}) => {
+  await page.setContent(`<meta name="description" content="Test page"><h1>Title</h1>
+ <div style="background:linear-gradient(red,blue)"><button>Inspect</button></div>
+ <svg width="80" height="80"><circle cx="40" cy="40" r="30"/></svg>
+ <img width="40" height="40" alt="Sample" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==">`);
+  const seo = await page.evaluate(inspect, "seo");
+  expect(seo).toContain("Description: Test page");
+  expect(seo).toContain("Images missing alt: 0");
+  for (const [tool, selector, expected] of [
+    ["gradient", "button", "linear-gradient"],
+    ["svg", "circle", "<circle"],
+    ["image", "img", "Original: 1 × 1"],
+  ]) {
+    const result = page.evaluate(pick, tool);
+    await page.getByText(/Choose an element/).waitFor();
+    await page.locator(selector).click();
+    expect((await result).text).toContain(expected);
+  }
+});

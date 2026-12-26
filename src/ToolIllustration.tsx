@@ -855,6 +855,108 @@ function DocumentArt({ id }: { id: string }) {
   );
 }
 function Motif({ id, group, shape, Icon }: Props) {
+  if (id === "pdfKeyword")
+    return (
+      <>
+        {art("pdf", -6, -3, -6, 0.95)}
+        <path d="M-30 4L12 0" stroke="#ffdb4a" strokeWidth="7" />
+        {art("lens", -13, 4, -8, 0.56)}
+      </>
+    );
+  if (id === "mockup")
+    return (
+      <g transform="translate(-6 -5) rotate(-5)">
+        <rect x="-42" y="-31" width="84" height="59" rx="6" fill="#273248" />
+        {art("snapshot", 0, -3, 0, 0.71)}
+        <rect x="-47" y="26" width="94" height="6" rx="3" fill="#ced4ed" />
+      </g>
+    );
+  if (id === "beautify")
+    return (
+      <g transform="rotate(6)">
+        <rect x="-46" y="-40" width="84" height="72" rx="9" fill="#b99bf5" />
+        {art("postcard", -4, -4, 0, 0.74)}
+        {art("star", -33, -31, -8, 0.35)}
+      </g>
+    );
+  if (id === "mosaic")
+    return (
+      <>
+        {art("snapshot", -7, -5, 0, 1)}
+        {Array.from({ length: 24 }, (_, i) => (
+          <rect
+            key={i}
+            x={-36 + (i % 6) * 9}
+            y={-21 + Math.floor(i / 6) * 9}
+            width="9.2"
+            height="9.2"
+            fill={
+              ["#364395", "#9fc7fd", "#fbdea1", "#5e89df", "#6985bd"][
+                (i * 3) % 5
+              ]
+            }
+          />
+        ))}
+      </>
+    );
+  if (id === "fileSizes")
+    return (
+      <>
+        <Chart id={id} />
+        {chip("MB", teal, -16, -26)}
+      </>
+    );
+  if (id === "zipExplorer")
+    return (
+      <>
+        {art("folder", -8, -3, -8, 0.94)}
+        {art("zipper", -8, -5, -8, 0.9)}
+        {art("lens", -17, 4, -10, 0.55)}
+      </>
+    );
+  if (id === "folderTree")
+    return (
+      <>
+        <path
+          d="M-29 -28v48h26M-29 -5h26"
+          stroke={blue}
+          strokeWidth="4"
+          strokeLinejoin="round"
+          fill="none"
+        />
+        {art("folder", -27, -31, 0, 0.4)}
+        {art("folder", 0, -7, 0, 0.36)}
+        {art("folder", 0, 19, 0, 0.36)}
+      </>
+    );
+  if (id === "versions")
+    return (
+      <>
+        <path
+          d="M-30 -4H-9V-29H14M-9 -4v24h23"
+          stroke={purple}
+          strokeWidth="4"
+          fill="none"
+          strokeLinejoin="round"
+        />
+        {art("snapshot", -30, -5, -9, 0.5)}
+        {art("postcard", 20, -29, 7, 0.42)}
+        {art("snapshot", 20, 19, 4, 0.42)}
+      </>
+    );
+  if (id === "silence")
+    return (
+      <g transform="translate(-6 -4) rotate(-7)">
+        <rect x="-43" y="-30" width="86" height="60" rx="10" fill="white" />
+        <path
+          stroke={purple}
+          strokeWidth="4"
+          strokeLinecap="round"
+          d="M-36 -6v12m6 -19v26m6 -33v40m6 -30v20m6 -15v10m24 -10v10m6 -16v22m6 -28v34m6 -30v26m6 -18v10"
+        />
+        <path d="M-8 0H8" stroke={blue} strokeDasharray="3 2" strokeWidth="3" />
+      </g>
+    );
   if (id === "photoSheet")
     return (
       <g transform="rotate(-7)">

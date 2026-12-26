@@ -103,7 +103,18 @@ function countIssue(id: string, count: number) {
     return count < 2 || count > 20 ? "2–20" : undefined;
   if (["compareImages", "pdfCompare", "docDiff"].includes(id))
     return count !== 2 ? "exactly two" : undefined;
-  if (["subEdit", "screenshot"].includes(id) && count !== 1)
+  if (
+    [
+      "subEdit",
+      "screenshot",
+      "mosaic",
+      "mockup",
+      "zipExplorer",
+      "silence",
+      "pdfKeyword",
+    ].includes(id) &&
+    count !== 1
+  )
     return "exactly one";
   if (id === "gif") return count < 2 || count > 40 ? "2–40" : undefined;
   if (

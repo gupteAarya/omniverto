@@ -1,3 +1,4 @@
+import { branches } from "./extras/versions";
 import { spec, step, type Step } from "./tools";
 
 // Persist only known settings. Everything else starts from the registry default,
@@ -27,6 +28,19 @@ export function reusableStep(item: Step) {
   const safe = step(item.id);
   for (const key of Object.keys(safe.p))
     if (canReuse(item, key)) safe.p[key] = item.p[key];
+  if (item.id === "versions") {
+    try {
+      safe.p.values = JSON.stringify(
+        branches(item.p).map((b, i) => ({
+          label: "Version " + (i + 1),
+          steps: b.steps.map(reusableStep),
+        })),
+      );
+    } catch {
+      /* Discard invalid saved output plans. */
+    }
+  }
+  if (item.id === "silence") safe.p.mode = "Report";
   return safe;
 }
 
@@ -41,6 +55,16 @@ export function freshChoice(id: string): string | undefined {
   if (["examPhoto", "examSign", "passport", "social", "avatar"].includes(id))
     return "Check the framing on this image.";
   switch (id) {
+    case "versions":
+      return "Review the versions and output names.";
+    case "mosaic":
+      return "Choose the areas to cover on this image.";
+    case "zipExplorer":
+      return "Choose the files to extract.";
+    case "silence":
+      return "Listen to the pauses before trimming.";
+    case "pdfKeyword":
+      return "Enter a keyword or phrase.";
     case "meme":
       return "Enter the captions for this image.";
     case "sign":

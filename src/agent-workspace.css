@@ -250,7 +250,7 @@ main:has(.agent-stage) .home-overlay {
 
 .flow-board .actions .primary {
   background: var(--accent);
-  color: #171717;
+  color: var(--control-ink);
   font-weight: 650;
 }
 @media (max-width: 760px) {

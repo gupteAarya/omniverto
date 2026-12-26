@@ -1,3 +1,5 @@
+import { layers } from "./screenshots/model";
+import { extraIds, shotEditors } from "./extras/catalog";
 import { workbench, processOperation } from "./workbench";
 import { check } from "./image";
 import type { Params } from "./tools";
@@ -12,13 +14,21 @@ export async function processSuite(
   report: (i: number, f: File) => void,
 ) {
   const { id, suite, inputs } = tool;
-  if (id === "screenshot") {
+  if (shotEditors.has(id)) {
+    if (id === "mosaic")
+      check(
+        layers(p).some((l) => l.type === "Redact" || l.type === "Mosaic"),
+        "Add a Mosaic or Redact box first.",
+      );
+    if (id !== "screenshot") check(files.length === 1, "Add one image first.");
     check(
       files.every((f) => supportsInput(id, fileKind(f))),
       "Add a screenshot or a code file.",
     );
     return (await import("./screenshots/render")).renderScreenshot(files, p);
   }
+  if (extraIds.has(id))
+    return (await import("./extras/process")).extraFiles(files, tool, p);
   if (!inputs.length) files = [];
   if (p.data?.trim()) {
     check(!files.length, "Use pasted text or attached files, one at a time.");

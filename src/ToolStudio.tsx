@@ -1,3 +1,10 @@
+import { shotEditors } from "./extras/catalog";
+import {
+  PreviewContext,
+  ExportOptions,
+  HistoryActions,
+  usePreview,
+} from "./extras/Export";
 import { generates } from "./suite-catalog";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -18,6 +25,11 @@ import { InlineEditor } from "./visual-editor";
 import { conflict } from "./workflow";
 
 type Props = {
+  undo?: () => void;
+  redo?: () => void;
+  name: string;
+  setName: (name: string) => void;
+  folder: (files: File[]) => void;
   steps: Step[];
   files: File[];
   busy: string;
@@ -36,6 +48,11 @@ type Props = {
   adjustment?: { label: string; apply: () => void };
 };
 export function ToolStudio({
+  undo,
+  redo,
+  name,
+  setName,
+  folder,
   steps,
   files,
   busy,
@@ -53,6 +70,7 @@ export function ToolStudio({
   receipt,
   adjustment,
 }: Props) {
+  const { receive, preview } = usePreview(files, steps, !!download);
   const [selected, select] = useState(0);
   const index = Math.min(selected, steps.length - 1);
   const current = steps[index];
@@ -116,6 +134,7 @@ export function ToolStudio({
           <h1 ref={heading} tabIndex={-1}>
             {tool.label}
           </h1>
+          <HistoryActions undo={undo} redo={redo} />
           {multi && bookmark}
           <button onClick={close} className="studio-close" aria-label="Close">
             <X size={19} />
@@ -124,18 +143,30 @@ export function ToolStudio({
         {files.length > 0 && needsFiles && (
           <div className="source-row">
             <div>
-              {files.map((file, i) => (
-                <span key={i}>
-                  <File size={15} />
-                  <span title={file.name}>{file.name}</span>
+              {files.length > 200 ? (
+                <span>
+                  {files.length.toLocaleString()} files{" "}
                   <button
-                    aria-label={"Remove " + file.name}
-                    onClick={() => removeFile(i)}
+                    aria-label="Remove all files"
+                    onClick={() => folder([])}
                   >
                     <X size={15} />
                   </button>
                 </span>
-              ))}
+              ) : (
+                files.map((file, i) => (
+                  <span key={i}>
+                    <File size={15} />
+                    <span title={file.name}>{file.name}</span>
+                    <button
+                      aria-label={"Remove " + file.name}
+                      onClick={() => removeFile(i)}
+                    >
+                      <X size={15} />
+                    </button>
+                  </span>
+                ))
+              )}
             </div>
             <button onClick={addFiles}>
               <Plus size={17} />
@@ -144,9 +175,27 @@ export function ToolStudio({
           </div>
         )}
         <div className="studio-scroll" key={index + tool.id}>
+          {["folderTree", "fileSizes"].includes(current.id) && index === 0 && (
+            <button
+              type="button"
+              className="pill"
+              onClick={() => {
+                const input = document.createElement("input");
+                input.type = "file";
+                input.webkitdirectory = true;
+                input.multiple = true;
+                input.onchange = () => {
+                  if (input.files?.length) folder(Array.from(input.files));
+                };
+                input.click();
+              }}
+            >
+              Choose folder
+            </button>
+          )}
           {!files.length &&
             needsFiles &&
-            current.id !== "screenshot" &&
+            !shotEditors.has(current.id) &&
             !steps[0].p.data?.trim() && (
               <button
                 className="studio-drop"
@@ -158,20 +207,22 @@ export function ToolStudio({
                 <span>or drop them here</span>
               </button>
             )}
-          <InlineEditor
-            upload={addFiles}
-            capture={onCapture}
-            files={files}
-            steps={steps}
-            index={index}
-            update={(patch, source) => {
-              const edited = { ...current, p: { ...current.p, ...patch } };
-              change(
-                steps.map((s, i) => (i === index ? edited : s)),
-                source === "metadata" ? undefined : edited,
-              );
-            }}
-          />
+          <PreviewContext.Provider value={receive}>
+            <InlineEditor
+              upload={addFiles}
+              capture={onCapture}
+              files={files}
+              steps={steps}
+              index={index}
+              update={(patch, source) => {
+                const edited = { ...current, p: { ...current.p, ...patch } };
+                change(
+                  steps.map((s, i) => (i === index ? edited : s)),
+                  source === "metadata" ? undefined : edited,
+                );
+              }}
+            />
+          </PreviewContext.Provider>
           {download && (
             <button
               type="button"
@@ -183,6 +234,15 @@ export function ToolStudio({
             </button>
           )}
         </div>
+        {download && (
+          <ExportOptions
+            name={name}
+            setName={setName}
+            files={files}
+            steps={steps}
+            preview={preview}
+          />
+        )}
         {busy ? (
           <p role="status">{busy}</p>
         ) : message || mismatch ? (

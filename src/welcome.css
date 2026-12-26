@@ -1492,3 +1492,40 @@ main p {
     transition: none;
   }
 }
+.welcome-switch {
+  display: flex;
+  width: fit-content;
+  margin: 24px auto;
+  background: var(--surface-base);
+  border-radius: 999px;
+  padding: 4px;
+}
+.welcome-switch button {
+  padding: 10px 16px;
+  font-size: 0.9rem;
+  color: var(--surface-muted);
+  font-weight: 600;
+  border-radius: inherit;
+  transition: background-color 0.2s;
+}
+.welcome-switch button:hover {
+  background: #fff;
+}
+.welcome-switch button[aria-pressed="true"] {
+  color: var(--surface-ink);
+  background: #ffeb55;
+}
+#tools .editor-tip {
+  font-size: 1rem;
+  max-width: 60ch;
+  margin: 24px auto 0;
+}
+#tools .editor-tip a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (min-width: 1050px) {
+  #tools .matches:has(> :nth-child(10)) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

@@ -250,6 +250,10 @@ function Folder() {
 const popular = "compress merge remove resize trim convert qr zip"
   .split(" ")
   .map(spec);
+const newTools =
+  "versions screenshot mockup beautify mosaic pdfKeyword silence zipExplorer folderTree fileSizes"
+    .split(" ")
+    .map(spec);
 const toolIds = catalog.map(({ id }) => id);
 function directorySearchPath(query: string) {
   const value = query.trim();
@@ -365,8 +369,12 @@ function ToolSearch() {
 }
 const examples = [
   {
-    prompt: "Resize to 800px, convert to JPG and zip",
-    steps: ["resize", "convert", "zip"],
+    prompt: "Resize to 800px then export as JPG and WebP and zip",
+    steps: ["resize", "versions", "zip"],
+  },
+  {
+    prompt: "Mute video then trim video",
+    steps: ["vMute", "trim"],
   },
   {
     prompt: "Merge PDFs and compress to 1 MB",
@@ -503,6 +511,7 @@ function UploadExample() {
 
 function ExtensionPreview() {
   const [query, setQuery] = useState("");
+  const showSmart = "smart upload".includes(query.trim().toLowerCase());
   const results = browserTools.filter(([, name]) =>
     name.toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -547,7 +556,7 @@ function ExtensionPreview() {
             role="region"
             key={query.trim()}
           >
-            {!query && (
+            {showSmart && (
               <a href="#smart-upload">
                 <FileUp size={20} />
                 Smart Upload <ArrowRight size={18} />
@@ -569,7 +578,7 @@ function ExtensionPreview() {
                 )
               );
             })}
-            {!results.length && (
+            {!showSmart && !results.length && (
               <p role="status">Try “font”, “QR” or “screenshot”.</p>
             )}
           </div>
@@ -583,6 +592,7 @@ function Welcome() {
   const [menu, toggle] = useState(false);
   const [index, pick] = useState(0);
   const example = examples[index];
+  const [latest, showLatest] = useState(true);
   return (
     <>
       <header
@@ -645,9 +655,10 @@ function Welcome() {
             <mark>Every step.</mark>
           </h1>
           <p>
-            Verto builds a multi-step workflow in seconds. <br />
-            Access {catalog.length} tools with <a href="#chrome">a shortcut</a>{" "}
-            or prepare files with <a href="#smart-upload">Smart Upload</a>.
+            Verto turns one request into steps you can edit. <br />
+            Explore <a href="#tools">{catalog.length} tools</a>, open{" "}
+            <a href="#chrome">Verto in Chrome</a> or fit files to forms with{" "}
+            <a href="#smart-upload">Smart Upload</a>.
           </p>
           <div className="actions">
             <a className="action yellow" href="?workspace">
@@ -674,9 +685,9 @@ function Welcome() {
                 Ask <mark>Verto.</mark>
               </h2>
               <p>
-                Describe the result you want. Verto turns your request into
-                steps you can edit, reorder and bookmark. Try an example to see
-                the plan.
+                Make several versions of the same file in one go. Change one
+                output, reorder the steps or bookmark the whole plan for next
+                time.
               </p>
               <div className="examples">
                 {examples.map(({ prompt }, i) => (
@@ -699,7 +710,7 @@ function Welcome() {
                   return (
                     <li key={id}>
                       <Icon className={color} />
-                      {label}
+                      {id === "versions" ? "Create JPG and WebP copies" : label}
                       <span>{i + 1}</span>
                     </li>
                   );
@@ -740,11 +751,23 @@ function Welcome() {
             All your file tools <mark>in one place.</mark>
           </h2>
           <p>
-            Drag, paste or select files. Compare before and after, process a
-            batch and download individual files or a ZIP.
+            Compare edits side by side, undo changes and check export sizes.
+            Name your files, copy a result or download everything as a ZIP.
           </p>
+          <div
+            className="welcome-switch"
+            role="group"
+            aria-label="Featured tools"
+          >
+            <button aria-pressed={latest} onClick={() => showLatest(true)}>
+              New &amp; updated
+            </button>
+            <button aria-pressed={!latest} onClick={() => showLatest(false)}>
+              Popular
+            </button>
+          </div>
           <div className="matches">
-            {popular.map(({ id, label, Icon, color }) => (
+            {(latest ? newTools : popular).map(({ id, label, Icon, color }) => (
               <a key={id} href={toolPath(id)}>
                 <Icon className={color} />
                 {label}
@@ -752,6 +775,13 @@ function Welcome() {
               </a>
             ))}
           </div>
+          {latest && (
+            <p className="editor-tip">
+              Use <a href={toolPath("screenshot")}>Screenshot maker</a> to mark
+              up a screen with arrows, numbered steps and highlights. Cover
+              private details with solid redaction.
+            </p>
+          )}
           <a className="more" href="tools/">
             Browse all {catalog.length} tools <ArrowRight />
           </a>

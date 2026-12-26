@@ -161,12 +161,13 @@ function allowed(id: string) {
 export function supportsInput(id: string, kind: string) {
   if (kind === "svg" && imageEditors.has(id)) return true;
   const kinds = allowed(id);
-  return !kinds.length || kinds.includes(kind);
+  return !kinds.length || kinds.includes("any") || kinds.includes(kind);
 }
 export function outputKind(s: Step, kind: string): string {
   if (kind === "svg" && imageEditors.has(s.id)) return "image";
   const tool = specialty.get(s.id);
   if (tool) {
+    if (s.id === "silence" && s.p.mode === "Trim to WAV") return "audio";
     if (s.id === "cmyk" && s.p.mode === "CMYK TIFF") return "tiff";
     if (s.id === "minify")
       return s.p.language === "Auto" ? kind : s.p.language.toLowerCase();

@@ -36,7 +36,7 @@ function unique(files: File[]) {
     while (names.has(name.toLowerCase()))
       name = base(f.name) + "-" + ++i + ext(f.name);
     names.add(name.toLowerCase());
-    return name === f.name ? f : file(f, name);
+    return name === f.name ? f : new File([f], name, { type: f.type });
   });
 }
 export async function archive(files: File[], name: string) {
@@ -356,10 +356,14 @@ export async function run(
   check(steps.length && steps.length <= 12, "Choose 1–12 steps.");
   let locked = false;
   for (const [i, s] of steps.entries()) {
-    check(
-      files.length <= 200 && files.reduce((a, f) => a + f.size, 0) <= 100000000,
-      "Limit batches to 100 MB and 200 files.",
-    );
+    if (["folderTree", "fileSizes"].includes(s.id))
+      check(files.length <= 5000, "Choose a folder with up to 5,000 files.");
+    else
+      check(
+        files.length <= 200 &&
+          files.reduce((a, f) => a + f.size, 0) <= 100000000,
+        "Limit batches to 100 MB and 200 files.",
+      );
     const label = i + 1 + " / " + steps.length + " · " + spec(s.id).label;
     progress(label);
     await new Promise((r) => setTimeout(r, 10));
@@ -393,7 +397,7 @@ export async function run(
     check(files.length, "No files produced.");
     if (s.id === "resize" || s.id === "crop") locked = true;
     for (const f of files) {
-      if (["rename", "unzip"].includes(s.id)) continue;
+      if (["rename", "unzip", "zipExplorer"].includes(s.id)) continue;
       if (/\.(jpg|png|webp|gif|pdf|zip)$/i.test(f.name))
         check(
           (await detect(f)) === ext(f.name).slice(1).toLowerCase(),

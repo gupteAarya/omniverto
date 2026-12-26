@@ -254,3 +254,75 @@ export function socialCard(
     h: media * scale,
   };
 }
+
+// The screen opening is returned in canvas pixels for the shared crop controls.
+export function device(c: Ctx, area: Box, t: Template, shadow: boolean): Box {
+  const phone = t === "Phone",
+    print = t === "Print",
+    desktop = t === "Desktop",
+    laptop = t === "Laptop",
+    browser = t === "Browser";
+  const w = phone ? 360 : print ? 480 : 800,
+    h = phone ? 740 : print ? 640 : browser ? 500 : 480;
+  const foot = desktop ? 88 : laptop ? 26 : 0,
+    scale = Math.min(area.w / (w + (laptop ? 100 : 0)), area.h / (h + foot));
+  const x = area.x + (area.w - scale * w) / 2,
+    y = area.y + (area.h - scale * (h + foot)) / 2;
+  c.save();
+  c.translate(x, y);
+  c.scale(scale, scale);
+  const shape = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number,
+    fill: string | CanvasGradient,
+  ) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.roundRect(x, y, w, h, r);
+    c.fill();
+  };
+  const metal = c.createLinearGradient(0, 0, w, h);
+  ["#737b90", "#f4f6fd", "#afb4c6", "#e8e9ed", "#606574"].forEach((s, i) =>
+    metal.addColorStop(i / 4, s),
+  );
+  if (shadow) {
+    c.shadowColor = "#13162955";
+    c.shadowBlur = scale * 28;
+    c.shadowOffsetY = scale * 15;
+  }
+  const r = phone ? 51 : print ? 2 : 18;
+  shape(0, 0, w, h, r, print ? "#fff" : browser ? "#f4f5f7" : metal);
+  c.shadowColor = "transparent";
+  if (desktop) {
+    shape(350, h - 3, 100, 81, 4, metal);
+    shape(304, h + 73, 192, 11, 5, metal);
+    shape(5, 5, w - 10, h - 47, 13, "#10121a");
+  }
+  if (laptop) {
+    shape(4, 4, w - 8, h, 14, "#121318");
+    shape(-50, h - 3, w + 100, 24, 12, metal);
+    shape(319, h - 3, 162, 9, 4, "#818490");
+  }
+  if (phone) shape(4, 4, w - 8, h - 8, 47, "#090a10");
+  if (browser) {
+    traffic(c, 26, 23, 6);
+    shape(158, 9, 482, 28, 11, "#e2e4ed");
+    c.textAlign = "center";
+    label(c, "●", 399, 23, 10, 9, 700, "#9095a7");
+  }
+  const inset = print ? 29 : browser ? 0 : phone ? 12 : 16;
+  const top = browser ? 46 : inset;
+  const a = w - inset * 2,
+    b = h - top - (print ? 78 : desktop ? 55 : inset);
+  shape(inset, top, a, b, phone ? 40 : 0, print ? "#f5f4f2" : "#171821");
+  c.restore();
+  return {
+    x: x + inset * scale,
+    y: y + top * scale,
+    w: a * scale,
+    h: b * scale,
+  };
+}

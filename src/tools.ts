@@ -378,6 +378,13 @@ export function videoToGif() {
 }
 
 const searchAliases: Record<string, string[]> = {
+  mockup: ["device mockup", "phone mockup", "browser mockup"],
+  mosaic: ["pixelate area", "censor image", "redact screenshot"],
+  beautify: ["auto trim screenshot"],
+  zipExplorer: ["browse zip"],
+  pdfKeyword: ["PDF page extractor by keyword"],
+  fileSizes: ["file size analyzer"],
+  versions: ["multiple versions", "export versions"],
   screenshot: [
     "code screenshot",
     "screenshot editor",

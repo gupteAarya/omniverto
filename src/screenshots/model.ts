@@ -11,7 +11,17 @@ export const templates = [
   "Facebook",
   "YouTube",
 ] as const;
-export type Template = (typeof templates)[number];
+export const devices = [
+  "Phone",
+  "Laptop",
+  "Desktop",
+  "Browser",
+  "Print",
+] as const;
+export type Template = (typeof templates)[number] | (typeof devices)[number];
+export function isDevice(t: Template) {
+  return devices.some((name) => t === name);
+}
 export function template(p: Params, hasImage: boolean): Template {
   return p.layout === "Auto"
     ? hasImage
@@ -25,6 +35,8 @@ export function isPost(t: Template) {
   return ["Instagram", "X", "Facebook", "YouTube"].includes(t);
 }
 export const defaultSize: Partial<Record<Template, string>> = {
+  Phone: "Instagram portrait",
+  Print: "Instagram portrait",
   Instagram: "Instagram portrait",
   X: "X / Twitter post",
   Facebook: "Facebook post",
@@ -63,7 +75,7 @@ export const screenshot: Specialty = {
   output: "image",
   hint: "Frame screenshots, code or posts for Instagram, YouTube, X and Facebook. Crop, highlight and annotate.",
   fields: [
-    ["layout", "Template", "Auto", ["Auto", ...templates]],
+    ["layout", "Template", "Auto", ["Auto", ...templates, ...devices]],
     ["preset", "Canvas", "Automatic", ["Automatic", ...Object.keys(formats)]],
     ["author", "Display name", "Alex Morgan"],
     ["handle", "Username", "alexmorgan"],
@@ -102,7 +114,17 @@ export const colors = [
   "#0eab80",
 ];
 export type Layer = {
-  type: "Caption" | "Arrow" | "Box";
+  type:
+    | "Caption"
+    | "Arrow"
+    | "Box"
+    | "Redact"
+    | "Mosaic"
+    | "Number"
+    | "Magnify"
+    | "Pen";
+  dashed?: boolean;
+  points?: number[][];
   x: number;
   y: number;
   size: number;
@@ -124,7 +146,25 @@ export function layers(p: Params): Layer[] {
     a.some(
       (l) =>
         !l ||
-        !["Caption", "Arrow", "Box"].includes(l.type) ||
+        ![
+          "Caption",
+          "Arrow",
+          "Box",
+          "Redact",
+          "Mosaic",
+          "Number",
+          "Magnify",
+          "Pen",
+        ].includes(l.type) ||
+        (l.type === "Pen" &&
+          (!Array.isArray(l.points) ||
+            l.points.length > 600 ||
+            !l.points.every(
+              (pair: unknown) =>
+                Array.isArray(pair) &&
+                pair.length === 2 &&
+                pair.every(Number.isFinite),
+            ))) ||
         ![l.x, l.y, l.x2, l.y2, l.size].every(
           (n) => Number.isFinite(n) && n >= 0 && n <= 100,
         ) ||

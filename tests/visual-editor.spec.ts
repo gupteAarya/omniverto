@@ -323,3 +323,72 @@ test("loading a short recording does not confirm a trim or add an undo step", as
     board.getByRole("button", { name: "Run & download" }),
   ).toBeVisible();
 });
+
+for (const audio of [false, true]) {
+  test(`Verto opens a processed ${audio ? "audio" : "video"} timeline in step two without an extra click`, async ({
+    page,
+  }, info) => {
+    test.skip(!process.env.FFMPEG);
+    const fixture = info.outputPath(audio ? "sample.wav" : "sample.webm");
+    execFileSync(process.env.FFMPEG!, [
+      "-loglevel",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      audio ? "sine=frequency=440:duration=6" : "color=red:s=320x180:d=6",
+      ...(audio ? [] : ["-c:v", "libvpx"]),
+      fixture,
+    ]);
+    await page.locator("input[type=file]").setInputFiles(fixture);
+    await page
+      .getByLabel("File instructions")
+      .fill(
+        audio
+          ? "Convert audio to MP3 then trim audio"
+          : "Mute video then trim video",
+      );
+    await page.getByLabel("Plan request").click();
+    const second = page.locator("details.step").nth(1);
+    await second.locator("summary").click({ timeout: 8000 });
+    await expect(second.getByLabel("Trim start", { exact: true })).toBeVisible({
+      timeout: 15000,
+    });
+    const media = second.locator(audio ? "audio" : "video").first();
+    await expect
+      .poll(() => media.evaluate((el) => (el as HTMLMediaElement).duration))
+      .toBeGreaterThan(5);
+    await expect(second.getByText("Preview previous steps")).toHaveCount(0);
+    const track = second.locator(".trim-track");
+    await expect(track).toBeVisible();
+    await track.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath("step-two.png") });
+  });
+}
+
+test("large media offers an explicit timeline action and loads the earlier output", async ({
+  page,
+}, info) => {
+  test.skip(!process.env.FFMPEG);
+  const fixture = info.outputPath("large.wav");
+  execFileSync(process.env.FFMPEG!, [
+    "-loglevel",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "anullsrc=r=44100:cl=stereo",
+    "-t",
+    "70",
+    fixture,
+  ]);
+  await page.locator("input[type=file]").setInputFiles(fixture);
+  await page
+    .getByLabel("File instructions")
+    .fill("Convert audio to MP3 then trim audio");
+  await page.getByLabel("Plan request").click();
+  const second = page.locator("details.step").nth(1);
+  await second.locator("summary").click({ timeout: 8000 });
+  await second.getByRole("button", { name: "Prepare trim timeline" }).click();
+  await expect(second.locator(".trim-track")).toBeVisible({ timeout: 20000 });
+});

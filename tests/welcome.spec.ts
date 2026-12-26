@@ -159,3 +159,35 @@ test("the matching file lifts on shortcut hover and keyboard focus", async ({
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(photo).toHaveCSS("translate", "none");
 });
+
+test("landing page links the latest tools and sends a multiple-output request to Verto", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?welcome");
+  await expect(page.locator(".hero")).toContainText(catalog.length + " tools");
+  await page.getByLabel("Search extension tools").fill("smart upload");
+  await expect(page.locator(".browser-list a")).toHaveAttribute(
+    "href",
+    "#smart-upload",
+  );
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator("#tools .matches a")).toHaveCount(10);
+    await page.locator("#tools").scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
+    await page.screenshot({
+      path: info.outputPath("latest-" + width + ".png"),
+    });
+  }
+  await page.getByRole("button", { name: "Popular", exact: true }).click();
+  await expect(page.locator("#tools .matches a")).toHaveCount(8);
+  await page.getByRole("button", { name: "New & updated" }).click();
+  await expect(
+    page.locator('#tools a[href="tools/multiple-outputs/"]'),
+  ).toHaveCount(1);
+  await page.getByText("Try this request").click();
+  await expect(page.getByLabel("File instructions")).toHaveValue(
+    "Resize to 800px then export as JPG and WebP and zip",
+  );
+});

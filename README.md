@@ -12,7 +12,7 @@ The production build generates static HTML from the catalogue for every tool. Se
 
 ## Text, data and file tools
 
-The [Phase 7 catalogue](docs/phase-7.md) lists the 226 additions and the competitive comparison. Browse 405 website tools across 12 categories. Use the arrows beside the categories or swipe to see more. The 29 browser actions and Smart Upload are counted separately.
+The [Phase 7 catalogue](docs/phase-7.md) lists the 226 additions and the competitive comparison. Browse 414 website tools across 12 categories. Use the arrows beside the categories or swipe to see more. The 29 browser actions and Smart Upload are counted separately.
 
 Open **Group and aggregate** and select **Try an example**. The example totals are Blue 26 and Red 7. Edit the input to see a new result, then copy it or download a CSV. For your own data, paste text or attach a file. Clear pasted input before attaching files. To process a sequence, paste only into the first step. Later steps receive its output.
 
@@ -22,13 +22,35 @@ Open **Group and aggregate** and select **Try an example**. The example totals a
 - New PDF inspection and print tools accept unlocked documents with 1 to 500 pages. Check rotated sheets, annotations and form appearances before printing. Editing can invalidate signatures. Clearing document info, setting read-only flags and hiding pages do not securely erase content.
 - Processing runs in the browser. The examples are local. Use the exact tool title in Verto for a predictable match.
 
+## Exports and multiple outputs
+
+Use **Undo** and **Redo** for tool settings, annotation changes and step edits. The editor remembers up to 40 changes in the current session. Outside text fields use Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y. File choices and downloads are outside this history.
+
+**Output filename** keeps the file extension. For direct batch downloads it names the ZIP. In the results view you can rename each file before bundling. **Copy result** uses the browser clipboard for supported text, PNG, JPEG, WebP and BMP results. Image copies are PNG. Download the file to retain its encoded format. Browsers can restrict clipboard access.
+
+Direct downloads show the rendered size when a complete preview is available. **Check size** runs the operation locally without downloading, so large jobs take time. The total shown before ZIP packaging excludes archive overhead and compression. Changing the settings invalidates the estimate.
+
+Open [Multiple outputs](/tools/multiple-outputs/) or ask Verto to “Create 120px PNG and 240px PNG”. Each version receives the same input. Edit individual names and settings, then run the tool to get separate downloads, or add a final ZIP step. Try “Add a WebP version”, “Change output 2 to 480px JPG” or “Remove output 3”. For a shared edit, ask Verto to “Resize to 800px then export as JPG and WebP and zip”. For different sequences use `Outputs: resize to 300px then convert to JPG | convert to WebP`.
+
+- Use 2–8 outputs with up to 6 operations each. Nested versions and operations using password, pasted data or custom selection fields are unavailable inside a version. The combined limit is 200 files and 100 MB. Bookmarks retain reusable settings and omit custom names.
+- Destination sizes are starting points. Review crop, framing and any application requirements before sharing.
+
+## Inspect files locally
+
+- [ZIP explorer](/tools/zip-explorer/) lists files by path and lets you filter, download individual entries or extract a selection. Use a password-free archive with up to 200 entries and select up to 60 MB uncompressed. Extracted files use their base names.
+- [Folder tree generator](/tools/folder-tree-generator/) exports a text tree. [File size analyser](/tools/file-size-analyser/) ranks files by bytes and exports CSV. Use **Choose folder** to preserve paths on supported browsers. These two tools use file metadata for up to 5,000 files. Empty directories are absent from the browser file list.
+- [Extract PDF pages by keyword](/tools/extract-pdf-pages-by-keyword/) searches the text layer of a single unlocked PDF of up to 500 pages. Matching uses a substring with whitespace normalised and optional case sensitivity. Use Searchable PDF first for scans.
+- [Audio silence detector](/tools/audio-silence-detector/) measures peak levels across channels in 10 ms windows. Listen around each pause, then export the detection report or remove selected pauses and save 16-bit WAV. The browser must decode the audio. The limit is 32 million decoded samples across all channels.
+- [Screenshot beautifier](/tools/screenshot-beautifier/) detects margins using the top-left pixel as the background. Check the preview and adjust tolerance if similar colours disappear. [Image mockup generator](/tools/image-mockup-generator/) places artwork in phone, laptop, desktop, browser and print frames.
+
 ## Screenshot maker
 
 Open [Screenshot maker](/tools/screenshot-maker/) under Design. Drop or paste one image, upload a text file, or type a code sample. On supported browsers **Capture** asks you to choose a screen, window or tab. It takes one frame, stops sharing and keeps the image on your device.
 
 - **Raw** opens uploaded images at their original size. A crop changes the output to the cropped dimensions. **Frame** adds a background, rounded corners and an optional shadow. **Code** adds a window title and controls, with basic syntax colours for pasted code. Uploaded screenshots remain images.
 - **Instagram**, **X**, **Facebook** and **YouTube** are editable visual mockups. Enter your own details. Crop away any old post controls first. These templates don't fetch account data, separate text from an image or publish posts.
-- Choose **Fit** to keep the entire image or **Fill** to cover the frame. Zoom and drag to adjust the composition. Add up to 16 captions, arrows or boxes. Drag a caption's corner to resize it, toggle the yellow highlight, or use the sliders for precise placement.
+- Choose **Fit** to keep the entire image or **Fill** to cover the frame. Zoom and drag to adjust the composition. Add up to 16 annotations including captions, numbered markers, freehand strokes, magnifiers, solid or dashed arrows, boxes and masks. Drag a caption's corner to resize it, toggle the yellow highlight, or use the sliders for precise placement.
+- [Image mosaic censor](/tools/image-mosaic-censor/) and Screenshot maker let you move and resize pixelated or solid masks. Use **Redact** for private details. Mosaic can leave information recognisable. Recheck placement after cropping or changing templates. Redaction is drawn before magnification and again on the flattened PNG. The original file stays unchanged.
 - **Download PNG** renders the visible artwork without the editing handles. Custom sizes allow 100–4,096 pixels per side up to 12 megapixels. Original images use the shared 24-megapixel canvas limit. Text files allow up to 24 KB, code up to 8,000 characters, and social captions up to 500 characters or 14 lines. Long content may need shortening. Bookmarks omit personal details, code and annotations.
 
 ## Tool Suites
@@ -160,7 +182,7 @@ The [feature checklist](docs/feature-audit.md) maps all 70 requested operations 
 
 ## Implementation
 
-- `src/tools.ts` registers 405 tools, including definitions in `src/directory.ts`, `src/expansion.ts`, `src/suite-catalog.ts` and `src/workbench/`. `src/suites.ts` uses their IDs for workspace membership. All twelve categories remain available in every suite.
+- `src/tools.ts` registers 414 tools, including definitions in `src/directory.ts`, `src/expansion.ts`, `src/suite-catalog.ts` and `src/workbench/`. `src/suites.ts` uses their IDs for workspace membership. All twelve categories remain available in every suite.
 - `src/agent.ts` maps quick commands or Chrome LanguageModel JSON to registered steps. The model requires a compatible device and may need a download. Quick commands recognize a limited vocabulary and ask for clarification when the complete request is unrecognized. The planner checks explicitly supported size limits and compatible input/output types before accepting a plan. No arbitrary code runs from model output.
 - `src/engine.ts` applies steps to a batch in order. Images, PDFs, documents, video, GIFs and audio have dedicated modules. Inspect checks common binary signatures. Downloads are created with object URLs.
 - `public/extension.js` handles Manifest V3 commands and context menus. `src/extension/` contains the side panel and capture logic. Website and extension share one build.

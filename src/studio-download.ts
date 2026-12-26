@@ -18,7 +18,13 @@ const generators: Record<string, string> = {
 export function studioDownloadLabel(steps: Step[], files: File[]) {
   if (steps.length !== 1) return;
   const { id, p } = steps[0];
-  if (id === "screenshot") return "Download PNG";
+  if (["screenshot", "mockup", "mosaic", "beautify"].includes(id))
+    return files.length > 1 ? "Download ZIP" : "Download PNG";
+  if (id === "folderTree") return "Download TXT";
+  if (id === "fileSizes") return "Download CSV";
+  if (id === "pdfKeyword") return "Download PDF";
+  if (id === "silence")
+    return p.mode === "Report" ? "Download CSV" : "Download WAV";
   const tool = workbench.get(id);
   if (tool)
     return files.length > 1
