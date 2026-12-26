@@ -90,6 +90,23 @@ test("unpacked extension saves suite shortcuts and transfers a generated file lo
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
     await expect(page.locator("section:not(.quick) .tool")).toHaveCount(29);
+    const websiteLink = page.getByRole("link", { name: "Open website" });
+    const liveURL = new URL(
+      "?workspace",
+      (process.env.VITE_SITE_URL || "https://omniverto.vercel.app").replace(
+        /\/?$/,
+        "/",
+      ),
+    ).href;
+    await expect(websiteLink).toHaveAttribute("href", liveURL);
+    await expect(
+      page.getByRole("link", { name: "Visit Omniverto" }),
+    ).toHaveAttribute("href", liveURL);
+    await page.evaluate(() =>
+      localStorage.setItem("website", "https://omniverto.example/"),
+    );
+    await page.reload();
+    await expect(websiteLink).toHaveAttribute("href", liveURL);
     // Trigger the same session event as a context menu, using real extension APIs.
     const selected = "Resize to 800px, convert to JPG and zip";
     const launched = context.waitForEvent("page", { timeout: 15000 });

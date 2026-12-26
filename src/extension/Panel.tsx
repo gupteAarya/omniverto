@@ -35,10 +35,12 @@ import "../controls.css";
 import "./panel.css";
 import { Picker as ControlPicker } from "../Controls";
 
-const dummy = "https://omniverto.example";
-const defaultWebsite = /^https:\/\//i.test(import.meta.env.VITE_SITE_URL || "")
-  ? import.meta.env.VITE_SITE_URL
-  : dummy;
+const defaultWebsite = new URL(
+  "?workspace",
+  /^https:\/\//i.test(import.meta.env.VITE_SITE_URL || "")
+    ? import.meta.env.VITE_SITE_URL.replace(/\/?$/, "/")
+    : "https://omniverto.vercel.app/",
+).href;
 const modes: Record<string, string[]> = {
   base64: ["Encode", "Decode"],
   format: ["Clean lines", "Unique lines", "One line"],
@@ -132,7 +134,10 @@ function Panel() {
   }
   const [site, setSite] = useState<string>(() => {
     const saved = localStorage.getItem("website");
-    return !saved || saved === dummy || saved === dummy + "/"
+    // Ignore the reserved example domain saved by pre-launch installs.
+    return !saved ||
+      !/^https:\/\//i.test(saved) ||
+      /^https:\/\/omniverto[.]example(?:[/?#]|$)/i.test(saved)
       ? defaultWebsite
       : saved;
   });
@@ -340,8 +345,6 @@ function Panel() {
       return { text: convert(id, input, mode) };
     });
   }
-  const website =
-    site === dummy || site === dummy + "/" ? "./index.html" : site;
   const query = search.trim().toLowerCase();
   const words = query.split(/\s+/);
   const fileMatches =
@@ -390,7 +393,7 @@ function Panel() {
               title="Open website"
               target="_blank"
               rel="noreferrer"
-              href={website}
+              href={site}
             >
               <ExternalLink />
             </a>
@@ -576,7 +579,7 @@ function Panel() {
             >
               Send selection to Verto <ArrowUpRight />
             </button>
-            <a href={website} target="_blank" rel="noreferrer">
+            <a href={site} target="_blank" rel="noreferrer">
               Visit Omniverto <ExternalLink />
             </a>
           </footer>
@@ -707,12 +710,6 @@ function Panel() {
             />
             <button className="primary">Save website</button>
           </form>
-          {site.startsWith(dummy) && (
-            <p>
-              The website button opens the bundled app until you save a live
-              HTTPS address.
-            </p>
-          )}
         </>
       ) : (
         <section className="editor">

@@ -6,7 +6,11 @@
   </a>
 </p>
 
-<img width="1024" height="500" alt="Omniverto. One request. Every step. 414 tools right in your browser." src="docs/assets/omniverto.png" />
+<a href="https://omniverto.vercel.app/?workspace">
+  <img width="1024" height="500" alt="Omniverto. One request. Every step. 414 tools right in your browser." src="docs/assets/omniverto.png" />
+</a>
+
+**[Open Omniverto](https://omniverto.vercel.app/?workspace)** · [Browse all 414 tools](https://omniverto.vercel.app/tools/) · [Download the Chrome extension](https://omniverto.vercel.app/omniverto-chrome.zip)
 
 **Omniverto brings 414 file tools into one browser workspace.** Drop in your files, pick a tool or tell Verto what you want to do.
 
@@ -66,7 +70,7 @@ The extension adds 29 browser tools, including full-page capture, colour and fon
 3. Open `chrome://extensions`, enable **Developer mode** and select **Load unpacked**.
 4. Choose the folder containing `manifest.json`. Open the extension's **Settings** to customise shortcuts.
 
-[Try Smart Upload on a practice form](docs/guide.md#chrome-extension) · [File limits and supported formats](docs/guide.md#files-and-exports)
+[Try Smart Upload on a practice form](https://omniverto.vercel.app/smart-upload-demo.html) · [File limits and supported formats](docs/guide.md#files-and-exports)
 
 ## License
 

@@ -12,7 +12,7 @@
    | Output directory | `dist` |
 
 3. Click **Deploy**. Copy the stable production domain from the project dashboard. If you're adding a custom domain, connect it first.
-4. Under **Settings → Environment Variables**, add `VITE_SITE_URL` for **Production**. Enter the full HTTPS address, for example `https://your-project.vercel.app`. Use your actual domain. Leave `VITE_PLANNER_URL` unset for local planning.
+4. Under **Settings → Environment Variables**, add `VITE_SITE_URL` for **Production**. Enter the full HTTPS address, for example `https://omniverto.vercel.app`. Use your actual domain. Leave `VITE_PLANNER_URL` unset for local planning.
 5. Save, then open **Deployments** and **Redeploy** the production build from source. Vite reads the address at build time. This sets the extension's website button, canonical links and sitemap. If you change domains later, repeat this step.
 
 ## Check before sharing
