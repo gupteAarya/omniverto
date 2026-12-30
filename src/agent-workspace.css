@@ -1,4 +1,4 @@
-.extension-shortcut[hidden] {
+.workspace-shortcuts[hidden] {
   display: none;
 }
 main:has(.agent-stage) .home-tools {

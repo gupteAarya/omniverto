@@ -641,7 +641,7 @@ export const modelMessages = {
   checking: "Checking this browser for local AI…",
   missing:
     "This browser doesn’t expose Chrome’s built-in AI. Quick commands still work.",
-  insecure: "Open Omniverto over HTTPS or localhost to check for local AI.",
+  insecure: "Open the secure Omniverto website to check for on-device AI.",
   unavailable:
     "Chrome reports that this device or browser configuration can’t run the local model. Quick commands still work.",
   failed:

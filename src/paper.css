@@ -652,8 +652,12 @@ body {
   .bookmarks-shortcut {
     left: 2%;
   }
-  .extension-shortcut {
-    right: 2%;
+  .workspace-shortcuts {
+    right: max(2%, env(safe-area-inset-right));
+  }
+  .coffee-shortcut {
+    width: 44px;
+    min-height: 44px;
   }
   .catalog-heading {
     gap: 8px;
@@ -897,6 +901,21 @@ body {
   padding-inline: 9px;
   scrollbar-width: thin;
   scrollbar-color: var(--scroll-thumb) transparent;
+}
+.library-page .support-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  font-weight: 600;
+  color: inherit;
+  text-underline-offset: 4px;
+}
+.library-page .support-link:hover {
+  text-decoration: underline;
+}
+.library-page .support-note small {
+  display: block;
 }
 .library-title h1 {
   line-height: 1.2;
@@ -1756,6 +1775,16 @@ body {
   }
 }
 
+@media (max-width: 395px) {
+  .extension-shortcut span {
+    display: none;
+  }
+  .extension-shortcut {
+    width: 44px;
+    justify-content: center;
+  }
+}
+
 /* Shared porcelain surfaces and quiet glass chrome. */
 .main-menu,
 .privacy,
@@ -1763,6 +1792,7 @@ body {
 .browse-tools,
 .drop-hint,
 .bookmarks-shortcut,
+.coffee-shortcut,
 .extension-shortcut {
   background: #ffffffbb;
   border: 1px solid #ffffffdf;

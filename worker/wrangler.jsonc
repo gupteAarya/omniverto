@@ -3,5 +3,5 @@
   "main": "index.ts",
   "compatibility_date": "2025-10-01",
   "ai": { "binding": "AI" },
-  "vars": { "APP_ORIGIN": "http://localhost:5173" }
+  "vars": { "APP_ORIGIN": "" }
 }

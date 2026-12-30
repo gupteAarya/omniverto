@@ -103,7 +103,7 @@ test("unpacked extension saves suite shortcuts and transfers a generated file lo
       page.getByRole("link", { name: "Visit Omniverto" }),
     ).toHaveAttribute("href", liveURL);
     await page.evaluate(() =>
-      localStorage.setItem("website", "https://omniverto.example/"),
+      localStorage.setItem("website", "https://demo.example/tools"),
     );
     await page.reload();
     await expect(websiteLink).toHaveAttribute("href", liveURL);
@@ -165,8 +165,7 @@ test("unpacked extension saves suite shortcuts and transfers a generated file lo
       path: info.outputPath("extension-settings.png"),
       animations: "disabled",
     });
-    await page.getByLabel("Website address").fill("https://demo.example/tools");
-    await button("Save website").click();
+    await expect(page.getByLabel("Website address")).toHaveCount(0);
     await button("Hide Colour picker").click();
     await expect
       .poll(() =>
@@ -180,9 +179,7 @@ test("unpacked extension saves suite shortcuts and transfers a generated file lo
       .toContain("colour");
     await button("Move CSS gradient up").click();
     await page.reload();
-    await expect(
-      page.getByRole("link", { name: "Open website" }),
-    ).toHaveAttribute("href", "https://demo.example/tools");
+    await expect(websiteLink).toHaveAttribute("href", liveURL);
     await expect(page.locator(".quick .tool").first()).toHaveText(
       "CSS gradient",
     );

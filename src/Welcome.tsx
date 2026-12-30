@@ -1,3 +1,4 @@
+import { SupportLink } from "./SupportLink";
 import { pageTitle, toolPath } from "./tool-routes";
 import { useState, useLayoutEffect, useRef } from "react";
 import { gsap } from "gsap";
@@ -806,6 +807,7 @@ function Welcome() {
         <a href={repository} target="_blank" rel="noopener noreferrer">
           Source on GitHub <ArrowUpRight />
         </a>
+        <SupportLink />
         <a href="?workspace">
           Open app <ArrowUpRight />
         </a>

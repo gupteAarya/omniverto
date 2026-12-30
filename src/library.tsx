@@ -1,3 +1,4 @@
+import { SupportLink } from "./SupportLink";
 import type { RecentOutput } from "./quick-tools";
 import { planName } from "./reuse";
 import type { Step } from "./tools";
@@ -224,6 +225,15 @@ export function SettingsPage({
           </label>
         ))}
       </div>
+      {location.protocol !== "chrome-extension:" && (
+        <p className="support-note">
+          <SupportLink />
+          <small>
+            Help keep the tools free with a one-time or monthly contribution on
+            Buy Me a Coffee.
+          </small>
+        </p>
+      )}
     </section>
   );
 }

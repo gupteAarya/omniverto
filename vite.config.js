@@ -10,14 +10,10 @@ import {
   statSync,
   readFileSync,
   writeFileSync,
-  mkdtempSync,
-  rmSync,
 } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import { zipSync } from "fflate";
 import { writeToolPages } from "./tool-pages";
-import { build } from "vite";
 mkdirSync("public/ocr", { recursive: true });
 for (const path of [
   "tesseract.js/dist/worker.min.js",
@@ -52,44 +48,9 @@ export default {
       writeBundle({ dir }) {
         writeFileSync(join(dir, archive), packageExtension(dir));
       },
-      configureServer(server) {
-        let pending;
-        server.middlewares.use("/" + archive, async (req, res, next) => {
-          if (req.method !== "GET") return next();
-          try {
-            pending ??= devArchive().finally(() => {
-              pending = undefined;
-            });
-            const bytes = await pending;
-            res.writeHead(200, {
-              "Content-Type": "application/zip",
-              "Content-Disposition": 'attachment; filename="' + archive + '"',
-              "Cache-Control": "no-store",
-            });
-            res.end(bytes);
-          } catch (error) {
-            next(error);
-          }
-        });
-      },
     },
   ],
 };
-
-async function devArchive() {
-  const folder = mkdtempSync(join(tmpdir(), "omniverto-"));
-  try {
-    await build({
-      configFile: false,
-      base: "./",
-      build: { ...options, outDir: folder },
-      logLevel: "error",
-    });
-    return packageExtension(folder);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
 
 // Package the built app, including its local OCR and media engines. Only ship
 // the extension entry points and their assets, never a previous ZIP or sources.

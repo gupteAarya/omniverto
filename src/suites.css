@@ -477,7 +477,7 @@ textarea.suite-text {
 
 @media (prefers-reduced-motion: no-preference) {
   .switching-suite main > div > header,
-  .switching-suite .extension-shortcut {
+  .switching-suite .workspace-shortcuts {
     view-transition-name: none;
   }
   .switching-suite .home-shortcuts {

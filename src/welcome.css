@@ -957,6 +957,22 @@ h2 {
 footer {
   border-top: 1px solid #ddd;
 }
+footer a {
+  min-height: 44px;
+}
+@media (max-width: 510px) {
+  #root footer {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    padding-block: 8px;
+  }
+  footer .support-link {
+    order: 1;
+    width: 100%;
+    justify-content: center;
+  }
+}
 @keyframes unpack {
   from {
     opacity: 0;

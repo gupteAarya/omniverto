@@ -1,16 +1,12 @@
-# Omniverto user and developer guide
-
-All the tools you could possibly need, in one place.
-
-A browser-local React and TypeScript file workspace. Choose a tool, drop files, or tell Verto what you want to do. Review each step and press **Run**. Use **Recent** to recover downloads until the tab reloads. Closing the tab discards session history.
+# Omniverto guide
 
 [Open Omniverto](https://omniverto.vercel.app/?workspace) · [Browse all tools](https://omniverto.vercel.app/tools/)
 
+Choose a tool, drop in your files or tell Verto what you want to do. Review each step and press **Run**. Use **Recents** to recover downloads until the tab reloads. Closing the tab discards session history.
+
 ## Direct tool links
 
-Open `/tools/` to browse the catalogue or share a tool directly, for example `/tools/resize-image/`. The link opens the existing editor. A click in the grid keeps files and filters in the same tab. Opening a link in a new tab starts with an empty editor. Links contain no files, prompts or settings. Older links such as `?tool=resize` still work.
-
-The production build generates static HTML from the catalogue for every tool. Serve directory indexes from `dist/` before any single-page fallback. Set `VITE_SITE_URL` to the public base URL, including any deployment subdirectory, before running `npm run build`. This adds absolute canonical links and `dist/sitemap.xml`. Local builds use relative links and omit the sitemap. When renaming a tool, keep its published path in `src/tool-routes.ts`.
+Open the [catalogue](https://omniverto.vercel.app/tools/) to browse, or share a link to a tool like [Resize image](https://omniverto.vercel.app/tools/resize-image/). A click in the grid keeps files and filters in the same tab. Opening a link in a new tab starts with an empty editor. Links contain no files, prompts or settings.
 
 ## Text, data and file tools
 
@@ -126,21 +122,17 @@ Verto flags the first edit that needs input before you run the steps. For exampl
 
 ## Optional cloud planning
 
-Cloud planning is off by default. To enable it for a web deployment, set `APP_ORIGIN` in `worker/wrangler.jsonc` to the exact web origin. Deploy the separate Worker with `npx wrangler deploy --config worker/wrangler.jsonc` from an authorized Cloudflare account. Set `VITE_PLANNER_URL` to the HTTPS Worker URL and rebuild the web app. Keep credentials out of Vite variables.
+Cloud planning is off by default. Where available, **Ask cloud AI** sends the current instructions, file kinds and up to 24 preferred tool IDs to a Cloudflare Worker. Omit sensitive details from the prompt. Files, suite names, previous messages and editor fields stay on your device.
 
-For unresolved requests, **Ask cloud AI** sends the current instructions, file kinds and up to 24 preferred tool IDs to the Worker. Suite names stay local. Omit sensitive details from the prompt. Files, previous messages and editor fields remain local. Requests use the operator’s Workers AI quota. Configure rate limits before public deployment. Origin checks alone do not prevent direct API calls.
+## Try a workflow
 
-## Run locally
-
-Use Node.js 22.12+ and npm. From the repository root run `npm ci`, then `npm run dev` and open the address Vite prints. For the optimized bundle run `npm run build` followed by `npm run preview`. No credentials, backend, sign-in, or external file uploads are required. The build copies English OCR assets from npm into an ignored directory. Large processors load on demand.
-
-Try adding two PNGs and entering “Resize to 800 pixels wide, convert to JPG under 200 KB, rename them product-1 and zip everything”. Review the plan, run it and inspect the ZIP. Choose **Use results** to start another workflow with those outputs.
+[Open the workspace](https://omniverto.vercel.app/?workspace). Try adding two PNGs and entering “Resize to 800 pixels wide, convert to JPG under 200 KB, rename them product-1 and zip everything”. Review the plan, run it and inspect the ZIP. Choose **Use results** to start another workflow with those outputs.
 
 ## Chrome extension
 
-On the website, choose **Chrome extension → Download ZIP**. Extract the archive into a permanent folder. Open `chrome://extensions`, enable Developer mode and choose **Load unpacked**. Select the extracted folder containing `manifest.json`. The animated **Install**, **Customise tools** and **Permissions** guides cover setup, preferences and granting access. In the panel, open **How to allow access** for help with a particular tool.
+On the [Omniverto website](https://omniverto.vercel.app/?workspace), choose **Chrome extension → Download ZIP**. Extract the archive into a permanent folder. Open `chrome://extensions`, enable Developer mode and choose **Load unpacked**. Select the extracted folder containing `manifest.json`. The animated **Install**, **Customise tools** and **Permissions** guides cover setup, preferences and granting access. In the panel, open **How to allow access** for help with a particular tool.
 
-Each `npm run build` generates `dist/omniverto-chrome.zip` alongside the site. Deploy the entire `dist/` directory, including the ZIP. The development server builds the archive on demand. To update an unpacked installation, replace the contents of the same folder with a fresh extraction and click Reload on the Omniverto card in Chrome’s Extensions page.
+To update, [download the latest extension](https://omniverto.vercel.app/omniverto-chrome.zip), replace the contents of the same folder and click **Reload** on the Omniverto card in Chrome’s Extensions page.
 
 Use desktop Chrome 116 or later. Click the Omniverto icon on each webpage to open the side panel and grant temporary access. No host access is granted at install. Optional permissions for specific embedded hosts persist until revoked. Protected pages, cross-origin frames and restricted media may be unavailable.
 
@@ -153,15 +145,11 @@ Use desktop Chrome 116 or later. Click the Omniverto icon on each webpage to ope
 - **Custom widgets** can expose hidden file inputs, open shadow roots or recognisable drop areas. Smart Upload sends one file only to the selected document after confirmation. **Verified** means that the selected file input still held the reviewed file after a short delay. The site can still reject it later. Drop-only targets and fields that clear or replace the file show **Attachment unconfirmed**. Check the page before manually adding the file again. The extension never retries automatically. Closed shadow roots, opaque sandboxed frames, proprietary pickers, trusted-event restrictions and server-only rules may require manual selection. **Download prepared file** keeps a local copy available even when no accessible field is found.
 - Supports JPG, PNG, WebP, BMP, GIF (still) and PDF inputs, with JPG, PNG, WebP or PDF output. Use single-page PDFs for image export. PDF compression flattens pages. PNG size targets may need manual resizing. Attaches one file at a time up to 20 MB, replacing the field’s previous selection.
 - **Verto** opens with Alt+Shift+K or the panel button on a regular webpage. Use the panel search box or the launcher to type a request such as “Resize to 800px, convert to JPG and zip” and choose **Create steps with Verto**. Review or edit the steps in the bundled app before running. Exact tool names still launch directly. Use arrow keys and Enter to choose an action or Escape to close. The launcher follows the extension suite’s colours. Browser tools open in the panel and file tools open in the bundled editor. The launcher follows the suite’s pinned and hidden browser tools. JSON indentation, URL operations and Unix time units use the same settings and conversion logic as the website. Select **Milliseconds** for 13-digit Unix timestamps.
-- The website button opens [Omniverto](https://omniverto.vercel.app/?workspace). To use a different deployment, choose **Settings → Website address** and save its HTTPS URL.
+- The website button opens [Omniverto](https://omniverto.vercel.app/?workspace).
 - Select an element to inspect it or press Escape to cancel. The ruler also accepts a drag. Capture uses rendered pixels for cross-origin images, so keep the whole element visible. Full-page screenshots scroll the main document and restore its position. Sticky elements can repeat. Limits are 60 tiles, 64 megapixels and 32,760 pixels per side. Palette sampling looks at computed styles for up to 5,000 elements. Responsive preview reloads the URL in a sized window. Table export uses visible cell text without expanding merged cells. SVG export strips scripts and styles.
 - **Colour picker** lets you sample the screen or choose a swatch, edit HEX or RGB, then copy one format or all three as plain text. Names are nearest CSS colours unless marked exact. The font inspector renders the declared family in the page using available fonts. Chrome may substitute missing weights or use a fallback font.
 - Keep the panel open while recording. Microphone and tab audio use WebM up to ten minutes. GIF capture uses up to 640 pixels on the longer side at a target 8 fps for 15 seconds. Capture and microphone permissions are requested on use. Translation requires Chrome’s local Translator API and may download a language pack. OCR uses the bundled English model.
 - **Send to Omniverto** opens the bundled All Tools editor. A local, single-use cache entry transfers the file. Unclaimed entries expire after ten minutes and are cleaned up on the next transfer. The selection shortcut sends up to 2,000 characters as instructions in a local URL fragment cleared on launch. No files are sent to the website button’s address.
-
-## Tests
-
-Build before running `npm test`. Install the extension test browser once with `npx playwright install chromium --no-shell`. Playwright uses installed Google Chrome, a temporary profile and the production preview on 127.0.0.1:4174. To include video, GIF and audio tests, set the FFMPEG environment variable to the path of an installed FFmpeg executable. The application itself uses bundled WebAssembly. Test fixtures are generated locally. The language model contract test uses a stub. Run `npm test -- tests/expansion.spec.ts` to check the new exports. The PDF/A test saves a sample as `archive.pdf` in the Playwright test output. Use `verapdf --format text -f 2b path/to/archive.pdf` to validate it independently.
 
 ## Files and exports
 

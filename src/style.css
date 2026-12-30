@@ -1777,11 +1777,26 @@ h1 .highlight::before {
 [data-glow="off"] .dock:focus-within {
   box-shadow: inset 0 0 0 1px #8b782e;
 }
-.extension-shortcut {
+.workspace-shortcuts {
   position: fixed;
   right: max(18px, env(safe-area-inset-right));
   bottom: max(14px, env(safe-area-inset-bottom));
   z-index: 6;
+  display: flex;
+  gap: 8px;
+}
+.coffee-shortcut {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  min-height: 50px;
+  border-radius: 50%;
+}
+.coffee-shortcut:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.extension-shortcut {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1916,10 +1931,12 @@ h1 .highlight::before {
   }
 }
 .bookmarks-shortcut svg,
+.coffee-shortcut svg,
 .extension-shortcut svg {
   color: #66560f;
 }
 .bookmarks-shortcut:hover,
+.coffee-shortcut:hover,
 .extension-shortcut:hover {
   background: color-mix(in srgb, var(--accent) 32%, white);
 }
@@ -2172,7 +2189,7 @@ h1 .highlight::before {
   main > div > header {
     view-transition-name: app-navigation;
   }
-  .extension-shortcut {
+  .workspace-shortcuts {
     view-transition-name: extension-shortcut;
   }
   ::view-transition-group(*) {

@@ -476,6 +476,7 @@ function ToolCard({
     </Card>
   );
 }
+import { SupportLink } from "./SupportLink";
 import { ExtensionGuide } from "./extension/Guide";
 import { receiveFile } from "./extension/transfer";
 import { useSuites } from "./suites";
@@ -2969,17 +2970,19 @@ function App() {
           <span>Drag & drop files anywhere</span>
         </div>
       )}
-      <button
-        hidden={!!workflow}
-        className="extension-shortcut glass"
-        aria-label="Chrome extension"
-        title="Chrome extension"
-        disabled={!!busy}
-        onClick={() => show("extension")}
-      >
-        <Puzzle size={17} />
-        <span>Chrome extension</span>
-      </button>
+      <div className="workspace-shortcuts" hidden={!!workflow}>
+        {location.protocol !== "chrome-extension:" && <SupportLink iconOnly />}
+        <button
+          className="extension-shortcut glass"
+          aria-label="Chrome extension"
+          title="Chrome extension"
+          disabled={!!busy}
+          onClick={() => show("extension")}
+        >
+          <Puzzle size={17} />
+          <span>Chrome extension</span>
+        </button>
+      </div>
       {editing && <VisualEditor editing={editing} finish={finishVisual} />}
       {!modal && dropTarget}
       <dialog

@@ -35,7 +35,7 @@ import "../controls.css";
 import "./panel.css";
 import { Picker as ControlPicker } from "../Controls";
 
-const defaultWebsite = new URL(
+const site = new URL(
   "?workspace",
   /^https:\/\//i.test(import.meta.env.VITE_SITE_URL || "")
     ? import.meta.env.VITE_SITE_URL.replace(/\/?$/, "/")
@@ -132,15 +132,6 @@ function Panel() {
     localStorage.setItem(key, JSON.stringify(next));
     refresh(version + 1);
   }
-  const [site, setSite] = useState<string>(() => {
-    const saved = localStorage.getItem("website");
-    // Ignore the reserved example domain saved by pre-launch installs.
-    return !saved ||
-      !/^https:\/\//i.test(saved) ||
-      /^https:\/\/omniverto[.]example(?:[/?#]|$)/i.test(saved)
-      ? defaultWebsite
-      : saved;
-  });
   const [menu, setMenu] = useState(false);
   const [id, setId] = useState(""),
     [search, setSearch] = useState(""),
@@ -685,31 +676,6 @@ function Panel() {
           <button className="secondary" onClick={() => save(defaults)}>
             Reset this suite’s tools
           </button>
-          <h2>Website address</h2>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const url = new URL(
-                String(new FormData(e.currentTarget).get("url")),
-              );
-              if (url.protocol !== "https:") {
-                warn("Use an HTTPS website.");
-                return;
-              }
-              localStorage.setItem("website", url.href);
-              setSite(url.href);
-              message("Website saved.");
-            }}
-          >
-            <input
-              aria-label="Website address"
-              name="url"
-              type="url"
-              required
-              defaultValue={site}
-            />
-            <button className="primary">Save website</button>
-          </form>
         </>
       ) : (
         <section className="editor">

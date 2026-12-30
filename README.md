@@ -14,7 +14,7 @@
 
 **Omniverto brings 414 file tools into one browser workspace.** Drop in your files, pick a tool or tell Verto what you want to do.
 
-[Run locally](#run-locally) · [Install the Chrome extension](#chrome-extension) · [Explore the guide](docs/guide.md) · [Deploy on Vercel](docs/vercel.md)
+[Install the Chrome extension](#chrome-extension) · [Explore the guide](docs/guide.md) · [Support Omniverto](#support-omniverto)
 
 ## The Problem
 
@@ -48,29 +48,20 @@ File processing runs on your device. You can use the workspace without an accoun
 
 When you attach a file with Smart Upload, the destination website receives it and may upload it immediately. Omniverto leaves form submission to you.
 
-## Run locally
-
-Install Node.js 22.12 or newer and Google Chrome for the browser tests.
-
-```sh
-git clone https://github.com/gupteAarya/omniverto.git
-cd omniverto
-npm ci
-npm run dev
-```
-
-Open the address Vite prints. For a production build and the automated checks, run `npm run build` followed by `npm test`. See the [test setup](docs/guide.md#tests) for Chromium and FFmpeg.
-
 ## Chrome extension
 
 The extension adds 29 browser tools, including full-page capture, colour and font inspection, table extraction and QR scanning. Use **Alt+Shift+O** to open the panel.
 
-1. Choose **Chrome extension → Download ZIP** in Omniverto.
+1. Open [Omniverto](https://omniverto.vercel.app/?workspace) and choose **Chrome extension → Download ZIP**.
 2. Extract the ZIP to a folder you'll keep.
 3. Open `chrome://extensions`, enable **Developer mode** and select **Load unpacked**.
 4. Choose the folder containing `manifest.json`. Open the extension's **Settings** to customise shortcuts.
 
 [Try Smart Upload on a practice form](https://omniverto.vercel.app/smart-upload-demo.html) · [File limits and supported formats](docs/guide.md#files-and-exports)
+
+## Support Omniverto
+
+If Omniverto saved you a few trips between file converters, you can [buy me a coffee](https://buymeacoffee.com/gupteaarya) once or monthly. It helps me maintain the tools, fix bugs and keep the project free and open source.
 
 ## License
 
